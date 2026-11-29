@@ -17,6 +17,7 @@ from agent_platform.contexts.catalog.domain.errors import (
 )
 from agent_platform.contexts.platform.application.auth_service import auth_service
 from agent_platform.contexts.platform.application.secret_service import secret_service
+from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ResourceUnavailableError, ValidationFailedError
 from tests.integration.conftest import TenantEnv
@@ -179,7 +180,11 @@ async def test_timeout_is_reported_as_tool_timeout(tenant_env: TenantEnv) -> Non
 async def test_secret_is_injected_as_authorization_header(tenant_env: TenantEnv) -> None:
     actor = await _actor(tenant_env)
     secret = await secret_service.create(
-        actor=actor, name=f"tool-{uuid.uuid4().hex[:6]}", value="token-abc"
+        actor=actor,
+        code=f"tool-{uuid.uuid4().hex[:6]}",
+        name=f"tool-{uuid.uuid4().hex[:6]}",
+        category=SecretCategory.MCP,
+        value="token-abc",
     )
     captured: dict[str, str] = {}
 

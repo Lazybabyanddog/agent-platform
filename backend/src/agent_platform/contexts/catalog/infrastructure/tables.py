@@ -3,12 +3,27 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agent_platform.contexts.catalog.domain.enums import (
+    McpProbeVerdict,
+    McpServerStatus,
     ModelStatus,
     ProbeVerdict,
     PromptStatus,
@@ -132,10 +147,99 @@ class PromptVersion(Base, IdMixin, CreatedAtMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
 
 
+class McpServer(Base, IdMixin, TimestampMixin):
+    """MCP 接入点登记行：一套连接配置的复用锚点。
+
+    删除只写 deleted_at 墓碑，编码随之释放；探活记录因外键而保留。
+    """
+
+    __tablename__ = "mcp_server"
+    __table_args__ = (
+        # 与 tool 一致：唯一性只约束未删除的行，删除后同一 code 可立即复用。
+        Index(
+            "uq_mcp_server_tenant_id_code_active",
+            "tenant_id",
+            "code",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_mcp_server_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
+        {"schema": SCHEMA},
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    # 连接字段与 MCP 工具 spec 的同名字段结构完全一致，导入时可浅拷贝。
+    transport: Mapped[str] = mapped_column(String(32), nullable=False, default="streamable_http")
+    url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    auth: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    headers: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    timeout_s: Mapped[float] = mapped_column(Float, nullable=False, default=15.0)
+    status: Mapped[McpServerStatus] = mapped_column(
+        Enum(McpServerStatus, native_enum=False, length=32),
+        nullable=False,
+        default=McpServerStatus.ACTIVE,
+    )
+    # 非空即视为已删除；探活失败不改这一列，也不改 status。
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+
+
+class McpServerProbe(Base, IdMixin, CreatedAtMixin):
+    """接入点探活记录：只追加，列表与详情按时间取最近一条。"""
+
+    __tablename__ = "mcp_server_probe"
+    __table_args__ = (
+        Index("ix_mcp_server_probe_tenant_created", "tenant_id", "created_at"),
+        Index("ix_mcp_server_probe_tenant_server", "tenant_id", "server_id"),
+        {"schema": SCHEMA},
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    server_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.mcp_server.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    verdict: Mapped[McpProbeVerdict] = mapped_column(
+        Enum(McpProbeVerdict, native_enum=False, length=32), nullable=False
+    )
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    tool_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # 只存截断摘要：远端原始响应体不出探活层
+    error_summary: Mapped[str | None] = mapped_column(String(200))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+
+
 class Tool(Base, IdMixin, TimestampMixin):
+    """工具注册行。
+
+    删除只写 deleted_at 墓碑，是终态且不回收：版本、授权、调用记录与 Agent
+    版本快照都依赖这一行继续存在，物理删除会让这些弱引用永久悬空。
+    """
+
     __tablename__ = "tool"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "code", name="uq_tool_tenant_id_code"),
+        # 编码在删除后立即释放，唯一性只约束未删除的行。
+        Index(
+            "uq_tool_tenant_id_code_active",
+            "tenant_id",
+            "code",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        # 按墓碑扫描的成本只与墓碑数相关；默认查询都带 deleted_at is null。
+        Index(
+            "ix_tool_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
         {"schema": SCHEMA},
     )
 
@@ -148,6 +252,12 @@ class Tool(Base, IdMixin, TimestampMixin):
     )
     status: Mapped[ToolStatus] = mapped_column(
         Enum(ToolStatus, native_enum=False, length=32), nullable=False, default=ToolStatus.ACTIVE
+    )
+    # 非空即视为已删除；删除不改 status，保证「停用」与「已删除」正交。
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 来源接入点：仅批量导入写入，接入点被删后置空而不影响工具与版本。
+    mcp_server_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.mcp_server.id", ondelete="SET NULL")
     )
 
 

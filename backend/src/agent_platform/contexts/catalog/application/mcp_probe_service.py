@@ -14,7 +14,10 @@ from typing import Any
 
 import httpx
 
-from agent_platform.contexts.catalog.application.tool_service import build_auth_headers
+from agent_platform.contexts.catalog.application.tool_service import (
+    build_auth_headers,
+    normalize_auth_reference,
+)
 from agent_platform.contexts.catalog.domain.enums import McpProbeVerdict
 from agent_platform.contexts.catalog.domain.tool import validate_mcp_endpoint
 from agent_platform.contexts.catalog.infrastructure.mcp_client import (
@@ -45,6 +48,9 @@ class McpProbeService:
         端点校验与保存共用 `validate_mcp_endpoint`：探测发生在选定 `tool_name` 之前，
         拿不到完整契约，但「连到哪里、怎么连」的规则必须与保存时一致。
         """
+        # 先按保存期语义解析凭据：编码不存在或分类不匹配时，返回能定位到字段的
+        # 错误，而不是让探测落到一个笼统的失败结论上。
+        spec = await normalize_auth_reference(tenant_id=actor.tenant_id, spec=spec)
         endpoint = validate_mcp_endpoint(spec)
         # 鉴权解析与执行走同一条路径，避免探测与真正调用各自演化成两套
         headers = await build_auth_headers(tenant_id=actor.tenant_id, spec={**spec, **endpoint})

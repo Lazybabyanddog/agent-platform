@@ -16,6 +16,7 @@ from agent_platform.contexts.platform.domain.enums import (
     ApiKeyStatus,
     GrantSubjectType,
     MembershipStatus,
+    SecretCategory,
     SecretStatus,
     TenantStatus,
     UserStatus,
@@ -310,24 +311,68 @@ class SecretRepository:
             select(SecretRef).where(SecretRef.tenant_id == tenant_id, SecretRef.name == name)
         )
 
-    async def list_for_tenant(self, session: AsyncSession, tenant_id: uuid.UUID) -> list[SecretRef]:
-        result = await session.scalars(
-            select(SecretRef).where(SecretRef.tenant_id == tenant_id).order_by(SecretRef.name)
+    async def by_code(self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str) -> SecretRef | None:
+        return await session.scalar(
+            select(SecretRef).where(SecretRef.tenant_id == tenant_id, SecretRef.code == code)
         )
+
+    async def list_for_tenant(
+        self,
+        session: AsyncSession,
+        tenant_id: uuid.UUID,
+        *,
+        category: SecretCategory | None = None,
+    ) -> list[SecretRef]:
+        statement = select(SecretRef).where(SecretRef.tenant_id == tenant_id)
+        if category is not None:
+            statement = statement.where(SecretRef.category == category)
+        result = await session.scalars(statement.order_by(SecretRef.code))
         return list(result)
+
+    async def codes_for(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, secret_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """批量解析凭据编码，供响应填充 secret_code 时避免逐行查询。"""
+        if not secret_ids:
+            return {}
+        rows = await session.execute(
+            select(SecretRef.id, SecretRef.code).where(
+                SecretRef.tenant_id == tenant_id, SecretRef.id.in_(secret_ids)
+            )
+        )
+        return {row[0]: row[1] for row in rows}
+
+    async def update_identity(
+        self,
+        session: AsyncSession,
+        *,
+        ref: SecretRef,
+        name: str | None = None,
+        category: SecretCategory | None = None,
+    ) -> SecretRef:
+        if name is not None:
+            ref.name = name
+        if category is not None:
+            ref.category = category
+        await session.flush()
+        return ref
 
     async def create(
         self,
         session: AsyncSession,
         *,
         tenant_id: uuid.UUID,
+        code: str,
         name: str,
+        category: SecretCategory | None,
         ciphertext: str,
         backend: str = "local-aes-gcm",
     ) -> SecretRef:
         ref = SecretRef(
             tenant_id=tenant_id,
+            code=code,
             name=name,
+            category=category,
             ciphertext=ciphertext,
             backend=backend,
             status=SecretStatus.ACTIVE,

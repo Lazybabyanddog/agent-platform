@@ -28,6 +28,28 @@ async def _latest_audit(tenant_id: uuid.UUID, action: str) -> dict[str, Any]:
     return detail
 
 
+async def _create_secret(
+    api_client: httpx.AsyncClient,
+    headers: dict[str, str],
+    *,
+    category: str = "llm",
+    code: str | None = None,
+) -> dict[str, Any]:
+    resolved_code = code or f"k-{uuid.uuid4().hex[:6]}"
+    response = await api_client.post(
+        "/api/v1/secrets",
+        headers=headers,
+        json={
+            "code": resolved_code,
+            "name": resolved_code,
+            "category": category,
+            "value": f"sk-{uuid.uuid4().hex[:12]}",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
 async def _create_provider(
     api_client: httpx.AsyncClient,
     headers: dict[str, str],
@@ -36,12 +58,15 @@ async def _create_provider(
     base_url: str = "https://upstream.example/v1",
     region: str | None = None,
     secret_id: str | None = None,
+    secret_code: str | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {"name": name, "base_url": base_url}
     if region is not None:
         payload["region"] = region
     if secret_id is not None:
         payload["secret_id"] = secret_id
+    if secret_code is not None:
+        payload["secret_code"] = secret_code
     response = await api_client.post("/api/v1/model-providers", headers=headers, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
@@ -124,7 +149,12 @@ async def test_provider_secret_update_audit_has_no_plaintext(
     secret = await api_client.post(
         "/api/v1/secrets",
         headers=admin_headers,
-        json={"name": f"k-{uuid.uuid4().hex[:6]}", "value": plaintext},
+        json={
+            "code": f"k-{uuid.uuid4().hex[:6]}",
+            "name": f"k-{uuid.uuid4().hex[:6]}",
+            "category": "llm",
+            "value": plaintext,
+        },
     )
     assert secret.status_code == 201, secret.text
     provider = await _create_provider(api_client, admin_headers)
@@ -143,6 +173,53 @@ async def test_provider_secret_update_audit_has_no_plaintext(
     detail = await _latest_audit(tenant_env.tenant_id, "provider.update")
     assert detail["changes"]["secret_ref_id"] == {"old": None, "new": secret.json()["id"]}
     assert plaintext not in json.dumps(detail)
+
+
+async def test_provider_accepts_secret_code_and_echoes_it(
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    secret = await _create_secret(api_client, admin_headers)
+
+    provider = await _create_provider(api_client, admin_headers, secret_code=secret["code"])
+    assert provider["secret_ref_id"] == secret["id"]
+    assert provider["secret_code"] == secret["code"]
+
+    listed = await api_client.get("/api/v1/model-providers", headers=admin_headers)
+    entry = next(item for item in listed.json() if item["id"] == provider["id"])
+    assert entry["secret_code"] == secret["code"]
+
+    updated = await api_client.patch(
+        f"/api/v1/model-providers/{provider['id']}",
+        headers=admin_headers,
+        json={"secret_code": secret["code"]},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["secret_code"] == secret["code"]
+
+
+async def test_provider_rejects_secret_code_of_wrong_category(
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    mcp_secret = await _create_secret(api_client, admin_headers, category="mcp")
+
+    payload = {
+        "name": "wrong-category",
+        "base_url": "https://upstream.example/v1",
+        "secret_code": mcp_secret["code"],
+    }
+    response = await api_client.post("/api/v1/model-providers", headers=admin_headers, json=payload)
+    assert response.status_code == 422, response.text
+    details = response.json()["error"]["details"]
+    assert details[0]["field"] == "secret_code"
+    assert mcp_secret["code"] in details[0]["reason"]
+
+    unknown = await api_client.post(
+        "/api/v1/model-providers",
+        headers=admin_headers,
+        json={**payload, "secret_code": "not-exists"},
+    )
+    assert unknown.status_code == 422, unknown.text
+    assert unknown.json()["error"]["details"][0]["field"] == "secret_code"
 
 
 async def test_disabled_provider_rejects_new_model(

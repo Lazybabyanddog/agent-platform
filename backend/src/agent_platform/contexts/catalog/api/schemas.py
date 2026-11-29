@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_platform.contexts.catalog.domain.enums import (
     McpProbeVerdict,
+    McpServerStatus,
     ModelStatus,
     PromptStatus,
     ProviderStatus,
@@ -22,13 +23,15 @@ class ProviderCreateRequest(BaseModel):
     base_url: str = Field(min_length=1, max_length=512)
     adapter: str = Field(default="openai_compatible", max_length=64)
     region: str | None = Field(default=None, max_length=32)
+    # 编码是写入入口；secret_id 保留以兼容既有调用方。
+    secret_code: str | None = Field(default=None, min_length=1, max_length=64)
     secret_id: uuid.UUID | None = None
 
 
 class ProviderUpdateRequest(BaseModel):
     """供应商可变更字段；未出现的字段保持不变。
 
-    ``base_url`` 与 ``secret_id`` 会立即影响全部已发布版本，接口响应通过
+    ``base_url`` 与凭据引用会立即影响全部已发布版本，接口响应通过
     ``impact_notice`` 声明该影响范围。
     """
 
@@ -36,6 +39,7 @@ class ProviderUpdateRequest(BaseModel):
     base_url: str | None = Field(default=None, min_length=1, max_length=512)
     adapter: str | None = Field(default=None, max_length=64)
     region: str | None = Field(default=None, max_length=32)
+    secret_code: str | None = Field(default=None, min_length=1, max_length=64)
     secret_id: uuid.UUID | None = None
     status: ProviderStatus | None = None
 
@@ -57,6 +61,8 @@ class ProviderResponse(BaseModel):
     base_url: str
     region: str | None = None
     secret_ref_id: uuid.UUID | None
+    # 凭据编码，读时批量解析填充，便于界面直接展示而不暴露内部标识
+    secret_code: str | None = None
     status: str
     latest_probe: ProbeSummary | None = None
     # 仅在变更 Base URL 或凭据引用时返回，声明其对已发布版本的影响
@@ -288,3 +294,106 @@ class McpProbeResponse(BaseModel):
     tools: list[McpProbeToolResponse]
     latency_ms: int
     error_summary: str | None
+
+
+# ------------------------------------------------------------------ MCP 接入点
+
+
+class McpServerCreateRequest(BaseModel):
+    """接入点登记入参。
+
+    字段名与 MCP 工具契约的端点部分同名同义（`transport` / `url` / `auth` /
+    `headers` / `timeout_s`）：导入时直接浅拷贝，不需要字段映射表。
+    """
+
+    code: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=160)
+    description: str | None = None
+    transport: str = Field(default="streamable_http", max_length=32)
+    url: str = Field(min_length=1, max_length=1024)
+    auth: dict[str, Any] = Field(default_factory=lambda: {"type": "none"})
+    headers: dict[str, Any] = Field(default_factory=dict)
+    timeout_s: float = 15.0
+
+
+class McpServerUpdateRequest(BaseModel):
+    """部分更新：未出现的字段保持不变；`code` 变更同样要求租户内唯一。"""
+
+    code: str | None = Field(default=None, min_length=1, max_length=64)
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = None
+    transport: str | None = Field(default=None, max_length=32)
+    url: str | None = Field(default=None, min_length=1, max_length=1024)
+    auth: dict[str, Any] | None = None
+    headers: dict[str, Any] | None = None
+    timeout_s: float | None = None
+    status: McpServerStatus | None = None
+
+
+class McpServerProbeSummary(BaseModel):
+    """列表/详情里展示的最近一次探活结论。"""
+
+    verdict: str
+    created_at: datetime
+    latency_ms: int
+    tool_count: int
+
+
+class McpServerResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str | None
+    transport: str
+    url: str
+    auth: dict[str, Any]
+    headers: dict[str, Any]
+    timeout_s: float
+    status: McpServerStatus
+    created_by: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+    latest_probe: McpServerProbeSummary | None = None
+    tool_count: int
+
+
+class McpServerProbeResponse(BaseModel):
+    verdict: McpProbeVerdict
+    latency_ms: int
+    tool_count: int
+    error_summary: str | None
+    created_at: datetime
+
+
+class McpImportToolItem(BaseModel):
+    """导入的一条意图：只要远端工具名与落库 code，Schema 由服务端现取。"""
+
+    remote_name: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=1, max_length=64)
+
+
+class McpImportToolsRequest(BaseModel):
+    tools: list[McpImportToolItem] = Field(default_factory=list)
+    risk_level: RiskLevel = RiskLevel.READ_ONLY
+
+
+class McpImportItemResponse(BaseModel):
+    remote_name: str
+    code: str
+    # created | skipped | failed，原因见 reason
+    status: str
+    reason: str | None = None
+    tool_id: uuid.UUID | None = None
+
+
+class McpServerToolResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    remote_name: str | None
+    risk_level: RiskLevel | None
+    granted: bool
+    latest_version_no: int | None
+    latest_version_at: datetime | None
+    # 最新版本 spec.url 与接入点 url 不一致时为 true；只提示，不改版本
+    url_drift: bool

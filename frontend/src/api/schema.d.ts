@@ -195,7 +195,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secrets/{secret_id}/rotate": {
+    "/api/v1/secrets/{reference}/rotate": {
         parameters: {
             query?: never;
             header?: never;
@@ -205,14 +205,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Rotate Secret */
-        post: operations["rotate_secret_api_v1_secrets__secret_id__rotate_post"];
+        post: operations["rotate_secret_api_v1_secrets__reference__rotate_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secrets/{secret_id}": {
+    "/api/v1/secrets/{reference}": {
         parameters: {
             query?: never;
             header?: never;
@@ -223,7 +223,25 @@ export interface paths {
         put?: never;
         post?: never;
         /** Disable Secret */
-        delete: operations["disable_secret_api_v1_secrets__secret_id__delete"];
+        delete: operations["disable_secret_api_v1_secrets__reference__delete"];
+        options?: never;
+        head?: never;
+        /** Update Secret */
+        patch: operations["update_secret_api_v1_secrets__reference__patch"];
+        trace?: never;
+    };
+    "/api/v1/secrets/{reference}/usages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Secret Usages */
+        get: operations["get_secret_usages_api_v1_secrets__reference__usages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -562,6 +580,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mcp-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mcp Servers */
+        get: operations["list_mcp_servers_api_v1_mcp_servers_get"];
+        put?: never;
+        /**
+         * Create Mcp Server
+         * @description 登记一个 MCP 接入点：传输方式、地址、鉴权与超时。
+         *
+         *     这是登记锚点，不是执行依赖：已导入的工具版本仍持有自己的连接配置。
+         */
+        post: operations["create_mcp_server_api_v1_mcp_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp-servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mcp Server */
+        get: operations["get_mcp_server_api_v1_mcp_servers__server_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Mcp Server
+         * @description 删除接入点：标记墓碑后立即从列表与详情消失，`code` 随之释放；探活记录保留，已导入的工具与其版本不受影响（来源关联置空）。
+         */
+        delete: operations["delete_mcp_server_api_v1_mcp_servers__server_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Mcp Server
+         * @description 改地址不会改动已导入工具的版本；漂移在关联工具里以提示呈现。
+         */
+        patch: operations["update_mcp_server_api_v1_mcp_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/mcp-servers/{server_id}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe Mcp Server
+         * @description 对接入点探活：连远端取清单并留一条只追加的结论。
+         *
+         *     不建工具、不出版本、不写调用记录；失败也不改接入点状态。
+         */
+        post: operations["probe_mcp_server_api_v1_mcp_servers__server_id__probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp-servers/{server_id}/import-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Mcp Server Tools
+         * @description 从接入点批量创建工具与首版本：服务端向远端重新取清单，不采信请求体里的 Schema；单批上限 50，超限整批拒绝；逐条返回 created / skipped / failed 与原因。
+         */
+        post: operations["import_mcp_server_tools_api_v1_mcp_servers__server_id__import_tools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp-servers/{server_id}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Mcp Server Tools
+         * @description 由该接入点导入的工具；`url_drift` 表示最新版本地址已与接入点不一致。
+         */
+        get: operations["list_mcp_server_tools_api_v1_mcp_servers__server_id__tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tools": {
         parameters: {
             query?: never;
@@ -685,7 +813,11 @@ export interface paths {
         get: operations["get_tool_api_v1_tools__tool_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Tool
+         * @description 删除工具：标记墓碑后立即从列表与详情消失，编码随之释放且不可恢复；版本、授权、历史调用与审计事件保留，不因 Agent 版本引用而阻断。
+         */
+        delete: operations["delete_tool_api_v1_tools__tool_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1742,6 +1874,36 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** McpImportItemResponse */
+        McpImportItemResponse: {
+            /** Remote Name */
+            remote_name: string;
+            /** Code */
+            code: string;
+            /** Status */
+            status: string;
+            /** Reason */
+            reason?: string | null;
+            /** Tool Id */
+            tool_id?: string | null;
+        };
+        /**
+         * McpImportToolItem
+         * @description 导入的一条意图：只要远端工具名与落库 code，Schema 由服务端现取。
+         */
+        McpImportToolItem: {
+            /** Remote Name */
+            remote_name: string;
+            /** Code */
+            code: string;
+        };
+        /** McpImportToolsRequest */
+        McpImportToolsRequest: {
+            /** Tools */
+            tools?: components["schemas"]["McpImportToolItem"][];
+            /** @default READ_ONLY */
+            risk_level: components["schemas"]["RiskLevel"];
+        };
         /**
          * McpProbeRequest
          * @description 探测入参：只有「连到哪里、怎么连」，没有 tool_name——那正是探测的产出。
@@ -1798,6 +1960,173 @@ export interface components {
          * @enum {string}
          */
         McpProbeVerdict: "OK" | "MCP_PROBE_AUTH_FAILED" | "MCP_PROBE_TIMEOUT" | "MCP_PROBE_UNREACHABLE" | "MCP_PROBE_PROTOCOL_ERROR";
+        /**
+         * McpServerCreateRequest
+         * @description 接入点登记入参。
+         *
+         *     字段名与 MCP 工具契约的端点部分同名同义（`transport` / `url` / `auth` /
+         *     `headers` / `timeout_s`）：导入时直接浅拷贝，不需要字段映射表。
+         */
+        McpServerCreateRequest: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Transport
+             * @default streamable_http
+             */
+            transport: string;
+            /** Url */
+            url: string;
+            /** Auth */
+            auth?: {
+                [key: string]: unknown;
+            };
+            /** Headers */
+            headers?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Timeout S
+             * @default 15
+             */
+            timeout_s: number;
+        };
+        /** McpServerProbeResponse */
+        McpServerProbeResponse: {
+            verdict: components["schemas"]["McpProbeVerdict"];
+            /** Latency Ms */
+            latency_ms: number;
+            /** Tool Count */
+            tool_count: number;
+            /** Error Summary */
+            error_summary: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * McpServerProbeSummary
+         * @description 列表/详情里展示的最近一次探活结论。
+         */
+        McpServerProbeSummary: {
+            /** Verdict */
+            verdict: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Tool Count */
+            tool_count: number;
+        };
+        /** McpServerResponse */
+        McpServerResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Transport */
+            transport: string;
+            /** Url */
+            url: string;
+            /** Auth */
+            auth: {
+                [key: string]: unknown;
+            };
+            /** Headers */
+            headers: {
+                [key: string]: unknown;
+            };
+            /** Timeout S */
+            timeout_s: number;
+            status: components["schemas"]["McpServerStatus"];
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            latest_probe?: components["schemas"]["McpServerProbeSummary"] | null;
+            /** Tool Count */
+            tool_count: number;
+        };
+        /**
+         * McpServerStatus
+         * @description 接入点自身的启停状态；探活失败不改变它。
+         * @enum {string}
+         */
+        McpServerStatus: "ACTIVE" | "DISABLED";
+        /** McpServerToolResponse */
+        McpServerToolResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Remote Name */
+            remote_name: string | null;
+            risk_level: components["schemas"]["RiskLevel"] | null;
+            /** Granted */
+            granted: boolean;
+            /** Latest Version No */
+            latest_version_no: number | null;
+            /** Latest Version At */
+            latest_version_at: string | null;
+            /** Url Drift */
+            url_drift: boolean;
+        };
+        /**
+         * McpServerUpdateRequest
+         * @description 部分更新：未出现的字段保持不变；`code` 变更同样要求租户内唯一。
+         */
+        McpServerUpdateRequest: {
+            /** Code */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Transport */
+            transport?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Auth */
+            auth?: {
+                [key: string]: unknown;
+            } | null;
+            /** Headers */
+            headers?: {
+                [key: string]: unknown;
+            } | null;
+            /** Timeout S */
+            timeout_s?: number | null;
+            status?: components["schemas"]["McpServerStatus"] | null;
+        };
         /** MeResponse */
         MeResponse: {
             /**
@@ -2307,6 +2636,8 @@ export interface components {
             adapter: string;
             /** Region */
             region?: string | null;
+            /** Secret Code */
+            secret_code?: string | null;
             /** Secret Id */
             secret_id?: string | null;
         };
@@ -2327,6 +2658,8 @@ export interface components {
             region?: string | null;
             /** Secret Ref Id */
             secret_ref_id: string | null;
+            /** Secret Code */
+            secret_code?: string | null;
             /** Status */
             status: string;
             latest_probe?: components["schemas"]["ProbeSummary"] | null;
@@ -2342,7 +2675,7 @@ export interface components {
          * ProviderUpdateRequest
          * @description 供应商可变更字段；未出现的字段保持不变。
          *
-         *     ``base_url`` 与 ``secret_id`` 会立即影响全部已发布版本，接口响应通过
+         *     ``base_url`` 与凭据引用会立即影响全部已发布版本，接口响应通过
          *     ``impact_notice`` 声明该影响范围。
          */
         ProviderUpdateRequest: {
@@ -2354,6 +2687,8 @@ export interface components {
             adapter?: string | null;
             /** Region */
             region?: string | null;
+            /** Secret Code */
+            secret_code?: string | null;
             /** Secret Id */
             secret_id?: string | null;
             status?: components["schemas"]["ProviderStatus"] | null;
@@ -2494,12 +2829,31 @@ export interface components {
             /** Target */
             target?: string[];
         };
+        /**
+         * SecretCategory
+         * @description 凭据用途分类：模型供应商密钥与工具（含 MCP）密钥不可混用。
+         * @enum {string}
+         */
+        SecretCategory: "llm" | "mcp";
         /** SecretCreateRequest */
         SecretCreateRequest: {
+            /** Code */
+            code: string;
             /** Name */
             name: string;
+            category: components["schemas"]["SecretCategory"];
             /** Value */
             value: string;
+        };
+        /** SecretProviderUsage */
+        SecretProviderUsage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** SecretResponse */
         SecretResponse: {
@@ -2508,8 +2862,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Code */
+            code: string;
             /** Name */
             name: string;
+            category: components["schemas"]["SecretCategory"] | null;
             /** Backend */
             backend: string;
             /** Status */
@@ -2528,6 +2885,47 @@ export interface components {
         SecretRotateRequest: {
             /** Value */
             value: string;
+        };
+        /** SecretToolVersionUsage */
+        SecretToolVersionUsage: {
+            /**
+             * Tool Id
+             * Format: uuid
+             */
+            tool_id: string;
+            /** Tool Code */
+            tool_code: string;
+            /** Tool Name */
+            tool_name: string;
+            /** Version No */
+            version_no: number;
+            /** Is Latest */
+            is_latest: boolean;
+        };
+        /** SecretUpdateRequest */
+        SecretUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            category?: components["schemas"]["SecretCategory"] | null;
+        };
+        /** SecretUsageResponse */
+        SecretUsageResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["SecretCategory"] | null;
+            /** Providers */
+            providers: components["schemas"]["SecretProviderUsage"][];
+            /** Tool Versions */
+            tool_versions: components["schemas"]["SecretToolVersionUsage"][];
+            /** Total */
+            total: number;
         };
         /** SessionHistoryMessageResponse */
         SessionHistoryMessageResponse: {
@@ -3443,7 +3841,9 @@ export interface operations {
     };
     list_secrets_api_v1_secrets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                category?: components["schemas"]["SecretCategory"] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3457,6 +3857,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_SecretResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3494,12 +3903,12 @@ export interface operations {
             };
         };
     };
-    rotate_secret_api_v1_secrets__secret_id__rotate_post: {
+    rotate_secret_api_v1_secrets__reference__rotate_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                secret_id: string;
+                reference: string;
             };
             cookie?: never;
         };
@@ -3529,12 +3938,12 @@ export interface operations {
             };
         };
     };
-    disable_secret_api_v1_secrets__secret_id__delete: {
+    disable_secret_api_v1_secrets__reference__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                secret_id: string;
+                reference: string;
             };
             cookie?: never;
         };
@@ -3546,6 +3955,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_secret_api_v1_secrets__reference__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_secret_usages_api_v1_secrets__reference__usages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretUsageResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4368,6 +4843,251 @@ export interface operations {
             };
         };
     };
+    list_mcp_servers_api_v1_mcp_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerResponse"][];
+                };
+            };
+        };
+    };
+    create_mcp_server_api_v1_mcp_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpServerCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mcp_server_api_v1_mcp_servers__server_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mcp_server_api_v1_mcp_servers__server_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_mcp_server_api_v1_mcp_servers__server_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpServerUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_mcp_server_api_v1_mcp_servers__server_id__probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerProbeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_mcp_server_tools_api_v1_mcp_servers__server_id__import_tools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpImportToolsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpImportItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mcp_server_tools_api_v1_mcp_servers__server_id__tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServerToolResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tools_api_v1_tools_get: {
         parameters: {
             query?: never;
@@ -4698,6 +5418,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ToolResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tool_api_v1_tools__tool_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from agent_platform.contexts.platform.api.dependencies import CurrentActor, CurrentPage
 from agent_platform.contexts.platform.api.schemas import (
@@ -26,8 +26,12 @@ from agent_platform.contexts.platform.api.schemas import (
     Page,
     RegisterRequest,
     SecretCreateRequest,
+    SecretProviderUsage,
     SecretResponse,
     SecretRotateRequest,
+    SecretToolVersionUsage,
+    SecretUpdateRequest,
+    SecretUsageResponse,
     TenantCreateRequest,
     TenantResponse,
     TenantStatusRequest,
@@ -39,15 +43,18 @@ from agent_platform.contexts.platform.application.auth_service import auth_servi
 from agent_platform.contexts.platform.application.authorization_service import AuthorizationService
 from agent_platform.contexts.platform.application.grant_service import grant_service
 from agent_platform.contexts.platform.application.secret_service import secret_service
+from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.contexts.platform.application.tenant_service import TenantService
 from agent_platform.contexts.platform.domain.enums import AuditResult
 from agent_platform.contexts.platform.domain.permissions import Permission
 from agent_platform.shared.db import session_scope
 from agent_platform.shared.errors import AppError
+from agent_platform.shared.logging import get_logger
 
 router = APIRouter()
 tenant_service = TenantService()
 authorization = AuthorizationService()
+logger = get_logger(__name__)
 
 
 # ------------------------------------------------------------------ 认证
@@ -76,16 +83,20 @@ async def login(payload: LoginRequest) -> LoginResponse:
             tenant_code=payload.tenant_code, email=payload.email, password=payload.password
         )
     except AppError as exc:
-        # 失败登录也留痕；租户不存在时无从落租户审计，直接按原错误返回
-        tenant = await tenant_service.find_by_code(payload.tenant_code)
-        if tenant is not None:
-            await audit_service.record_detached(
-                tenant_id=tenant.id,
-                action="auth.login_failed",
-                resource_type="user_account",
-                result=AuditResult.FAILURE,
-                detail={"email": payload.email, "code": exc.code},
-            )
+        # 失败登录也留痕；租户不存在时无从落租户审计，直接按原错误返回。
+        # 审计属于辅助能力，写失败不能把认证错误（401/403）升级成 500。
+        try:
+            tenant = await tenant_service.find_by_code(payload.tenant_code)
+            if tenant is not None:
+                await audit_service.record_detached(
+                    tenant_id=tenant.id,
+                    action="auth.login_failed",
+                    resource_type="user_account",
+                    result=AuditResult.FAILURE,
+                    detail={"email": payload.email, "code": exc.code},
+                )
+        except Exception:  # noqa: BLE001 - 审计失败不阻断认证结果
+            logger.warning("auth.login_audit_failed", exc_info=True)
         raise
     return LoginResponse(
         access_token=result.token,
@@ -242,33 +253,84 @@ async def disable_api_key(key_id: uuid.UUID, actor: CurrentActor) -> None:
 )
 async def create_secret(payload: SecretCreateRequest, actor: CurrentActor) -> SecretResponse:
     await authorization.require_permission(actor, Permission.SECRET_MANAGE)
-    view = await secret_service.create(actor=actor, name=payload.name, value=payload.value)
+    view = await secret_service.create(
+        actor=actor,
+        code=payload.code,
+        name=payload.name,
+        category=payload.category,
+        value=payload.value,
+    )
     return SecretResponse.model_validate(view, from_attributes=True)
 
 
 @router.get("/secrets", response_model=Page[SecretResponse], tags=["secrets"])
-async def list_secrets(actor: CurrentActor) -> Page[SecretResponse]:
+async def list_secrets(
+    actor: CurrentActor,
+    category: SecretCategory | None = Query(default=None),
+) -> Page[SecretResponse]:
     await authorization.require_permission(actor, Permission.SECRET_MANAGE)
-    views = await secret_service.list(actor.tenant_id)
+    views = await secret_service.list(actor.tenant_id, category=category)
     return Page[SecretResponse](
         items=[SecretResponse.model_validate(v, from_attributes=True) for v in views],
         total=len(views),
     )
 
 
-@router.post("/secrets/{secret_id}/rotate", response_model=SecretResponse, tags=["secrets"])
+@router.post("/secrets/{reference}/rotate", response_model=SecretResponse, tags=["secrets"])
 async def rotate_secret(
-    secret_id: uuid.UUID, payload: SecretRotateRequest, actor: CurrentActor
+    reference: str, payload: SecretRotateRequest, actor: CurrentActor
 ) -> SecretResponse:
     await authorization.require_permission(actor, Permission.SECRET_MANAGE)
-    view = await secret_service.rotate(actor=actor, secret_id=secret_id, value=payload.value)
+    view = await secret_service.rotate(actor=actor, reference=reference, value=payload.value)
     return SecretResponse.model_validate(view, from_attributes=True)
 
 
-@router.delete("/secrets/{secret_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["secrets"])
-async def disable_secret(secret_id: uuid.UUID, actor: CurrentActor) -> None:
+@router.patch("/secrets/{reference}", response_model=SecretResponse, tags=["secrets"])
+async def update_secret(
+    reference: str, payload: SecretUpdateRequest, actor: CurrentActor
+) -> SecretResponse:
     await authorization.require_permission(actor, Permission.SECRET_MANAGE)
-    await secret_service.disable(actor=actor, secret_id=secret_id)
+    view = await secret_service.update(
+        actor=actor,
+        reference=reference,
+        name=payload.name,
+        category=payload.category,
+    )
+    return SecretResponse.model_validate(view, from_attributes=True)
+
+
+@router.get(
+    "/secrets/{reference}/usages", response_model=SecretUsageResponse, tags=["secrets"]
+)
+async def get_secret_usages(reference: str, actor: CurrentActor) -> SecretUsageResponse:
+    await authorization.require_permission(actor, Permission.SECRET_MANAGE)
+    view = await secret_service.usages(tenant_id=actor.tenant_id, reference=reference)
+    return SecretUsageResponse(
+        id=view.id,
+        code=view.code,
+        name=view.name,
+        category=view.category,
+        providers=[
+            SecretProviderUsage(id=item.id, name=item.name) for item in view.providers
+        ],
+        tool_versions=[
+            SecretToolVersionUsage(
+                tool_id=item.tool_id,
+                tool_code=item.tool_code,
+                tool_name=item.tool_name,
+                version_no=item.version_no,
+                is_latest=item.is_latest,
+            )
+            for item in view.tool_versions
+        ],
+        total=view.total,
+    )
+
+
+@router.delete("/secrets/{reference}", status_code=status.HTTP_204_NO_CONTENT, tags=["secrets"])
+async def disable_secret(reference: str, actor: CurrentActor) -> None:
+    await authorization.require_permission(actor, Permission.SECRET_MANAGE)
+    await secret_service.disable(actor=actor, reference=reference)
 
 
 # ------------------------------------------------------------------ 资源授权

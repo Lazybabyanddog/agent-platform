@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5172,
+    strictPort: true,
     proxy: {
       '/api': {
         target: process.env.VITE_API_TARGET ?? 'http://localhost:8010',

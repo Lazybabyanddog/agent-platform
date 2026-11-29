@@ -98,7 +98,16 @@ def test_mcp_timeout_out_of_range_is_rejected(timeout_s: object) -> None:
 def test_mcp_auth_requires_secret_ref() -> None:
     with pytest.raises(ValidationFailedError) as excinfo:
         validate_spec({**MCP_SPEC, "auth": {"type": "bearer"}}, ToolType.MCP)
-    assert _field(excinfo) == "spec.auth.secret_ref_id"
+    assert _field(excinfo) == "spec.auth.secret_code"
+
+
+def test_mcp_auth_accepts_secret_code_without_ref_id() -> None:
+    normalized = validate_spec(
+        {**MCP_SPEC, "auth": {"type": "bearer", "secret_code": "rollinggo_mcp"}},
+        ToolType.MCP,
+    )
+
+    assert normalized["auth"]["secret_code"] == "rollinggo_mcp"
 
 
 def test_mcp_unknown_fields_are_ignored() -> None:

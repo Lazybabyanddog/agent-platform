@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import asdict
 
 from fastapi import APIRouter, Query, status
 
 from agent_platform.contexts.catalog.api.schemas import (
+    McpImportItemResponse,
+    McpImportToolsRequest,
     McpProbeRequest,
     McpProbeResponse,
     McpProbeToolResponse,
+    McpServerCreateRequest,
+    McpServerProbeResponse,
+    McpServerResponse,
+    McpServerToolResponse,
+    McpServerUpdateRequest,
     ModelCreateRequest,
     ModelResponse,
     ModelStatusRequest,
@@ -39,6 +47,7 @@ from agent_platform.contexts.catalog.api.schemas import (
     ToolVersionResponse,
 )
 from agent_platform.contexts.catalog.application.mcp_probe_service import mcp_probe_service
+from agent_platform.contexts.catalog.application.mcp_server_service import mcp_server_service
 from agent_platform.contexts.catalog.application.model_service import ProbeResult, model_service
 from agent_platform.contexts.catalog.application.prompt_service import prompt_service
 from agent_platform.contexts.catalog.application.tool_service import tool_service
@@ -64,8 +73,10 @@ def _provider_response(
     latest_probe: ModelProbe | None = None,
     *,
     impact_notice: str | None = None,
+    secret_code: str | None = None,
 ) -> ProviderResponse:
     response = ProviderResponse.model_validate(provider)
+    response.secret_code = secret_code
     if latest_probe is not None:
         response.latest_probe = ProbeSummary(
             verdict=str(latest_probe.verdict),
@@ -107,9 +118,11 @@ async def create_provider(payload: ProviderCreateRequest, actor: CurrentActor) -
         base_url=payload.base_url,
         adapter=payload.adapter,
         secret_ref_id=payload.secret_id,
+        secret_code=payload.secret_code,
         region=payload.region,
     )
-    return _provider_response(provider)
+    codes = await model_service.provider_secret_codes(actor=actor, providers=[provider])
+    return _provider_response(provider, secret_code=codes.get(provider.secret_ref_id))
 
 
 @router.get("/model-providers", response_model=list[ProviderResponse], tags=["models"])
@@ -117,7 +130,15 @@ async def list_providers(actor: CurrentActor) -> list[ProviderResponse]:
     await authorization.require_permission(actor, Permission.MODEL_READ)
     providers = await model_service.list_providers(actor=actor)
     probes = await model_service.latest_provider_probes(actor=actor)
-    return [_provider_response(provider, probes.get(provider.id)) for provider in providers]
+    codes = await model_service.provider_secret_codes(actor=actor, providers=providers)
+    return [
+        _provider_response(
+            provider,
+            probes.get(provider.id),
+            secret_code=codes.get(provider.secret_ref_id),
+        )
+        for provider in providers
+    ]
 
 
 @router.patch(
@@ -135,12 +156,18 @@ async def update_provider(
         actor=actor, provider_id=provider_id, changes=changes
     )
     probes = await model_service.latest_provider_probes(actor=actor)
+    codes = await model_service.provider_secret_codes(actor=actor, providers=[provider])
     impact = (
         PROVIDER_IMPACT_NOTICE
         if {"base_url", "secret_ref_id"} & set(changes)
         else None
     )
-    return _provider_response(provider, probes.get(provider.id), impact_notice=impact)
+    return _provider_response(
+        provider,
+        probes.get(provider.id),
+        impact_notice=impact,
+        secret_code=codes.get(provider.secret_ref_id),
+    )
 
 
 # ------------------------------------------------------------------ 模型
@@ -376,6 +403,129 @@ async def render_prompt_version(
     return PromptRenderResponse(messages=messages)
 
 
+# ------------------------------------------------------------------ MCP 接入点
+
+
+def _server_response(view: object) -> McpServerResponse:
+    return McpServerResponse(**asdict(view))
+
+
+@router.post(
+    "/mcp-servers",
+    response_model=McpServerResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["tools"],
+)
+async def create_mcp_server(
+    payload: McpServerCreateRequest, actor: CurrentActor
+) -> McpServerResponse:
+    """登记一个 MCP 接入点：传输方式、地址、鉴权与超时。
+
+    这是登记锚点，不是执行依赖：已导入的工具版本仍持有自己的连接配置。
+    """
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    view = await mcp_server_service.create(actor=actor, payload=payload.model_dump())
+    return _server_response(view)
+
+
+@router.get("/mcp-servers", response_model=list[McpServerResponse], tags=["tools"])
+async def list_mcp_servers(actor: CurrentActor) -> list[McpServerResponse]:
+    await authorization.require_permission(actor, Permission.TOOL_READ)
+    views = await mcp_server_service.list(actor=actor)
+    return [_server_response(view) for view in views]
+
+
+@router.get("/mcp-servers/{server_id}", response_model=McpServerResponse, tags=["tools"])
+async def get_mcp_server(server_id: uuid.UUID, actor: CurrentActor) -> McpServerResponse:
+    await authorization.require_permission(actor, Permission.TOOL_READ)
+    return _server_response(await mcp_server_service.get(actor=actor, server_id=server_id))
+
+
+@router.patch("/mcp-servers/{server_id}", response_model=McpServerResponse, tags=["tools"])
+async def update_mcp_server(
+    server_id: uuid.UUID, payload: McpServerUpdateRequest, actor: CurrentActor
+) -> McpServerResponse:
+    """改地址不会改动已导入工具的版本；漂移在关联工具里以提示呈现。"""
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    changes = payload.model_dump(exclude_unset=True)
+    view = await mcp_server_service.update(
+        actor=actor, server_id=server_id, changes=changes
+    )
+    return _server_response(view)
+
+
+@router.delete(
+    "/mcp-servers/{server_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["tools"],
+    description=(
+        "删除接入点：标记墓碑后立即从列表与详情消失，`code` 随之释放；"
+        "探活记录保留，已导入的工具与其版本不受影响（来源关联置空）。"
+    ),
+)
+async def delete_mcp_server(server_id: uuid.UUID, actor: CurrentActor) -> None:
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    await mcp_server_service.delete(actor=actor, server_id=server_id)
+
+
+@router.post(
+    "/mcp-servers/{server_id}/probe",
+    response_model=McpServerProbeResponse,
+    tags=["tools"],
+)
+async def probe_mcp_server(server_id: uuid.UUID, actor: CurrentActor) -> McpServerProbeResponse:
+    """对接入点探活：连远端取清单并留一条只追加的结论。
+
+    不建工具、不出版本、不写调用记录；失败也不改接入点状态。
+    """
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    result = await mcp_server_service.probe(actor=actor, server_id=server_id)
+    return McpServerProbeResponse(
+        verdict=result.verdict,
+        latency_ms=result.latency_ms,
+        tool_count=result.tool_count,
+        error_summary=result.error_summary,
+        created_at=result.created_at,
+    )
+
+
+@router.post(
+    "/mcp-servers/{server_id}/import-tools",
+    response_model=list[McpImportItemResponse],
+    status_code=status.HTTP_201_CREATED,
+    tags=["tools"],
+    description=(
+        "从接入点批量创建工具与首版本：服务端向远端重新取清单，不采信请求体里的 Schema；"
+        "单批上限 50，超限整批拒绝；逐条返回 created / skipped / failed 与原因。"
+    ),
+)
+async def import_mcp_server_tools(
+    server_id: uuid.UUID, payload: McpImportToolsRequest, actor: CurrentActor
+) -> list[McpImportItemResponse]:
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    results = await mcp_server_service.import_tools(
+        actor=actor,
+        server_id=server_id,
+        tools=[item.model_dump() for item in payload.tools],
+        risk_level=payload.risk_level,
+    )
+    return [McpImportItemResponse(**asdict(item)) for item in results]
+
+
+@router.get(
+    "/mcp-servers/{server_id}/tools",
+    response_model=list[McpServerToolResponse],
+    tags=["tools"],
+)
+async def list_mcp_server_tools(
+    server_id: uuid.UUID, actor: CurrentActor
+) -> list[McpServerToolResponse]:
+    """由该接入点导入的工具；`url_drift` 表示最新版本地址已与接入点不一致。"""
+    await authorization.require_permission(actor, Permission.TOOL_READ)
+    views = await mcp_server_service.tools(actor=actor, server_id=server_id)
+    return [McpServerToolResponse(**asdict(view)) for view in views]
+
+
 # ------------------------------------------------------------------ 工具
 
 
@@ -501,6 +651,20 @@ async def execute_tool_version(
         response_digest=result.response_digest,
         error_code=result.error_code,
     )
+
+
+@router.delete(
+    "/tools/{tool_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["tools"],
+    description=(
+        "删除工具：标记墓碑后立即从列表与详情消失，编码随之释放且不可恢复；"
+        "版本、授权、历史调用与审计事件保留，不因 Agent 版本引用而阻断。"
+    ),
+)
+async def delete_tool(tool_id: uuid.UUID, actor: CurrentActor) -> None:
+    await authorization.require_permission(actor, Permission.TOOL_MANAGE)
+    await tool_service.delete(actor=actor, tool_id=tool_id)
 
 
 @router.get("/tools/{tool_id}", response_model=ToolResponse, tags=["tools"])

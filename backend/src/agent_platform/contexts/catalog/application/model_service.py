@@ -25,6 +25,8 @@ from agent_platform.contexts.catalog.infrastructure.repositories import (
 from agent_platform.contexts.catalog.infrastructure.tables import Model, ModelProbe, ModelProvider
 from agent_platform.contexts.platform.application.audit_service import audit_service
 from agent_platform.contexts.platform.application.secret_service import secret_service
+from agent_platform.contexts.platform.domain.enums import SecretUse
+from agent_platform.contexts.platform.infrastructure.repositories import SecretRepository
 from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.db import session_scope
@@ -126,12 +128,20 @@ class ModelService:
         base_url: str,
         adapter: str = "openai_compatible",
         secret_ref_id: uuid.UUID | None = None,
+        secret_code: str | None = None,
         region: str | None = None,
     ) -> ModelProvider:
         if not base_url.startswith(("http://", "https://")):
             raise ValidationFailedError.for_field("base_url", "must start with http:// or https://")
-        if secret_ref_id is not None:
-            await secret_service.resolve(tenant_id=actor.tenant_id, secret_id=secret_ref_id)
+        if secret_ref_id is not None or secret_code is not None:
+            identity = await secret_service.require_ref(
+                tenant_id=actor.tenant_id,
+                secret_id=secret_ref_id,
+                code=secret_code,
+                use=SecretUse.MODEL,
+                field="secret_code",
+            )
+            secret_ref_id = identity.id
         async with session_scope(actor.tenant_id) as session:
             return await ProviderRepository().create(
                 session,
@@ -146,6 +156,18 @@ class ModelService:
     async def list_providers(self, *, actor: ActorContext) -> list[ModelProvider]:
         async with session_scope(actor.tenant_id) as session:
             return await ProviderRepository().list(session, tenant_id=actor.tenant_id)
+
+    async def provider_secret_codes(
+        self, *, actor: ActorContext, providers: list[ModelProvider]
+    ) -> dict[uuid.UUID, str]:
+        """批量解析供应商引用的凭据编码：一次 IN 查询，避免逐行取码。"""
+        secret_ids = [p.secret_ref_id for p in providers if p.secret_ref_id is not None]
+        if not secret_ids:
+            return {}
+        async with session_scope(actor.tenant_id) as session:
+            return await SecretRepository().codes_for(
+                session, tenant_id=actor.tenant_id, secret_ids=secret_ids
+            )
 
     async def latest_provider_probes(
         self, *, actor: ActorContext
@@ -179,9 +201,17 @@ class ModelService:
                     "base_url", "must start with http:// or https://"
                 )
             changes["base_url"] = base_url.rstrip("/")
+        secret_code = changes.pop("secret_code", None)
         secret_ref_id = changes.get("secret_ref_id")
-        if secret_ref_id is not None:
-            await secret_service.resolve(tenant_id=actor.tenant_id, secret_id=secret_ref_id)
+        if secret_code is not None or secret_ref_id is not None:
+            identity = await secret_service.require_ref(
+                tenant_id=actor.tenant_id,
+                secret_id=secret_ref_id,
+                code=secret_code,
+                use=SecretUse.MODEL,
+                field="secret_code",
+            )
+            changes["secret_ref_id"] = identity.id
 
         async with session_scope(actor.tenant_id) as session:
             provider = await ProviderRepository().by_id(
@@ -402,7 +432,9 @@ class ModelService:
         settings = get_settings()
         headers: dict[str, str] = {}
         if secret_ref_id is not None:
-            secret = await secret_service.resolve(tenant_id=tenant_id, secret_id=secret_ref_id)
+            secret = await secret_service.resolve_for(
+                tenant_id=tenant_id, use=SecretUse.MODEL, secret_id=secret_ref_id
+            )
             headers["Authorization"] = f"Bearer {secret}"
 
         url = f"{base_url.rstrip('/')}/models"

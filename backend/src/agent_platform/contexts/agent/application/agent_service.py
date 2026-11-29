@@ -18,9 +18,9 @@ from agent_platform.contexts.agent.domain.snapshot import (
     SNAPSHOT_SCHEMA_VERSION,
     bindings_for_snapshot,
     build_snapshot,
-    normalize_runtime_context,
     diff_snapshots,
     normalize_policy,
+    normalize_runtime_context,
 )
 from agent_platform.contexts.agent.domain.status import ensure_transition
 from agent_platform.contexts.agent.infrastructure.repositories import (
@@ -858,8 +858,32 @@ class AgentService:
                     }
                 )
                 continue
-            tool = await ToolRepository().by_id(session, tenant_id=tenant_id, tool_id=version.tool_id)
-            if tool is None or tool.status != ToolStatus.ACTIVE:
+            # 含墓碑一起取：已删除要给出可区分的原因，不能退化成"已停用/不存在"。
+            tool = await ToolRepository().by_id(
+                session,
+                tenant_id=tenant_id,
+                tool_id=version.tool_id,
+                include_deleted=True,
+            )
+            if tool is None:
+                problems.append(
+                    {
+                        "field": "tool_version_ids",
+                        "resource_id": str(tool_version_id),
+                        "reason": "not found",
+                    }
+                )
+                continue
+            if tool.deleted_at is not None:
+                problems.append(
+                    {
+                        "field": "tool_version_ids",
+                        "resource_id": str(tool_version_id),
+                        "reason": "tool is deleted",
+                    }
+                )
+                continue
+            if tool.status != ToolStatus.ACTIVE:
                 problems.append(
                     {
                         "field": "tool_version_ids",

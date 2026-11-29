@@ -52,6 +52,7 @@ from agent_platform.contexts.execution.runtime.executor import (
     execute_snapshot,
 )
 from agent_platform.contexts.platform.application.secret_service import secret_service
+from agent_platform.contexts.platform.domain.enums import SecretUse
 from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext, get_trace_id
 from agent_platform.shared.db import session_scope
@@ -540,8 +541,10 @@ async def default_model_factory(
 
     api_key = "not-configured"
     if provider.secret_ref_id is not None:
-        api_key = await secret_service.resolve(
-            tenant_id=actor.tenant_id, secret_id=provider.secret_ref_id
+        api_key = await secret_service.resolve_for(
+            tenant_id=actor.tenant_id,
+            use=SecretUse.MODEL,
+            secret_id=provider.secret_ref_id,
         )
     return LangChainModelAdapter(
         base_url=provider.base_url,

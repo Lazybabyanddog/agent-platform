@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, describeError } from '@/api/client'
 import {
   addToolVersion,
+  deleteTool,
   getTool,
   getToolGrant,
   grantTool,
@@ -46,6 +47,7 @@ const warningSummary = ref('')
 const savingVersion = ref(false)
 const togglingStatus = ref(false)
 const granting = ref(false)
+const deleting = ref(false)
 const callOverview = ref<InstanceType<typeof ToolCallOverview>>()
 
 const RISK_LEVELS: RiskLevel[] = ['READ_ONLY', 'WRITE', 'HIGH']
@@ -326,6 +328,31 @@ async function confirmDisable(value: boolean): Promise<void> {
   await toggleStatus(value)
 }
 
+async function remove(): Promise<void> {
+  if (!tool.value || deleting.value) return
+  const target = tool.value
+  try {
+    await ElMessageBox.confirm(
+      `删除「${target.code}」后：列表不再显示、编码可复用、不可恢复；历史调用记录与审计事件仍保留。确定删除？`,
+      '删除工具',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+
+  deleting.value = true
+  try {
+    await deleteTool(target.id)
+    ElMessage.success(`已删除工具 ${target.code}`)
+    await router.push('/tools')
+  } catch (err) {
+    error.value = describeError(err)
+  } finally {
+    deleting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -355,6 +382,9 @@ onMounted(load)
             {{ grant?.granted ? '撤销授权' : '授权给 Agent' }}
           </el-button>
           <el-button :loading="loading" @click="load">刷新</el-button>
+          <el-button v-if="canManage" type="danger" plain :loading="deleting" @click="remove">
+            删除
+          </el-button>
         </div>
       </template>
     </el-page-header>

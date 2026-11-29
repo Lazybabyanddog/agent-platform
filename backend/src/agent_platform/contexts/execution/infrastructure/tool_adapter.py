@@ -97,7 +97,9 @@ class CatalogToolPort:
         except ValidationFailedError as exc:
             return _failure(exc, "INPUT_INVALID")
         except ResourceUnavailableError as exc:
-            return _failure(exc, "RESOURCE_UNAVAILABLE")
+            # 默认仍是 RESOURCE_UNAVAILABLE；带专属 code 的场景（如 TOOL_DELETED）
+            # 要原样透出，否则模型与调用记录无法区分删除与一般不可用。
+            return _failure(exc, getattr(exc, "code", "RESOURCE_UNAVAILABLE"))
         except NotFoundError as exc:
             return _failure(exc, "RESOURCE_UNAVAILABLE")
         except HighRiskToolError as exc:

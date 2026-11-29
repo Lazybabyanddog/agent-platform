@@ -233,3 +233,65 @@ async def test_member_cannot_toggle_tool_status_or_grant(
             await session.execute(
                 text("delete from platform.user_account where id = :uid"), {"uid": user_id}
             )
+
+
+async def test_member_cannot_delete_tool_but_admin_can(
+    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+) -> None:
+    created = await api_client.post(
+        "/api/v1/tools",
+        headers=admin_headers,
+        json={
+            "code": f"rbac-del-{uuid.uuid4().hex[:6]}",
+            "name": "RBAC delete",
+            "spec": {"method": "POST", "url": "https://tools.local/echo"},
+        },
+    )
+    assert created.status_code == 201, created.text
+    tool_id = created.json()["id"]
+
+    email = f"member-{uuid.uuid4().hex[:8]}@example.com"
+    password = "MemberPass123!"
+    registered = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "tenant_code": tenant_env.tenant_code,
+            "email": email,
+            "password": password,
+            "display_name": "Member",
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    try:
+        login = await api_client.post(
+            "/api/v1/auth/login",
+            json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
+        )
+        assert login.status_code == 200, login.text
+        member_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        forbidden = await api_client.delete(f"/api/v1/tools/{tool_id}", headers=member_headers)
+        assert forbidden.status_code == 403, forbidden.text
+        assert forbidden.json()["error"]["code"] == "FORBIDDEN"
+
+        unchanged = await api_client.get(f"/api/v1/tools/{tool_id}", headers=admin_headers)
+        assert unchanged.status_code == 200, unchanged.text
+        assert unchanged.json()["status"] == "ACTIVE"
+        assert unchanged.json()["granted"] is False
+
+        deleted = await api_client.delete(f"/api/v1/tools/{tool_id}", headers=admin_headers)
+        assert deleted.status_code == 204, deleted.text
+    finally:
+        from sqlalchemy import text
+
+        async with system_session_scope() as session:
+            user_id = registered.json()["user_id"]
+            await session.execute(
+                text("delete from platform.membership where user_id = :uid"), {"uid": user_id}
+            )
+            await session.execute(
+                text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
+            )
+            await session.execute(
+                text("delete from platform.user_account where id = :uid"), {"uid": user_id}
+            )

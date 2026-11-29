@@ -63,6 +63,15 @@ export type ToolType = Schema<'ToolType'>
 export type McpProbeVerdict = Schema<'McpProbeVerdict'>
 export type McpProbeTool = Schema<'McpProbeToolResponse'>
 export type McpProbeResult = Schema<'McpProbeResponse'>
+export type McpServer = Schema<'McpServerResponse'>
+export type McpServerStatus = Schema<'McpServerStatus'>
+export type McpServerCreateInput = Schema<'McpServerCreateRequest'>
+export type McpServerUpdateInput = Schema<'McpServerUpdateRequest'>
+export type McpServerProbeSummary = Schema<'McpServerProbeSummary'>
+export type McpServerProbeResult = Schema<'McpServerProbeResponse'>
+export type McpServerTool = Schema<'McpServerToolResponse'>
+export type McpImportItem = Schema<'McpImportItemResponse'>
+export type McpImportToolItemInput = Schema<'McpImportToolItem'>
 
 export const ENVIRONMENTS: Environment[] = ['DEV', 'TEST', 'PROD']
 
@@ -98,6 +107,13 @@ type CreateToolVersionBody = RequestBodyOf<Operation<'/api/v1/tools/{tool_id}/ve
 type UpdateToolStatusBody = RequestBodyOf<Operation<'/api/v1/tools/{tool_id}/status', 'patch'>>
 type ExecuteToolBody = RequestBodyOf<
   Operation<'/api/v1/tool-versions/{version_id}/execute', 'post'>
+>
+type CreateMcpServerBody = RequestBodyOf<Operation<'/api/v1/mcp-servers', 'post'>>
+type UpdateMcpServerBody = RequestBodyOf<
+  Operation<'/api/v1/mcp-servers/{server_id}', 'patch'>
+>
+type ImportMcpToolsBody = RequestBodyOf<
+  Operation<'/api/v1/mcp-servers/{server_id}/import-tools', 'post'>
 >
 
 export function login(body: LoginBody): Promise<LoginResponse> {
@@ -391,6 +407,14 @@ export function createTool(body: CreateToolBody): Promise<Tool> {
   return api.post<Tool>('/tools', body)
 }
 
+/**
+ * 删除工具：标记墓碑，列表与详情立即不可见、编码可复用、不可恢复；
+ * 版本、授权、历史调用与审计事件仍保留，可按原工具标识查询。
+ */
+export function deleteTool(toolId: string): Promise<void> {
+  return api.delete<void>(`/tools/${toolId}`)
+}
+
 export function updateToolStatus(toolId: string, body: UpdateToolStatusBody): Promise<Tool> {
   return api.patch<Tool>(`/tools/${toolId}/status`, body)
 }
@@ -428,6 +452,53 @@ export function executeToolVersion(
   body: ExecuteToolBody,
 ): Promise<ToolExecution> {
   return api.post<ToolExecution>(`/tool-versions/${versionId}/execute`, body)
+}
+
+export function listMcpServers(): Promise<McpServer[]> {
+  return api.get<McpServer[]>('/mcp-servers')
+}
+
+export function getMcpServer(serverId: string): Promise<McpServer> {
+  return api.get<McpServer>(`/mcp-servers/${serverId}`)
+}
+
+/** 登记接入点：只表达「连到哪里、怎么连」，不是执行期的连接来源。 */
+export function createMcpServer(body: CreateMcpServerBody): Promise<McpServer> {
+  return api.post<McpServer>('/mcp-servers', body)
+}
+
+/** 改地址不会改动已导入工具的版本；漂移以 `url_drift` 提示。 */
+export function updateMcpServer(
+  serverId: string,
+  body: UpdateMcpServerBody,
+): Promise<McpServer> {
+  return api.patch<McpServer>(`/mcp-servers/${serverId}`, body)
+}
+
+/** 删除接入点：墓碑，`code` 随之释放；探活记录与已导入工具保留。 */
+export function deleteMcpServer(serverId: string): Promise<void> {
+  return api.delete<void>(`/mcp-servers/${serverId}`)
+}
+
+/** 探活：连远端取清单并留一条只追加的结论；不建工具、不改接入点状态。 */
+export function probeMcpServer(serverId: string): Promise<McpServerProbeResult> {
+  return api.post<McpServerProbeResult>(`/mcp-servers/${serverId}/probe`)
+}
+
+/**
+ * 批量导入：请求体只给 `remote_name` / `code` / `risk_level`，Schema 由服务端现取；
+ * 单批上限 50（超限整批 422）；逐条返回 `created` / `skipped` / `failed`。
+ */
+export function importMcpTools(
+  serverId: string,
+  body: ImportMcpToolsBody,
+): Promise<McpImportItem[]> {
+  return api.post<McpImportItem[]>(`/mcp-servers/${serverId}/import-tools`, body)
+}
+
+/** 由该接入点导入的工具；`url_drift` 表示最新版本地址已与接入点不一致。 */
+export function listMcpServerTools(serverId: string): Promise<McpServerTool[]> {
+  return api.get<McpServerTool[]>(`/mcp-servers/${serverId}/tools`)
 }
 
 export interface ToolCallQuery {

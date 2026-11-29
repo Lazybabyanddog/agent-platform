@@ -388,13 +388,16 @@ onMounted(load)
         <el-table-column prop="updated_at" label="更新时间" width="180">
           <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column label="操作" width="310" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="router.push(`/agents/${row.id}`)">
               配置
             </el-button>
             <el-button link type="primary" @click="router.push(`/agents/${row.id}/versions`)">
               版本
+            </el-button>
+            <el-button link type="primary" @click="router.push(`/agents/${row.id}/invoke`)">
+              试调
             </el-button>
             <el-button link type="primary" @click="router.push(`/playground?agentId=${row.id}`)">
               调试

@@ -52,18 +52,57 @@ def build_server() -> FastMCP:
     return server
 
 
+def build_multi_tool_server() -> FastMCP:
+    """三个确定性工具：用于批量导入、关联与漂移场景。
+
+    刻意与 `build_server()` 分开：既有探活用例对工具清单做了有序等值断言，
+    往同一个 server 上加工具会把它变成一个脆弱的测试。
+    """
+    server = FastMCP("test-order")
+
+    @server.tool()
+    def list_orders(status: str = "open") -> dict[str, Any]:
+        """按状态列出订单。"""
+        return {"status": status, "orders": [{"id": "o-1", "status": status}]}
+
+    @server.tool()
+    def create_order(customer_id: str, amount: int = 1) -> dict[str, Any]:
+        """提交一张订单。"""
+        return {"order_id": f"ord-{customer_id}-{amount}", "customer_id": customer_id}
+
+    @server.tool()
+    def cancel_order(order_id: str) -> dict[str, Any]:
+        """取消订单。"""
+        return {"order_id": order_id, "cancelled": True}
+
+    return server
+
+
 @contextmanager
-def local_mcp_server() -> Iterator[str]:
-    """起一个本地 MCP server，产出可被客户端直接使用的 URL。"""
+def _serve(server: FastMCP) -> Iterator[str]:
     port = _free_port()
-    app = build_server().streamable_http_app()
+    app = server.streamable_http_app()
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error", lifespan="on")
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True)
+    running = uvicorn.Server(config)
+    thread = threading.Thread(target=lambda: asyncio.run(running.serve()), daemon=True)
     thread.start()
     try:
         _wait_until_listening(port)
         yield f"http://127.0.0.1:{port}/mcp"
     finally:
-        server.should_exit = True
+        running.should_exit = True
         thread.join(timeout=10)
+
+
+@contextmanager
+def local_mcp_server() -> Iterator[str]:
+    """起一个本地 MCP server，产出可被客户端直接使用的 URL。"""
+    with _serve(build_server()) as url:
+        yield url
+
+
+@contextmanager
+def local_multi_tool_server() -> Iterator[str]:
+    """起一个声明了三个工具的本地 MCP server。"""
+    with _serve(build_multi_tool_server()) as url:
+        yield url

@@ -137,13 +137,20 @@ def _validate_auth(spec: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(auth, dict) or auth.get("type", "none") not in AUTH_TYPES:
         raise ValidationFailedError.for_field("spec.auth.type", "unsupported auth type")
     if auth.get("type", "none") != "none":
+        # 编码是写入入口，解析后总会回填 secret_ref_id；两者都缺说明调用方没给凭据。
         secret_ref_id = auth.get("secret_ref_id")
-        try:
-            uuid.UUID(str(secret_ref_id))
-        except (TypeError, ValueError) as exc:
+        if secret_ref_id:
+            try:
+                uuid.UUID(str(secret_ref_id))
+            except (TypeError, ValueError) as exc:
+                raise ValidationFailedError.for_field(
+                    "spec.auth.secret_ref_id", "must be a secret id"
+                ) from exc
+        elif not auth.get("secret_code"):
             raise ValidationFailedError.for_field(
-                "spec.auth.secret_ref_id", "must be a secret id"
-            ) from exc
+                "spec.auth.secret_code",
+                "a credential code is required for authenticated tools",
+            )
         if auth["type"] == "header" and not auth.get("name"):
             raise ValidationFailedError.for_field("spec.auth.name", "header name is required")
     return auth

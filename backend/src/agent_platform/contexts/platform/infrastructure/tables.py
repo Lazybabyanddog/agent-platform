@@ -27,6 +27,7 @@ from agent_platform.contexts.platform.domain.enums import (
     GrantSubjectType,
     MembershipStatus,
     OutboxStatus,
+    SecretCategory,
     SecretStatus,
     TenantStatus,
     UserStatus,
@@ -198,11 +199,22 @@ class SecretRef(Base, IdMixin, TimestampMixin):
     __tablename__ = "secret_ref"
     __table_args__ = (
         UniqueConstraint("tenant_id", "name", name="uq_secret_ref_tenant_id_name"),
+        UniqueConstraint("tenant_id", "code", name="uq_secret_ref_tenant_code"),
         {"schema": SCHEMA},
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[SecretCategory | None] = mapped_column(
+        Enum(
+            SecretCategory,
+            native_enum=False,
+            length=16,
+            values_callable=lambda enum_type: [member.value for member in enum_type],
+        ),
+        nullable=True,
+    )
     backend: Mapped[str] = mapped_column(String(32), nullable=False, default="local-aes-gcm")
     ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
     key_version: Mapped[int] = mapped_column(nullable=False, default=1)

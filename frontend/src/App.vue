@@ -1,10 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { Component } from 'vue'
+import { computed, onMounted } from 'vue'
+import { Cpu, Key, Memo, Monitor, Promotion, Tools, User } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 
-import { onTraceId } from '@/api/client'
 import LoginCard from '@/components/LoginCard.vue'
 import { useSessionStore } from '@/stores/session'
+
+interface NavItem {
+  path: string
+  label: string
+  icon: Component
+  permission?: string
+}
+
+interface NavGroup {
+  title: string
+  items: NavItem[]
+}
 
 const route = useRoute()
 const session = useSessionStore()
@@ -13,41 +26,53 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/agents')) return '/agents'
   if (route.path.startsWith('/prompts')) return '/prompts'
   if (route.path.startsWith('/tools')) return '/tools'
+  // 接入点详情属于工具管理，保持在「工具管理」下高亮
+  if (route.path.startsWith('/mcp-servers')) return '/tools'
   if (route.path.startsWith('/models')) return '/models'
   return route.path
 })
-const traceId = ref<string | null>(null)
 
-const navItems = [
-  { path: '/agents', label: 'Agent 列表', permission: 'agent:read' },
-  { path: '/prompts', label: 'Prompt 管理' },
-  { path: '/tools', label: '工具管理' },
-  { path: '/models', label: '模型配置', permission: 'model:read' },
-  { path: '/secrets', label: '凭据管理', permission: 'secret:manage' },
-  { path: '/releases', label: '发布与回滚', permission: 'run:read' },
-  { path: '/playground', label: '调试台', permission: 'agent:invoke' },
+const navGroups: NavGroup[] = [
+  {
+    title: '能力目录',
+    items: [
+      { path: '/agents', label: 'Agent 列表', icon: User, permission: 'agent:read' },
+      { path: '/prompts', label: 'Prompt 管理', icon: Memo },
+      { path: '/tools', label: '工具管理', icon: Tools },
+      { path: '/models', label: '模型配置', icon: Cpu, permission: 'model:read' },
+      { path: '/secrets', label: '凭据管理', icon: Key, permission: 'secret:manage' },
+    ],
+  },
+  {
+    title: '运行',
+    items: [
+      { path: '/releases', label: '发布与回滚', icon: Promotion, permission: 'run:read' },
+      { path: '/playground', label: '调试台', icon: Monitor, permission: 'agent:invoke' },
+    ],
+  },
 ]
 
-const visibleNavItems = computed(() =>
-  navItems.filter((item) => !item.permission || session.can(item.permission)),
+const visibleNavGroups = computed(() =>
+  navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.permission || session.can(item.permission)),
+    }))
+    .filter((group) => group.items.length > 0),
 )
 
-let unsubscribe: (() => void) | null = null
+/** 只有精确命中一级入口的页面才在面包屑上展示图标；二级详情页无对应侧栏入口，保持纯文字。 */
+const activeNavItem = computed<NavItem | undefined>(() => {
+  for (const group of navGroups) {
+    const matched = group.items.find((item) => item.path === route.path)
+    if (matched) return matched
+  }
+  return undefined
+})
 
 onMounted(async () => {
-  unsubscribe = onTraceId((value) => {
-    traceId.value = value
-  })
   await session.restore()
 })
-
-onUnmounted(() => {
-  unsubscribe?.()
-})
-
-function shorten(value: string): string {
-  return value.length > 18 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value
-}
 </script>
 
 <template>
@@ -67,19 +92,26 @@ function shorten(value: string): string {
         </div>
       </div>
       <el-menu :default-active="activeMenu" router class="nav">
-        <el-menu-item v-for="item in visibleNavItems" :key="item.path" :index="item.path">
-          {{ item.label }}
-        </el-menu-item>
+        <el-menu-item-group
+          v-for="group in visibleNavGroups"
+          :key="group.title"
+          :title="group.title"
+        >
+          <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </el-menu-item>
+        </el-menu-item-group>
       </el-menu>
     </el-aside>
 
     <el-container>
       <el-header class="topbar">
         <div class="topbar-left">
-          <span class="crumb">{{ route.meta.title ?? '' }}</span>
-          <el-tooltip v-if="traceId" :content="traceId" placement="bottom">
-            <span class="trace">trace {{ shorten(traceId) }}</span>
-          </el-tooltip>
+          <span class="crumb">
+            <el-icon v-if="activeNavItem"><component :is="activeNavItem.icon" /></el-icon>
+            <span>{{ route.meta.title ?? '' }}</span>
+          </span>
         </div>
         <div class="topbar-right">
           <span class="user">{{ session.displayName }}</span>
@@ -147,6 +179,21 @@ function shorten(value: string): string {
   --el-menu-active-color: #ffffff;
 }
 
+.nav :deep(.el-menu-item .el-icon) {
+  width: 18px;
+  height: 16px;
+  margin-right: 10px;
+  font-size: 16px;
+}
+
+.nav :deep(.el-menu-item-group__title) {
+  padding: 14px 16px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  color: #6f7789;
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -168,18 +215,17 @@ function shorten(value: string): string {
 }
 
 .crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
   color: #1f2430;
 }
 
-.trace {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: #5a6478;
-  background: #f1f3f8;
-  border-radius: 999px;
-  padding: 2px 8px;
-  cursor: default;
+.crumb :deep(.el-icon) {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
 }
 
 .user {

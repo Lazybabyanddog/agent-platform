@@ -13,6 +13,7 @@ from agent_platform.contexts.catalog.application.model_service import (
 )
 from agent_platform.contexts.catalog.domain.enums import RiskLevel, ToolStatus, ToolType
 from agent_platform.contexts.platform.application.auth_service import auth_service
+from agent_platform.contexts.platform.domain.enums import SecretCategory
 from tests.integration.conftest import TenantEnv
 
 PARAM_TEMPLATE = {
@@ -156,8 +157,13 @@ async def test_probe_never_exposes_credentials(tenant_env: TenantEnv) -> None:
     actor = await auth_service.build_actor(
         tenant_id=tenant_env.tenant_id, user_id=tenant_env.user_id
     )
+    secret_code = f"probe-{uuid.uuid4().hex[:6]}"
     secret = await secret_service.create(
-        actor=actor, name=f"probe-{uuid.uuid4().hex[:6]}", value="sk-probe-secret"
+        actor=actor,
+        code=secret_code,
+        name=secret_code,
+        category=SecretCategory.LLM,
+        value="sk-probe-secret",
     )
     captured: dict[str, str] = {}
 
@@ -775,3 +781,390 @@ async def test_agent_snapshot_carries_model_contract(
     assert snapshot_spec["description"] == "echo service"
     assert snapshot_spec["model_schema"]["properties"]["start_date"]["format"] == "date"
     assert snapshot_spec["returns"] == {"terminal_statuses": ["no_data"]}
+
+
+# ------------------------------------------------------------------ 工具删除（数据层）
+
+
+async def test_tool_tombstone_frees_code_within_tenant(tenant_env: TenantEnv) -> None:
+    """墓碑是终态：同租户编码可复用，其它租户同编码不受影响，新行拥有新标识。"""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import delete, func, select
+
+    from agent_platform.contexts.catalog.infrastructure.tables import Tool
+    from agent_platform.shared.db import system_session_scope
+
+    code = f"reuse-{uuid.uuid4().hex[:6]}"
+    first_id = uuid.uuid4()
+    other_tenant_id = uuid.uuid4()
+
+    try:
+        async with system_session_scope() as session:
+            first = Tool(
+                id=first_id,
+                tenant_id=tenant_env.tenant_id,
+                code=code,
+                name="Old",
+                type=ToolType.HTTP,
+                status=ToolStatus.ACTIVE,
+            )
+            session.add(first)
+            session.add(
+                Tool(
+                    tenant_id=other_tenant_id,
+                    code=code,
+                    name="Other tenant",
+                    type=ToolType.HTTP,
+                    status=ToolStatus.ACTIVE,
+                )
+            )
+            await session.flush()
+
+            # 置墓碑后，同一租户内该编码不再被全量唯一约束占用。
+            first.deleted_at = datetime.now(UTC)
+            await session.flush()
+
+            recreated = Tool(
+                tenant_id=tenant_env.tenant_id,
+                code=code,
+                name="New",
+                type=ToolType.HTTP,
+                status=ToolStatus.ACTIVE,
+            )
+            session.add(recreated)
+            await session.flush()
+
+            assert recreated.id != first_id
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(Tool)
+                    .where(Tool.tenant_id == other_tenant_id, Tool.code == code)
+                )
+            ) == 1
+    finally:
+        async with system_session_scope() as session:
+            await session.execute(
+                delete(Tool).where(
+                    Tool.tenant_id.in_([tenant_env.tenant_id, other_tenant_id]),
+                    Tool.code == code,
+                )
+            )
+
+
+async def _seed_tool_call(
+    *, tenant_id: uuid.UUID, tool_id: uuid.UUID, tool_version_id: uuid.UUID, tool_code: str
+) -> None:
+    """构造一条历史调用记录；Run 用 PREVIEW 形态满足绑定约束。"""
+    from datetime import UTC, datetime
+
+    from agent_platform.contexts.agent.domain.enums import Environment
+    from agent_platform.contexts.execution.domain.enums import CallerType, RunKind, RunStatus
+    from agent_platform.contexts.execution.infrastructure.tables import Run
+    from agent_platform.contexts.insight.domain.enums import CallStatus
+    from agent_platform.contexts.insight.infrastructure.repositories import ToolCallRepository
+    from agent_platform.shared.db import system_session_scope
+
+    now = datetime.now(UTC)
+    run_id = uuid.uuid4()
+    async with system_session_scope() as session:
+        session.add(
+            Run(
+                id=run_id,
+                tenant_id=tenant_id,
+                agent_id=uuid.uuid4(),
+                kind=RunKind.PREVIEW,
+                preview_snapshot={"tools": []},
+                env=Environment.DEV,
+                caller_type=CallerType.USER,
+                caller_id=uuid.uuid4(),
+                input={},
+                status=RunStatus.SUCCESS,
+                trace_id=str(uuid.uuid4()),
+                started_at=now,
+            )
+        )
+        await session.flush()
+        await ToolCallRepository().create(
+            session,
+            tenant_id=tenant_id,
+            run_id=run_id,
+            trace_id="trace-tool-delete",
+            span_id="span-1",
+            tool_id=tool_id,
+            tool_code=tool_code,
+            tool_version_id=tool_version_id,
+            request_digest="a" * 64,
+            response_digest="b" * 64,
+            request_summary={"keys": ["text"]},
+            response_summary={"keys": ["ok"]},
+            latency_ms=120,
+            status=CallStatus.SUCCESS,
+            started_at=now,
+            ended_at=now,
+        )
+
+
+def _error_shape(body: dict) -> dict:
+    """去掉每次请求都不同的 trace_id 后比较错误响应。"""
+    return {key: value for key, value in body["error"].items() if key != "trace_id"}
+
+
+async def test_tool_delete_hides_tool_frees_code_and_keeps_related_rows(
+    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+) -> None:
+    from sqlalchemy import func, select
+
+    from agent_platform.contexts.agent.domain.enums import (
+        AgentStatus,
+        AgentType,
+        BindingResourceType,
+        BindingRole,
+    )
+    from agent_platform.contexts.agent.infrastructure.tables import (
+        Agent,
+        AgentVersion,
+        AgentVersionBinding,
+    )
+    from agent_platform.contexts.catalog.infrastructure.repositories import ToolRepository
+    from agent_platform.contexts.catalog.infrastructure.tables import Tool, ToolGrant, ToolVersion
+    from agent_platform.shared.db import session_scope, system_session_scope
+
+    code = f"del-{uuid.uuid4().hex[:6]}"
+    tool = await _create_tool(api_client, admin_headers, code=code)
+    tool_id = uuid.UUID(tool["id"])
+    assert (
+        await api_client.post(f"/api/v1/tools/{tool['id']}/grant", headers=admin_headers)
+    ).status_code == 204
+    versions = await api_client.get(
+        f"/api/v1/tools/{tool['id']}/versions", headers=admin_headers
+    )
+    version_id = uuid.UUID(versions.json()[0]["id"])
+
+    # 已发布 Agent 版本引用该工具：删除不应被引用阻断，也不改快照与绑定。
+    snapshot = {"tools": [{"tool_id": str(tool_id), "tool_version_id": str(version_id)}]}
+    async with system_session_scope() as session:
+        agent = Agent(
+            tenant_id=tenant_env.tenant_id,
+            code=f"a-{uuid.uuid4().hex[:6]}",
+            name="Referrer",
+            type=AgentType.CHAT,
+            tags=[],
+            status=AgentStatus.DRAFT,
+        )
+        session.add(agent)
+        await session.flush()
+        agent_version = AgentVersion(
+            tenant_id=tenant_env.tenant_id,
+            agent_id=agent.id,
+            version_no=1,
+            snapshot=snapshot,
+            config_hash="0" * 64,
+        )
+        session.add(agent_version)
+        await session.flush()
+        session.add(
+            AgentVersionBinding(
+                tenant_id=tenant_env.tenant_id,
+                agent_version_id=agent_version.id,
+                role=BindingRole.TOOL,
+                resource_type=BindingResourceType.TOOL_VERSION,
+                resource_id=tool_id,
+                resource_version_id=version_id,
+                overrides={},
+            )
+        )
+        agent_version_id = agent_version.id
+
+    deleted = await api_client.delete(f"/api/v1/tools/{tool['id']}", headers=admin_headers)
+    assert deleted.status_code == 204, deleted.text
+
+    listed = await api_client.get("/api/v1/tools", headers=admin_headers)
+    assert tool["id"] not in {item["id"] for item in listed.json()}
+
+    # 所有以工具标识为入口的读取与写操作对墓碑返回 404，且与"不存在"无法区分。
+    for path in (
+        f"/api/v1/tools/{tool['id']}",
+        f"/api/v1/tools/{tool['id']}/versions",
+        f"/api/v1/tools/{tool['id']}/grant",
+    ):
+        gone = await api_client.get(path, headers=admin_headers)
+        missing = await api_client.get(
+            path.replace(tool["id"], str(uuid.uuid4())), headers=admin_headers
+        )
+        assert gone.status_code == 404, gone.text
+        assert _error_shape(gone.json()) == _error_shape(missing.json())
+
+    for method, path, body in (
+        ("patch", f"/api/v1/tools/{tool['id']}/status", {"status": "DISABLED"}),
+        ("post", f"/api/v1/tools/{tool['id']}/versions", {"spec": _tool_spec()}),
+        ("post", f"/api/v1/tools/{tool['id']}/grant", None),
+        ("delete", f"/api/v1/tools/{tool['id']}/grant", None),
+    ):
+        response = await api_client.request(method, path, headers=admin_headers, json=body)
+        assert response.status_code == 404, response.text
+
+    # 运行时拒绝发生在任何外部请求之前，错误码可区分。
+    executed = await api_client.post(
+        f"/api/v1/tool-versions/{version_id}/execute",
+        headers=admin_headers,
+        json={"arguments": {"text": "hi"}},
+    )
+    assert executed.status_code == 409, executed.text
+    assert executed.json()["error"]["code"] == "TOOL_DELETED"
+
+    # 墓碑为终态且不改动 status；版本、授权、快照与绑定全部保留。
+    async with session_scope(tenant_env.tenant_id) as session:
+        row = await session.scalar(select(Tool).where(Tool.id == tool_id))
+        assert row is not None and row.deleted_at is not None
+        assert row.status == ToolStatus.ACTIVE
+        assert (
+            await session.scalar(
+                select(func.count()).select_from(ToolVersion).where(ToolVersion.tool_id == tool_id)
+            )
+        ) == 1
+        assert (
+            await session.scalar(
+                select(func.count()).select_from(ToolGrant).where(ToolGrant.tool_id == tool_id)
+            )
+        ) == 1
+        assert await ToolRepository().by_id(
+            session, tenant_id=tenant_env.tenant_id, tool_id=tool_id
+        ) is None
+        tombstone = await ToolRepository().by_id(
+            session, tenant_id=tenant_env.tenant_id, tool_id=tool_id, include_deleted=True
+        )
+        assert tombstone is not None and tombstone.deleted_at is not None
+
+    async with system_session_scope() as session:
+        stored_version = await session.get(AgentVersion, agent_version_id)
+        assert stored_version is not None and stored_version.snapshot == snapshot
+        bindings = await session.scalar(
+            select(func.count())
+            .select_from(AgentVersionBinding)
+            .where(AgentVersionBinding.agent_version_id == agent_version_id)
+        )
+        assert bindings == 1
+
+    # 重复删除 404；审计事件保留；编码可复用且 by_code 命中新行。
+    again = await api_client.delete(f"/api/v1/tools/{tool['id']}", headers=admin_headers)
+    assert again.status_code == 404, again.text
+    audit = await api_client.get(
+        "/api/v1/audit-logs",
+        headers=admin_headers,
+        params={"resource_type": "tool", "resource_id": tool["id"], "action": "tool.deleted"},
+    )
+    assert audit.status_code == 200, audit.text
+    assert audit.json()["items"], "删除必须留审计"
+
+    recreated = await _create_tool(api_client, admin_headers, code=code)
+    assert recreated["id"] != tool["id"]
+    async with session_scope(tenant_env.tenant_id) as session:
+        by_code = await ToolRepository().by_code(
+            session, tenant_id=tenant_env.tenant_id, code=code
+        )
+        assert by_code is not None and str(by_code.id) == recreated["id"]
+
+
+async def test_release_recheck_reports_deleted_tool(
+    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+) -> None:
+    from agent_platform.contexts.agent.application.release_service import agent_release_service
+    from agent_platform.shared.db import session_scope
+
+    tool = await _create_tool(api_client, admin_headers)
+    assert (
+        await api_client.post(f"/api/v1/tools/{tool['id']}/grant", headers=admin_headers)
+    ).status_code == 204
+    versions = await api_client.get(
+        f"/api/v1/tools/{tool['id']}/versions", headers=admin_headers
+    )
+    snapshot = {"tools": [{"tool_version_id": versions.json()[0]["id"]}]}
+
+    async with session_scope(tenant_env.tenant_id) as session:
+        before = await agent_release_service.reference_problems(
+            session, tenant_id=tenant_env.tenant_id, snapshot=snapshot
+        )
+    assert "tool is deleted" not in [item["reason"] for item in before]
+
+    deleted = await api_client.delete(f"/api/v1/tools/{tool['id']}", headers=admin_headers)
+    assert deleted.status_code == 204, deleted.text
+
+    async with session_scope(tenant_env.tenant_id) as session:
+        after = await agent_release_service.reference_problems(
+            session, tenant_id=tenant_env.tenant_id, snapshot=snapshot
+        )
+    assert "tool is deleted" in [item["reason"] for item in after]
+
+
+async def test_deleted_tool_keeps_call_history_and_audit(
+    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+) -> None:
+    code = f"hist-{uuid.uuid4().hex[:6]}"
+    tool = await _create_tool(api_client, admin_headers, code=code)
+    versions = await api_client.get(
+        f"/api/v1/tools/{tool['id']}/versions", headers=admin_headers
+    )
+    version_id = uuid.UUID(versions.json()[0]["id"])
+    await _seed_tool_call(
+        tenant_id=tenant_env.tenant_id,
+        tool_id=uuid.UUID(tool["id"]),
+        tool_version_id=version_id,
+        tool_code=code,
+    )
+
+    before = await api_client.get(
+        "/api/v1/tool-calls", headers=admin_headers, params={"tool_id": tool["id"]}
+    )
+    assert before.status_code == 200, before.text
+    assert before.json()["total"] == 1
+
+    deleted = await api_client.delete(f"/api/v1/tools/{tool['id']}", headers=admin_headers)
+    assert deleted.status_code == 204, deleted.text
+
+    after = await api_client.get(
+        "/api/v1/tool-calls", headers=admin_headers, params={"tool_id": tool["id"]}
+    )
+    assert after.status_code == 200, after.text
+    assert after.json()["total"] == 1
+    assert [item["id"] for item in after.json()["items"]] == [
+        item["id"] for item in before.json()["items"]
+    ]
+
+    audit = await api_client.get(
+        "/api/v1/audit-logs",
+        headers=admin_headers,
+        params={"resource_type": "tool", "resource_id": tool["id"], "action": "tool.deleted"},
+    )
+    assert audit.status_code == 200, audit.text
+    assert audit.json()["items"]
+
+    recreated = await _create_tool(api_client, admin_headers, code=code)
+    fresh = await api_client.get(
+        "/api/v1/tool-calls", headers=admin_headers, params={"tool_id": recreated["id"]}
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["total"] == 0
+    still_old = await api_client.get(
+        "/api/v1/tool-calls", headers=admin_headers, params={"tool_id": tool["id"]}
+    )
+    assert still_old.json()["total"] == 1
+
+
+async def test_catalog_tool_port_preserves_tool_deleted_code() -> None:
+    """运行时入口把 TOOL_DELETED 透到调用结果，且标记为不可恢复。"""
+    from agent_platform.contexts.execution.infrastructure.tool_adapter import CatalogToolPort
+    from agent_platform.shared.errors import ResourceUnavailableError
+
+    class RejectedService:
+        async def execute(self, **kwargs: object) -> None:
+            raise ResourceUnavailableError("tool has been deleted", code="TOOL_DELETED")
+
+    port = CatalogToolPort(actor=None, service=RejectedService())
+    result = await port.invoke(
+        tool_code="gone", tool_version_id=str(uuid.uuid4()), arguments={}
+    )
+    assert result.ok is False
+    assert result.error_code == "TOOL_DELETED"
+    assert result.recoverable is False

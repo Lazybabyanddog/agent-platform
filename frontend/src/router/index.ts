@@ -26,6 +26,12 @@ const router = createRouter({
       meta: { title: '版本与快照', permission: 'agent:read' },
     },
     {
+      path: '/agents/:agentId/invoke',
+      name: 'agent-invoke',
+      component: () => import('@/views/InvocationConsoleView.vue'),
+      meta: { title: 'Agent 试调', permission: 'agent:invoke' },
+    },
+    {
       path: '/agents/:agentId',
       name: 'agent-detail',
       component: () => import('@/views/AgentDetailView.vue'),
@@ -54,6 +60,12 @@ const router = createRouter({
       name: 'tool-detail',
       component: () => import('@/views/ToolDetailView.vue'),
       meta: { title: '工具详情' },
+    },
+    {
+      path: '/mcp-servers/:serverId',
+      name: 'mcp-server-detail',
+      component: () => import('@/views/McpServerDetailView.vue'),
+      meta: { title: '接入点详情' },
     },
     {
       path: '/models',

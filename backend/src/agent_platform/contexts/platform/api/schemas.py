@@ -9,6 +9,7 @@ from agent_platform.contexts.platform.domain.enums import (
     ApiKeyStatus,
     AuditResult,
     GrantSubjectType,
+    SecretCategory,
     TenantStatus,
 )
 
@@ -115,8 +116,15 @@ class ApiKeyResponse(BaseModel):
 
 
 class SecretCreateRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9_.-]+$")
+    code: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    name: str = Field(min_length=1, max_length=120)
+    category: SecretCategory
     value: str = Field(min_length=1)
+
+
+class SecretUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    category: SecretCategory | None = None
 
 
 class SecretRotateRequest(BaseModel):
@@ -127,12 +135,37 @@ class SecretResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    code: str
     name: str
+    category: SecretCategory | None
     backend: str
     status: str
     key_version: int
     masked: str
     created_at: datetime
+
+
+class SecretProviderUsage(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class SecretToolVersionUsage(BaseModel):
+    tool_id: uuid.UUID
+    tool_code: str
+    tool_name: str
+    version_no: int
+    is_latest: bool
+
+
+class SecretUsageResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    category: SecretCategory | None
+    providers: list[SecretProviderUsage]
+    tool_versions: list[SecretToolVersionUsage]
+    total: int
 
 
 class GrantCreateRequest(BaseModel):

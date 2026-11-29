@@ -22,7 +22,6 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly details: ApiErrorDetail[] = [],
-    readonly traceId?: string,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -40,7 +39,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   RATE_LIMITED: '请求过于频繁，请稍后重试',
   MODEL_ERROR: '模型调用失败',
   TOOL_ERROR: '工具调用失败',
-  INTERNAL_ERROR: '服务内部错误，请携带 trace_id 联系管理员',
+  INTERNAL_ERROR: '服务内部错误，请联系管理员',
   HTTP_ERROR: '请求失败',
 }
 
@@ -52,8 +51,7 @@ export function describeError(error: unknown): string {
       .filter(Boolean)
       .join('；')
     const suffix = detail ? `（${detail}）` : ''
-    const trace = error.traceId ? ` trace_id=${error.traceId}` : ''
-    return `${text}${suffix}${trace}`
+    return `${text}${suffix}`
   }
   return error instanceof Error ? error.message : String(error)
 }
@@ -75,31 +73,6 @@ export function getAccessToken(): string | null {
   if (accessToken) return accessToken
   accessToken = localStorage.getItem('ap_token')
   return accessToken
-}
-
-/** trace_id 观察者：任意响应都会把 X-Trace-Id 推给订阅方，用于界面统一展示。 */
-let lastTraceId: string | null = null
-const traceListeners = new Set<(traceId: string) => void>()
-
-export function onTraceId(listener: (traceId: string) => void): () => void {
-  traceListeners.add(listener)
-  if (lastTraceId) listener(lastTraceId)
-  return () => traceListeners.delete(listener)
-}
-
-export function getLastTraceId(): string | null {
-  return lastTraceId
-}
-
-function publishTrace(response: Response, payload: unknown): void {
-  const fromBody =
-    payload && typeof payload === 'object' && 'error' in payload
-      ? (payload as { error?: { trace_id?: string } }).error?.trace_id
-      : undefined
-  const traceId = response.headers.get('X-Trace-Id') ?? fromBody ?? null
-  if (!traceId || traceId === lastTraceId) return
-  lastTraceId = traceId
-  traceListeners.forEach((listener) => listener(traceId))
 }
 
 export interface RequestOptions {
@@ -135,12 +108,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   })
 
   if (response.status === 204) {
-    publishTrace(response, null)
     return undefined as T
   }
 
   const payload = await response.json().catch(() => null)
-  publishTrace(response, payload)
 
   if (!response.ok) {
     const error = (
@@ -149,7 +120,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
           code?: string
           message?: string
           details?: ApiErrorDetail[]
-          trace_id?: string
         }
       } | null
     )?.error
@@ -158,7 +128,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       error?.message ?? response.statusText,
       response.status,
       error?.details ?? [],
-      error?.trace_id ?? response.headers.get('X-Trace-Id') ?? undefined,
     )
   }
 

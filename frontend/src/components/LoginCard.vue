@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 
-import { describeError } from '@/api/client'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
@@ -19,8 +18,9 @@ async function submit(): Promise<void> {
       email: form.email.trim(),
       password: form.password,
     })
-  } catch (err) {
-    error.value = describeError(err)
+  } catch {
+    // 登录失败只给通用提示，不向前端暴露 trace_id 等内部业务数据
+    error.value = '登录报错，请联系管理员！'
   } finally {
     loading.value = false
   }

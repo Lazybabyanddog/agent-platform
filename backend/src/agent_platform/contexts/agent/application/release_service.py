@@ -350,10 +350,32 @@ class AgentReleaseService:
                     }
                 )
                 continue
+            # 发布复检同样要区分"已删除"与"已停用/不存在"。
             resolved = await ToolRepository().by_id(
-                session, tenant_id=tenant_id, tool_id=tool_version.tool_id
+                session,
+                tenant_id=tenant_id,
+                tool_id=tool_version.tool_id,
+                include_deleted=True,
             )
-            if resolved is None or resolved.status != ToolStatus.ACTIVE:
+            if resolved is None:
+                problems.append(
+                    {
+                        "field": "tool_version_ids",
+                        "resource_id": str(tool_version_id),
+                        "reason": "not found",
+                    }
+                )
+                continue
+            if resolved.deleted_at is not None:
+                problems.append(
+                    {
+                        "field": "tool_version_ids",
+                        "resource_id": str(tool_version_id),
+                        "reason": "tool is deleted",
+                    }
+                )
+                continue
+            if resolved.status != ToolStatus.ACTIVE:
                 problems.append(
                     {
                         "field": "tool_version_ids",

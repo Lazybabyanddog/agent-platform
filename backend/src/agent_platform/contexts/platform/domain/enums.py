@@ -28,6 +28,26 @@ class SecretStatus(StrEnum):
     DISABLED = "DISABLED"
 
 
+class SecretCategory(StrEnum):
+    """凭据用途分类：模型供应商密钥与工具（含 MCP）密钥不可混用。"""
+
+    LLM = "llm"
+    MCP = "mcp"
+
+
+class SecretUse(StrEnum):
+    """凭据的使用域，校验时映射为允许的 SecretCategory。"""
+
+    MODEL = "model"
+    TOOL = "tool"
+
+
+SECRET_USE_CATEGORY: dict[SecretUse, SecretCategory] = {
+    SecretUse.MODEL: SecretCategory.LLM,
+    SecretUse.TOOL: SecretCategory.MCP,
+}
+
+
 class AuditResult(StrEnum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"

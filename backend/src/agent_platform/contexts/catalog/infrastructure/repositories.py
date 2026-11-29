@@ -7,6 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.catalog.infrastructure.tables import (
+    McpServer,
+    McpServerProbe,
     Model,
     ModelProbe,
     ModelProvider,
@@ -268,25 +270,160 @@ class PromptVersionRepository:
         return version
 
 
-class ToolRepository:
+class McpServerRepository:
+    """接入点登记行。未删除（`deleted_at is null`）是默认可见范围。"""
+
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, tool_id: uuid.UUID
-    ) -> Tool | None:
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        server_id: uuid.UUID,
+        include_deleted: bool = False,
+    ) -> McpServer | None:
+        conditions = [McpServer.tenant_id == tenant_id, McpServer.id == server_id]
+        if not include_deleted:
+            conditions.append(McpServer.deleted_at.is_(None))
+        return await session.scalar(select(McpServer).where(*conditions))
+
+    async def by_code(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+    ) -> McpServer | None:
         return await session.scalar(
-            select(Tool).where(Tool.tenant_id == tenant_id, Tool.id == tool_id)
+            select(McpServer).where(
+                McpServer.tenant_id == tenant_id,
+                McpServer.code == code,
+                McpServer.deleted_at.is_(None),
+            )
         )
+
+    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[McpServer]:
+        return list(
+            await session.scalars(
+                select(McpServer)
+                .where(McpServer.tenant_id == tenant_id, McpServer.deleted_at.is_(None))
+                .order_by(McpServer.code)
+            )
+        )
+
+    async def create(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+    ) -> McpServer:
+        server = McpServer(tenant_id=tenant_id, **values)
+        session.add(server)
+        await session.flush()
+        return server
+
+    async def soft_delete(self, session: AsyncSession, *, server: McpServer, now: Any) -> None:
+        """墓碑：只写 deleted_at，不删行、不改 status，探活记录继续可查。"""
+        server.deleted_at = now
+        await session.flush()
+
+    async def set_status(self, session: AsyncSession, *, server: McpServer, status: str) -> McpServer:
+        server.status = status
+        await session.flush()
+        return server
+
+
+class McpServerProbeRepository:
+    """探活历史：只追加；列表与详情取最近一条。"""
+
+    async def append(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+    ) -> McpServerProbe:
+        probe = McpServerProbe(tenant_id=tenant_id, **values)
+        session.add(probe)
+        await session.flush()
+        return probe
+
+    async def latest_by_server(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, McpServerProbe]:
+        """批量取每个接入点的最近一条结论，一次查询完成。"""
+        if not server_ids:
+            return {}
+        rows = await session.scalars(
+            select(McpServerProbe)
+            .where(
+                McpServerProbe.tenant_id == tenant_id,
+                McpServerProbe.server_id.in_(server_ids),
+            )
+            .order_by(McpServerProbe.created_at.desc())
+        )
+        latest: dict[uuid.UUID, McpServerProbe] = {}
+        for row in rows:
+            latest.setdefault(row.server_id, row)
+        return latest
+
+    async def latest_for_server(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_id: uuid.UUID
+    ) -> McpServerProbe | None:
+        return await session.scalar(
+            select(McpServerProbe)
+            .where(
+                McpServerProbe.tenant_id == tenant_id, McpServerProbe.server_id == server_id
+            )
+            .order_by(McpServerProbe.created_at.desc())
+            .limit(1)
+        )
+
+    async def list_for_server(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        server_id: uuid.UUID,
+        limit: int = 20,
+    ) -> list[McpServerProbe]:
+        return list(
+            await session.scalars(
+                select(McpServerProbe)
+                .where(
+                    McpServerProbe.tenant_id == tenant_id, McpServerProbe.server_id == server_id
+                )
+                .order_by(McpServerProbe.created_at.desc())
+                .limit(limit)
+            )
+        )
+
+
+class ToolRepository:
+    """未删除（`deleted_at is null`）是默认可见范围，读取路径一律按它过滤。
+
+    发布复检与 Agent 版本解析需要区分「已删除」与「已停用/不存在」，
+    因此 `by_id` 显式提供 `include_deleted=True`；其余调用方不得绕过默认过滤。
+    """
+
+    async def by_id(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        tool_id: uuid.UUID,
+        include_deleted: bool = False,
+    ) -> Tool | None:
+        conditions = [Tool.tenant_id == tenant_id, Tool.id == tool_id]
+        if not include_deleted:
+            conditions.append(Tool.deleted_at.is_(None))
+        return await session.scalar(select(Tool).where(*conditions))
 
     async def by_code(
         self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
     ) -> Tool | None:
         return await session.scalar(
-            select(Tool).where(Tool.tenant_id == tenant_id, Tool.code == code)
+            select(Tool).where(
+                Tool.tenant_id == tenant_id,
+                Tool.code == code,
+                Tool.deleted_at.is_(None),
+            )
         )
 
     async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Tool]:
         return list(
             await session.scalars(
-                select(Tool).where(Tool.tenant_id == tenant_id).order_by(Tool.code)
+                select(Tool)
+                .where(Tool.tenant_id == tenant_id, Tool.deleted_at.is_(None))
+                .order_by(Tool.code)
             )
         )
 
@@ -295,6 +432,57 @@ class ToolRepository:
         session.add(tool)
         await session.flush()
         return tool
+
+    async def existing_codes(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, codes: list[str]
+    ) -> set[str]:
+        """导入前的幂等判定：一次查出本租户已占用的编码集合。"""
+        if not codes:
+            return set()
+        rows = await session.scalars(
+            select(Tool.code).where(
+                Tool.tenant_id == tenant_id,
+                Tool.code.in_(codes),
+                Tool.deleted_at.is_(None),
+            )
+        )
+        return set(rows)
+
+    async def list_by_mcp_server(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_id: uuid.UUID
+    ) -> list[Tool]:
+        return list(
+            await session.scalars(
+                select(Tool)
+                .where(
+                    Tool.tenant_id == tenant_id,
+                    Tool.mcp_server_id == server_id,
+                    Tool.deleted_at.is_(None),
+                )
+                .order_by(Tool.code)
+            )
+        )
+
+    async def count_by_mcp_server(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """每个接入点的关联工具数；一次分组查询，避免逐接入点计数。"""
+        if not server_ids:
+            return {}
+        rows = await session.execute(
+            select(Tool.mcp_server_id, func.count())
+            .where(
+                Tool.tenant_id == tenant_id,
+                Tool.mcp_server_id.in_(server_ids),
+                Tool.deleted_at.is_(None),
+            )
+            .group_by(Tool.mcp_server_id)
+        )
+        return {
+            server_id: int(total)
+            for server_id, total in rows
+            if server_id is not None
+        }
 
 
 class ToolVersionRepository:

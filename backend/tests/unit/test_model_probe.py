@@ -144,10 +144,16 @@ async def test_provider_level_probe_passes_with_list() -> None:
 async def test_probe_response_never_contains_credentials(
     handler: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def fake_resolve(*, tenant_id: uuid.UUID, secret_id: uuid.UUID) -> str:
+    async def fake_resolve(
+        *,
+        tenant_id: uuid.UUID,
+        use: Any = None,
+        secret_id: uuid.UUID | None = None,
+        code: str | None = None,
+    ) -> str:
         return SECRET
 
-    monkeypatch.setattr(service_module.secret_service, "resolve", fake_resolve)
+    monkeypatch.setattr(service_module.secret_service, "resolve_for", fake_resolve)
     service = _service(handler)
     result = await service._probe_upstream(
         tenant_id=uuid.uuid4(),

@@ -324,6 +324,8 @@ curl "http://localhost:8010/api/v1/sessions/$SESSION_ID/history?turns_limit=50" 
 
 ## 工具接入（HTTP / MCP）
 
+面向业务方的接入规范、工具粒度约定与验收清单见 [`docs/mcp-tool-onboarding.md`](docs/mcp-tool-onboarding.md)；本节只描述字段与接口用法。
+
 注册工具时用 `type` 声明接入类型：`HTTP`（缺省）或 `MCP`。MCP 工具指向远端 MCP server 的某一个工具，契约在注册时校验，运行期失败只返回稳定错误码，不透传远端原始响应。
 
 - 传输只支持远程 HTTP 类：`streamable_http`（缺省）与 `sse`；声明 `stdio` 会被拒绝（平台不托管远端进程）。

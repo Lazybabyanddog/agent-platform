@@ -34,6 +34,13 @@ class ToolStatus(StrEnum):
     DISABLED = "DISABLED"
 
 
+class McpServerStatus(StrEnum):
+    """接入点自身的启停状态；探活失败不改变它。"""
+
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
 class ToolType(StrEnum):
     HTTP = "HTTP"
     MCP = "MCP"

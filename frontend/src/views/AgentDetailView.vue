@@ -516,6 +516,9 @@ onMounted(() => {
         <el-button v-if="agent" @click="router.push(`/agents/${agent.id}/versions`)">
           版本与快照
         </el-button>
+        <el-button v-if="agent" @click="router.push(`/agents/${agent.id}/invoke`)">
+          试调
+        </el-button>
         <el-button v-if="agent" type="primary" @click="router.push(`/playground?agentId=${agent.id}`)">
           预览调试
         </el-button>

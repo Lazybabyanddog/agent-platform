@@ -19,6 +19,7 @@ from agent_platform.contexts.catalog.domain.errors import (
 from agent_platform.contexts.catalog.infrastructure.mcp_client import McpCallResult
 from agent_platform.contexts.platform.application.auth_service import auth_service
 from agent_platform.contexts.platform.application.secret_service import secret_service
+from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ResourceUnavailableError, ValidationFailedError
 from tests.integration.conftest import TenantEnv
@@ -184,7 +185,11 @@ async def test_invalid_arguments_never_reach_remote_server(tenant_env: TenantEnv
 async def test_secret_is_injected_into_mcp_headers(tenant_env: TenantEnv) -> None:
     actor = await _actor(tenant_env)
     secret = await secret_service.create(
-        actor=actor, name=f"mcp-{uuid.uuid4().hex[:6]}", value="mcp-token"
+        actor=actor,
+        code=f"mcp-{uuid.uuid4().hex[:6]}",
+        name=f"mcp-{uuid.uuid4().hex[:6]}",
+        category=SecretCategory.MCP,
+        value="mcp-token",
     )
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": 1}, remote_tool_name="search_documents")
