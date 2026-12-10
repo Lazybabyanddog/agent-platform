@@ -3,19 +3,41 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from agent_platform.contexts.execution.domain.budget import BudgetExceededError, ExecutionBudget
 from agent_platform.contexts.execution.domain.enums import RunErrorCode
-from agent_platform.contexts.execution.domain.ports import ModelPort, ModelPortError, ToolPort
+from agent_platform.contexts.execution.domain.ports import (
+    ModelPort,
+    ModelPortError,
+    NodeSpanRecorder,
+    ToolPort,
+)
 from agent_platform.contexts.execution.runtime.builder import build_graph
 from agent_platform.contexts.execution.runtime.history import trim_history
 from agent_platform.contexts.execution.runtime.nodes import (
     ToolExecutionError,
     ToolNotAllowedError,
 )
+from agent_platform.contexts.execution.runtime.span_tracker import NodeSpanTracker
 from agent_platform.shared.errors import ValidationFailedError
+
+try:
+    from langgraph.errors import GraphInterrupt
+    from langgraph.types import Command
+except ImportError:  # pragma: no cover - 依赖版本兜底
+    GraphInterrupt = None  # type: ignore[assignment]
+    Command = None  # type: ignore[assignment]
+
+
+class RunInterrupted(Exception):
+    """执行在 interrupt 点暂停，等待人工输入；``payload`` 为暂停时附带的信息。"""
+
+    def __init__(self, payload: Any) -> None:
+        super().__init__("run interrupted waiting for input")
+        self.payload = payload
 
 
 class CheckpointTuple(Protocol):
@@ -56,6 +78,10 @@ async def execute_snapshot(
     timeout_s: float | None = None,
     checkpointer: Checkpointer | None = None,
     thread_id: str | None = None,
+    resume_value: Any = None,
+    node_recorder: NodeSpanRecorder | None = None,
+    run_id: uuid.UUID | None = None,
+    trace_id: str | None = None,
 ) -> RuntimeResult:
     policy = snapshot.get("policy") or {}
     budget = ExecutionBudget(
@@ -63,8 +89,13 @@ async def execute_snapshot(
         token_budget=int(policy.get("token_budget") or 1),
         timeout_s=float(policy.get("timeout_s") or 1),
     )
+    node_spans = None
+    if node_recorder is not None and run_id is not None and trace_id is not None:
+        node_spans = NodeSpanTracker(
+            recorder=node_recorder, run_id=run_id, trace_id=trace_id
+        )
     graph = build_graph(
-        snapshot=snapshot, model=model, tools=tools, budget=budget
+        snapshot=snapshot, model=model, tools=tools, budget=budget, node_spans=node_spans
     ).compile(checkpointer=checkpointer)
     config = {"configurable": {"thread_id": thread_id}} if thread_id else None
     effective_timeout = float(timeout_s or budget.timeout_s)
@@ -77,17 +108,24 @@ async def execute_snapshot(
 
     try:
         async with asyncio.timeout(effective_timeout):
-            state = await graph.ainvoke(
-                {
-                    "input": input_values,
-                    "messages": [],
-                    "history": history,
-                    "used_steps": 0,
-                    "used_tokens": 0,
-                    "output": "",
-                },
-                config=config,
-            )
+            if resume_value is not None and Command is not None:
+                state = await graph.ainvoke(Command(resume=resume_value), config=config)
+            else:
+                state = await graph.ainvoke(
+                    {
+                        "input": input_values,
+                        "messages": [],
+                        "history": history,
+                        "used_steps": 0,
+                        "used_tokens": 0,
+                        "output": "",
+                    },
+                    config=config,
+                )
+    except GraphInterrupt as exc:
+        # interrupt 点：checkpoint 已保存，转成可识别的暂停信号
+        payload = exc.args[0] if exc.args else None
+        raise RunInterrupted(payload=payload) from exc
     except TimeoutError as exc:
         raise AgentRuntimeError(
             RunErrorCode.TIMEOUT, "execution timed out", {"timeout_s": effective_timeout}
@@ -157,4 +195,4 @@ async def _load_history(
     return history, dropped
 
 
-__all__ = ["AgentRuntimeError", "RuntimeResult", "execute_snapshot"]
+__all__ = ["AgentRuntimeError", "RunInterrupted", "RuntimeResult", "execute_snapshot"]

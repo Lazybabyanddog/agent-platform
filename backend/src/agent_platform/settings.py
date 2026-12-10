@@ -49,6 +49,21 @@ class Settings(BaseSettings):
     session_purge_poll_interval_s: float = 5.0
     session_purge_batch_size: int = 50
 
+    # 运行指标预聚合（按小时桶重算最近窗口）
+    metrics_aggregation_poll_interval_s: float = 60.0
+    metrics_aggregation_lookback_minutes: int = 180
+
+    # 执行 Worker（异步任务执行）
+    worker_enabled: bool = True
+    worker_id: str = "worker-01"
+    worker_max_concurrency: int = 2
+    worker_lease_ttl_s: int = 60
+    worker_heartbeat_interval_s: float = 15.0
+    worker_lease_renew_interval_s: float = 10.0
+    worker_recovery_poll_interval_s: float = 5.0
+    task_queue_name: str = "agent_platform.tasks"
+    task_routing_keys: list[str] = ["run.dispatch", "run.resume"]
+
     # 认证与凭据
     jwt_secret: str = DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"

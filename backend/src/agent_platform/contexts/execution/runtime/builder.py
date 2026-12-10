@@ -16,6 +16,7 @@ from agent_platform.contexts.execution.runtime.nodes import (
     model_tool_bindings,
     tool_runtimes,
 )
+from agent_platform.contexts.execution.runtime.span_tracker import NodeSpanTracker
 
 
 class CompiledGraph(Protocol):
@@ -30,13 +31,18 @@ def build_graph(
     model: ModelPort,
     tools: ToolPort,
     budget: ExecutionBudget,
+    node_spans: NodeSpanTracker | None = None,
 ):
     nodes = build_nodes(snapshot=snapshot, model=model, tools=tools, budget=budget)
 
+    def traced(name: str, func: Any) -> Any:
+        # 追踪是可选能力：未开启时节点保持原样
+        return node_spans.wrap(name, func) if node_spans is not None else func
+
     graph = StateGraph(RuntimeState)
-    graph.add_node("render", nodes.render)
-    graph.add_node("llm", nodes.llm)
-    graph.add_node("tools", nodes.tools)
+    graph.add_node("render", traced("render", nodes.render))
+    graph.add_node("llm", traced("llm", nodes.llm))
+    graph.add_node("tools", traced("tools", nodes.tools))
     graph.set_entry_point("render")
     graph.add_edge("render", "llm")
     graph.add_conditional_edges("llm", nodes.route, {"tools": "tools", "end": END})

@@ -37,7 +37,7 @@ agent-platform/
 │   │   │   ├── execution/   # 运行时（LangGraph）、ModelPort/ToolPort、轨迹
 │   │   │   └── insight/     # LLM/工具调用轨迹、指标聚合、内容保留策略
 │   │   ├── shared/          # db、RLS、中间件、日志、ID、消息（Outbox/Envelope）
-│   │   └── workers/outbox.py# Outbox 事件发布进程
+│   │   └── workers/         # outbox 事件发布、runner 异步执行、session_purge 内容回收
 │   ├── alembic/versions/    # 0001_platform … 0005_insight
 │   ├── scripts/check_deps.py# PG / Redis / RabbitMQ 连通性自检
 │   ├── tests/{unit,integration,e2e}/
@@ -166,6 +166,62 @@ select count(*) from execution.execution_session where deleted_at is not null;  
 
 否则迁移 `0014_session_delete` 的 `downgrade` 会因同一 `session_key` 存在多行而无法重建全量唯一约束。
 
+### 异步执行 Worker 进程
+
+异步调用 `POST /agents/{id}/runs` 只做受理与投递，真正执行在常驻 Worker 里；另开两个终端：
+
+```bash
+# backend/
+python -m agent_platform.workers.outbox     # 把 outbox_event 投递到 RabbitMQ
+python -m agent_platform.workers.runner     # 消费 run.dispatch / run.resume 并执行
+```
+
+只起 API 时任务停在 `PENDING`（事件未投递），只起 API + outbox 时停在 `QUEUED`（无人消费）。
+进程拓扑、RabbitMQ 拓扑（`agent_platform.events` / `agent_platform.tasks` / DLQ）、
+联调脚本与故障排查见 [`docs/async-run-ops.md`](docs/async-run-ops.md)：
+
+```bash
+# backend/ —— 进程级联调（API + outbox + runner 均已启动）
+python scripts/async_run_smoke.py --agent-code support-bot
+```
+
+#### Worker 管理页
+
+控制台「运行 → Worker 管理」（`/workers`）展示执行池现状：实例总数 / 在线 / 执行中任务 / 离线四项池级概览，
+以及每个实例的主机名、实例标识、在线状态、执行中/最大并发、CPU 与内存占用、心跳距今时间。
+
+- **可见性按角色判定**：只有持有 `platform_admin` 角色的账号能看到入口；`GET /api/v1/workers` 在服务端同样校验该角色，
+  仅隐藏入口不构成访问控制，租户管理员直连会得到 `403`。
+- **资源采样依赖 `psutil`**：安装缺失或容器内不可见时，`cpu_usage` / `memory_usage` 为 `null`，页面显示"未知"而不是 `0%`。
+- **刷新节奏**：页面可见时每 15 秒自动刷新（不短于 `WORKER_HEARTBEAT_INTERVAL_S` 的两倍判定窗口），
+  切到后台暂停、回到前台立即补拉一次；心跳超过 `stale_after_s` 的在线实例会标为"可能失联"。
+- **空池**：没有任何实例上报心跳时展示引导文案，提示先启动 `python -m agent_platform.workers.runner`。
+
+### 运行指标聚合进程与口径
+
+工作台与监控中心的**趋势图**读的是小时预聚合桶，不是实时查询，需要另开一个终端：
+
+```bash
+# backend/
+python -m agent_platform.workers.metrics_aggregation           # 常驻，默认每 60s 重算最近 180 分钟
+python -m agent_platform.workers.metrics_aggregation --once     # 排障/回填：跑完即退出
+```
+
+不启动该进程时：概览 KPI（`/metrics/overview`）仍正常（实时聚合），趋势区块会提示"暂无趋势数据，需要指标聚合任务运行"。
+需要回填更长历史时，临时放大 lookback 再跑一次 `--once`，例如 `METRICS_AGGREGATION_LOOKBACK_MINUTES=10080`（7 天）。
+
+指标口径（`/metrics/runs`、`/metrics/overview`、`/metrics/runs/trend` 一致）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `total` | 窗口内全部运行，含在途（待执行 / 排队 / 执行中 / 等待人工输入） |
+| `completed` | 终态运行量：成功 + 失败 + 已取消 |
+| `success_rate` | `succeeded / completed`，在途运行不进分母 |
+| `failure_rate` | `failed / completed`，已取消运行不进失败数 |
+| `p50` / `p95` / `avg_latency_ms` | 只用已结束运行计算 |
+
+趋势接口另有 `has_data`：为 `false` 表示窗口内没有任何预聚合桶，前端据此提示"聚合任务未运行"，而不是把补位的 0 画成"零调用"。
+
 ### 6. 启动前端
 
 ```bash
@@ -197,6 +253,7 @@ npm run typecheck
 | 数据库 | `DATABASE_URL`、`MIGRATION_DATABASE_URL`、`DB_POOL_SIZE`、`DB_MAX_OVERFLOW`、`DB_ECHO` |
 | 缓存/消息 | `REDIS_URL`、`RABBITMQ_URL`、`EVENTS_EXCHANGE`、`OUTBOX_POLL_INTERVAL_S`、`OUTBOX_BATCH_SIZE`、`OUTBOX_PUBLISHER_ENABLED` |
 | 会话回收 | `SESSION_PURGE_POLL_INTERVAL_S`、`SESSION_PURGE_BATCH_SIZE` |
+| 异步执行 | `WORKER_ENABLED`、`WORKER_ID`、`WORKER_MAX_CONCURRENCY`、`WORKER_LEASE_TTL_S`、`WORKER_HEARTBEAT_INTERVAL_S`、`WORKER_LEASE_RENEW_INTERVAL_S`、`WORKER_RECOVERY_POLL_INTERVAL_S`、`TASK_QUEUE_NAME`、`TASK_ROUTING_KEYS` |
 | 安全 | `JWT_SECRET`、`JWT_ALGORITHM`、`JWT_TTL_SECONDS`、`SECRET_ENC_KEY`、`API_KEY_PREFIX` |
 | 执行预算 | `SYNC_MAX_TIMEOUT_S`、`DEFAULT_MAX_STEPS`、`DEFAULT_TIMEOUT_S`、`DEFAULT_TOKEN_BUDGET` |
 | 模型调用 | `MODEL_PROBE_TIMEOUT_S`、`DEFAULT_MODEL_RPM_LIMIT`、`DEFAULT_MODEL_CONCURRENCY_LIMIT` |
@@ -213,8 +270,11 @@ pytest tests/e2e                         # 端到端验收
 ruff check src tests                     # 静态检查（当前质量门槛）
 alembic revision --autogenerate -m "msg"
 python -m agent_platform.workers.outbox  # 启动 Outbox 事件发布进程
+python -m agent_platform.workers.runner  # 启动异步执行 Worker 进程
 python -m agent_platform.workers.session_purge  # 启动会话删除内容回收进程
+python -m agent_platform.workers.metrics_aggregation  # 启动运行指标小时桶聚合进程
 python scripts/check_deps.py             # 依赖连通性自检
+python scripts/async_run_smoke.py --agent-code <code>  # 异步执行进程级联调
 
 # 前端（frontend/）
 npm run dev / build / preview / typecheck / gen:api
@@ -229,8 +289,8 @@ npm run dev / build / preview / typecheck / gen:api
 | platform | `/auth/register`、`/auth/login`、`/auth/me`、`/tenants`、`/members`、`/api-keys`、`/secrets`、`/grants`、`/audit-logs` |
 | catalog | `/model-providers`、`/models`（含 `/probe`、`/validate-params`）、`/prompts`、`/prompt-versions`、`/tools`、`/tool-versions/{id}/execute` |
 | agent | `/agents`（分页）、`/agents/{id}/copy`、`/agents/{id}/activate`、`/agents/{id}/deactivate`、`/agents/{id}/archive`、`/agents/{id}`（DELETE）、`/agents/{id}/versions`、`/agents/{id}/versions/{version_id}/readiness`、`/agent-versions/diff`、`/agents/{id}/releases`、`/agents/{id}/pointers/{env}`、`/agents/{id}/rollback` |
-| execution | `/agents/{agent_id}/invoke`（响应头返回 `X-Trace-Id`） |
-| insight | `/runs/{run_id}/trace`、`/metrics/runs` |
+| execution | `/agents/{agent_id}/invoke`（同步，响应头返回 `X-Trace-Id`）、`/agents/{agent_id}/runs`（异步受理）、`/runs/{run_id}`、`/runs/{run_id}/cancel`、`/runs/{run_id}/resume`、`/workers`（Worker 池，仅平台管理员） |
+| insight | `/runs/{run_id}/trace`、`/metrics/runs`、`/metrics/runs/trend`、`/metrics/overview` |
 
 后端启动后可访问 `/docs`（Swagger UI）与 `/openapi.json`。
 

@@ -1175,6 +1175,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Run
+         * @description 异步运行受理：固定该环境的发布快照并创建待执行任务，返回 run id 与 trace id，不等待执行完成；调用方通过 GET /runs/{run_id} 查询进度与结果。
+         */
+        post: operations["submit_run_api_v1_agents__agent_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description 查询一次运行的状态、起止时间、输出或失败原因。
+         */
+        get: operations["get_run_api_v1_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Run
+         * @description 取消一次非终态运行：待执行/排队/等待中的任务立即进入取消终态，执行中的任务由 Worker 在协作点停止。
+         */
+        post: operations["cancel_run_api_v1_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Run
+         * @description 恢复等待人工输入的任务：重新投递 resume 任务，Worker 从暂停点继续执行。
+         */
+        post: operations["resume_run_api_v1_runs__run_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workers
+         * @description Worker 池实例清单与负载汇总（平台级资源，仅平台管理员可读）。
+         */
+        get: operations["list_workers_api_v1_workers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1235,6 +1335,43 @@ export interface paths {
         };
         /** Get Run Metrics */
         get: operations["get_run_metrics_api_v1_metrics_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Overview
+         * @description 窗口级概览：运行统计、状态分布、模型调用与 Token 汇总、错误分类分布，全部指标同窗口计算；成功率以终态运行为分母。
+         */
+        get: operations["get_run_overview_api_v1_metrics_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/runs/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Trend */
+        get: operations["get_run_trend_api_v1_metrics_runs_trend_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1750,6 +1887,13 @@ export interface components {
          * @enum {string}
          */
         Environment: "DEV" | "TEST" | "PROD";
+        /** ErrorCountItem */
+        ErrorCountItem: {
+            /** Code */
+            code: string;
+            /** Count */
+            count: number;
+        };
         /** GrantCreateRequest */
         GrantCreateRequest: {
             /** Resource Type */
@@ -1873,6 +2017,11 @@ export interface components {
             actor_id: string;
             /** Permissions */
             permissions: string[];
+            /**
+             * Roles
+             * @default []
+             */
+            roles: string[];
         };
         /** McpImportItemResponse */
         McpImportItemResponse: {
@@ -2707,6 +2856,16 @@ export interface components {
             /** Display Name */
             display_name: string;
         };
+        /** ResumeRequest */
+        ResumeRequest: {
+            /**
+             * Resume Value
+             * @description 人工决策：approve/reject/补充输入
+             */
+            resume_value?: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * RiskLevel
          * @enum {string}
@@ -2735,10 +2894,20 @@ export interface components {
             include_preview: boolean;
             /** Total */
             total: number;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
             /** Succeeded */
             succeeded: number;
             /** Failed */
             failed: number;
+            /**
+             * Cancelled
+             * @default 0
+             */
+            cancelled: number;
             /**
              * Sessions
              * @default 0
@@ -2748,10 +2917,74 @@ export interface components {
             success_rate: number;
             /** Failure Rate */
             failure_rate: number;
+            /** Avg Latency Ms */
+            avg_latency_ms?: number | null;
             /** P50 Latency Ms */
             p50_latency_ms?: number | null;
             /** P95 Latency Ms */
             p95_latency_ms?: number | null;
+        };
+        /**
+         * RunOverviewResponse
+         * @description 工作台与监控中心共用的一次性窗口概览。
+         */
+        RunOverviewResponse: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Total */
+            total: number;
+            /** Completed */
+            completed: number;
+            /** Succeeded */
+            succeeded: number;
+            /** Failed */
+            failed: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Success Rate */
+            success_rate: number;
+            /** Failure Rate */
+            failure_rate: number;
+            /** Avg Latency Ms */
+            avg_latency_ms?: number | null;
+            /** P50 Latency Ms */
+            p50_latency_ms?: number | null;
+            /** P95 Latency Ms */
+            p95_latency_ms?: number | null;
+            /** Status Counts */
+            status_counts: {
+                [key: string]: number;
+            };
+            /**
+             * Model Calls
+             * @default 0
+             */
+            model_calls: number;
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /**
+             * Output Tokens
+             * @default 0
+             */
+            output_tokens: number;
+            /**
+             * Errors
+             * @default []
+             */
+            errors: components["schemas"]["ErrorCountItem"][];
         };
         /** RunPageResponse */
         RunPageResponse: {
@@ -2764,11 +2997,62 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** RunResponse */
+        RunResponse: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Trace Id */
+            trace_id: string;
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            env: components["schemas"]["Environment"];
+            /** Session Id */
+            session_id?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Output */
+            output?: string | null;
+            /** Error */
+            error?: {
+                [key: string]: unknown;
+            } | null;
+            kind?: components["schemas"]["RunKind"] | null;
+            /** Agent Version Id */
+            agent_version_id?: string | null;
+            /** Agent Release Id */
+            agent_release_id?: string | null;
+            /** Config Hash */
+            config_hash?: string | null;
+        };
         /**
          * RunStatus
          * @enum {string}
          */
-        RunStatus: "RUNNING" | "SUCCESS" | "FAILED";
+        RunStatus: "PENDING" | "QUEUED" | "RUNNING" | "WAITING" | "SUCCESS" | "FAILED" | "CANCELLED";
+        /**
+         * RunSubmitRequest
+         * @description 异步运行受理：固定发布快照并返回 run id，不等待执行。
+         */
+        RunSubmitRequest: {
+            env: components["schemas"]["Environment"];
+            /** Input */
+            input?: {
+                [key: string]: unknown;
+            };
+            /** Session Id */
+            session_id?: string | null;
+            /** Timeout S */
+            timeout_s?: number | null;
+        };
         /** RunSummaryItemResponse */
         RunSummaryItemResponse: {
             /**
@@ -2806,6 +3090,12 @@ export interface components {
             started_at: string;
             /** Finished At */
             finished_at?: string | null;
+            /** Worker Id */
+            worker_id?: string | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
         };
         /** RunTraceResponse */
         RunTraceResponse: {
@@ -2816,6 +3106,42 @@ export interface components {
             slowest_span_id?: string | null;
             /** Slowest Latency Ms */
             slowest_latency_ms?: number | null;
+            /** Root Span Id */
+            root_span_id?: string | null;
+            /**
+             * Nodes
+             * @default []
+             */
+            nodes: components["schemas"]["TraceNodeResponse"][];
+            /**
+             * Unattributed
+             * @default []
+             */
+            unattributed: components["schemas"]["TraceEntryResponse"][];
+        };
+        /** RunTrendResponse */
+        RunTrendResponse: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /** Bucket Minutes */
+            bucket_minutes: number;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Points */
+            points: components["schemas"]["TrendPointResponse"][];
+            /**
+             * Has Data
+             * @default true
+             */
+            has_data: boolean;
         };
         /**
          * RuntimeContextDiff
@@ -3367,6 +3693,46 @@ export interface components {
              * @default false
              */
             is_slowest: boolean;
+            /** Parent Span Id */
+            parent_span_id?: string | null;
+        };
+        /**
+         * TraceNodeResponse
+         * @description 一次运行中的一个 Graph 节点及其下属调用。
+         */
+        TraceNodeResponse: {
+            /** Span Id */
+            span_id: string;
+            /** Parent Span Id */
+            parent_span_id?: string | null;
+            /** Node Name */
+            node_name: string;
+            /** Seq */
+            seq: number;
+            /** Retry No */
+            retry_no: number;
+            /** Status */
+            status: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Io Summary */
+            io_summary: {
+                [key: string]: unknown;
+            };
+            /** Calls */
+            calls: components["schemas"]["TraceEntryResponse"][];
+            /**
+             * Is Slowest
+             * @default false
+             */
+            is_slowest: boolean;
         };
         /** TraceRunResponse */
         TraceRunResponse: {
@@ -3419,6 +3785,30 @@ export interface components {
             /** Output */
             output: number;
         };
+        /** TrendPointResponse */
+        TrendPointResponse: {
+            /**
+             * Bucket Start
+             * Format: date-time
+             */
+            bucket_start: string;
+            /** Total */
+            total: number;
+            /** Succeeded */
+            succeeded: number;
+            /** Failed */
+            failed: number;
+            /** Success Rate */
+            success_rate: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** P50 Latency Ms */
+            p50_latency_ms?: number | null;
+            /** P95 Latency Ms */
+            p95_latency_ms?: number | null;
+        };
         /** UsageResponse */
         UsageResponse: {
             /** Steps */
@@ -3446,6 +3836,51 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WorkerInstanceResponse */
+        WorkerInstanceResponse: {
+            /** Worker Id */
+            worker_id: string;
+            /** Hostname */
+            hostname: string;
+            status: components["schemas"]["WorkerStatus"];
+            /** Max Concurrency */
+            max_concurrency: number;
+            /** Running Count */
+            running_count: number;
+            /** Cpu Usage */
+            cpu_usage?: number | null;
+            /** Memory Usage */
+            memory_usage?: number | null;
+            /**
+             * Last Heartbeat
+             * Format: date-time
+             */
+            last_heartbeat: string;
+        };
+        /** WorkerListResponse */
+        WorkerListResponse: {
+            /** Instances */
+            instances: components["schemas"]["WorkerInstanceResponse"][];
+            summary: components["schemas"]["WorkerSummaryResponse"];
+            /** Stale After S */
+            stale_after_s: number;
+        };
+        /**
+         * WorkerStatus
+         * @enum {string}
+         */
+        WorkerStatus: "ONLINE" | "OFFLINE";
+        /** WorkerSummaryResponse */
+        WorkerSummaryResponse: {
+            /** Total */
+            total: number;
+            /** Online */
+            online: number;
+            /** Running */
+            running: number;
+            /** Offline */
+            offline: number;
         };
     };
     responses: never;
@@ -6183,13 +6618,168 @@ export interface operations {
             };
         };
     };
+    submit_run_api_v1_agents__agent_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_v1_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_run_api_v1_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_run_api_v1_runs__run_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workers_api_v1_workers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerListResponse"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
                 agent_id?: string | null;
                 kind?: components["schemas"]["RunKind"] | null;
+                status?: components["schemas"]["RunStatus"] | null;
                 start?: string | null;
                 end?: string | null;
+                /** @description 运行标识片段 */
+                q?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -6307,6 +6897,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunMetricsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_overview_api_v1_metrics_overview_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                agent_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_trend_api_v1_metrics_runs_trend_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                agent_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTrendResponse"];
                 };
             };
             /** @description Validation Error */

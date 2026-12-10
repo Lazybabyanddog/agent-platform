@@ -34,7 +34,11 @@ from agent_platform.contexts.execution.domain.enums import (
     RunKind,
     RunStatus,
 )
-from agent_platform.contexts.execution.domain.ports import CallRecorder, ModelPort, ToolPort
+from agent_platform.contexts.execution.domain.ports import (
+    ModelPort,
+    ToolPort,
+    TraceRecorder,
+)
 from agent_platform.contexts.execution.infrastructure.checkpoint_store import checkpoint_store
 from agent_platform.contexts.execution.infrastructure.repositories import (
     CheckpointRepository,
@@ -49,13 +53,15 @@ from agent_platform.contexts.execution.infrastructure.tracing import (
 )
 from agent_platform.contexts.execution.runtime.executor import (
     AgentRuntimeError,
+    RunInterrupted,
+    RuntimeResult,
     execute_snapshot,
 )
 from agent_platform.contexts.platform.application.secret_service import secret_service
 from agent_platform.contexts.platform.domain.enums import SecretUse
 from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext, get_trace_id
-from agent_platform.shared.db import session_scope
+from agent_platform.shared.db import session_scope, system_session_scope
 from agent_platform.shared.errors import (
     ConflictError,
     NotFoundError,
@@ -63,10 +69,15 @@ from agent_platform.shared.errors import (
     SyncTimeoutExceededError,
 )
 from agent_platform.shared.logging import get_logger
+from agent_platform.shared.messaging.outbox import record_event
 
 ModelFactory = Callable[[ActorContext, dict[str, Any], float], Awaitable[ModelPort]]
+
+# Worker 进程内的发布快照缓存：version 一经创建不可变，按 version_id 缓存安全
+_snapshot_cache: dict[uuid.UUID, dict[str, Any]] = {}
+_SNAPSHOT_CACHE_MAX = 256
 ToolFactory = Callable[[ActorContext], ToolPort]
-RecorderFactory = Callable[[ActorContext], CallRecorder]
+RecorderFactory = Callable[[ActorContext], TraceRecorder]
 
 logger = get_logger(__name__)
 
@@ -295,6 +306,9 @@ class InvocationService:
                     timeout_s=effective_timeout,
                     checkpointer=checkpointer,
                     thread_id=thread_id,
+                    node_recorder=recorder,
+                    run_id=run_id,
+                    trace_id=trace_id,
                 )
             except AgentRuntimeError as exc:
                 error = {
@@ -507,6 +521,417 @@ class InvocationService:
                 payload=error,
             )
 
+    async def submit_async(
+        self,
+        *,
+        actor: ActorContext,
+        agent_id: uuid.UUID,
+        env: str,
+        values: dict[str, Any],
+        session_id: uuid.UUID | None = None,
+        timeout_s: float | None = None,
+    ) -> InvocationResult:
+        """异步受理：固定发布快照、校验入参、建 PENDING run 并投递，不等待执行。"""
+        binding = await session_service.resolve_invoke(
+            actor=actor, agent_id=agent_id, env=env, session_key=session_id
+        )
+        if binding is None:
+            release, version = await self._resolve_release(
+                actor=actor, agent_id=agent_id, env=env
+            )
+            snapshot = version.snapshot
+            release_id = release.id
+            version_id = version.id
+            digest = version.config_hash
+            execution_session_id: uuid.UUID | None = None
+        else:
+            problems = await self._reference_problems(
+                actor=actor, snapshot=binding.snapshot
+            )
+            if problems:
+                raise binding_unavailable(problems)
+            await session_service.acquire(actor=actor, binding=binding)
+            snapshot = binding.snapshot
+            release_id = binding.agent_release_id
+            version_id = binding.agent_version_id
+            digest = binding.config_hash
+            execution_session_id = binding.session_id
+
+        render_messages(
+            snapshot["prompt"]["messages"],
+            snapshot["prompt"]["variables"],
+            values,
+        )
+
+        trace_id = get_trace_id() or str(uuid.uuid4())
+        async with session_scope(actor.tenant_id) as session:
+            run = await RunRepository().create(
+                session,
+                tenant_id=actor.tenant_id,
+                agent_id=agent_id,
+                agent_release_id=release_id,
+                agent_version_id=version_id,
+                env=env,
+                kind=RunKind.INVOKE,
+                config_hash=digest,
+                preview_snapshot=None,
+                caller_type=(
+                    CallerType.API_KEY if actor.actor_type == "API_KEY" else CallerType.USER
+                ),
+                caller_id=actor.actor_id,
+                session_id=session_id,
+                execution_session_id=execution_session_id,
+                input=values,
+                status=RunStatus.PENDING,
+                trace_id=trace_id,
+            )
+            run_id = run.id
+            # Transactional Outbox：run 与投递意图同事务，保证至少一次投递
+            await record_event(
+                session,
+                tenant_id=actor.tenant_id,
+                event_type="run.dispatch",
+                payload={
+                    "run_id": str(run_id),
+                    "tenant_id": str(actor.tenant_id),
+                    "trace_id": trace_id,
+                },
+                trace_id=trace_id,
+            )
+
+        return InvocationResult(
+            run_id=run_id,
+            trace_id=trace_id,
+            status=RunStatus.PENDING,
+            output=None,
+            usage={"steps": 0, "tokens": 0},
+        )
+
+    async def execute_pending_run(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        resume_value: dict | None = None,
+    ) -> None:
+        """Worker 领取任务后执行：读 run + 快照，执行 graph，落终态。"""
+        async with session_scope(tenant_id) as session:
+            run = await RunRepository().by_id(
+                session, tenant_id=tenant_id, run_id=run_id
+            )
+            if run is None or run.agent_version_id is None:
+                return
+            snapshot = _snapshot_cache.get(run.agent_version_id)
+            if snapshot is None:
+                version = await AgentVersionRepository().by_id(
+                    session, tenant_id=tenant_id, version_id=run.agent_version_id
+                )
+                if version is None:
+                    error = {
+                        "code": RunErrorCode.RESOURCE_UNAVAILABLE.value,
+                        "message": "agent version not found",
+                    }
+                    await self._finish_fenced(
+                        tenant_id=tenant_id,
+                        run_id=run_id,
+                        worker_id=run.worker_id,
+                        attempt_no=run.attempt_no,
+                        status=RunStatus.FAILED,
+                        error=error,
+                    )
+                    return
+                snapshot = version.snapshot
+                if len(_snapshot_cache) >= _SNAPSHOT_CACHE_MAX:
+                    _snapshot_cache.clear()
+                _snapshot_cache[run.agent_version_id] = snapshot
+            values = dict(run.input or {})
+            trace_id = run.trace_id
+            caller_type = run.caller_type
+            caller_id = run.caller_id
+            execution_session_id = run.execution_session_id
+            worker_id = run.worker_id
+            attempt_no = run.attempt_no
+
+        actor = ActorContext(
+            tenant_id=tenant_id,
+            actor_type=caller_type.value,
+            actor_id=caller_id,
+        )
+        thread_id = (
+            f"sess-{execution_session_id}" if execution_session_id else str(run_id)
+        )
+        policy = snapshot["policy"]
+        timeout_s = float(policy.get("timeout_s") or get_settings().sync_max_timeout_s)
+
+        with structlog.contextvars.bound_contextvars(
+            run_id=str(run_id), trace_id=trace_id
+        ):
+            try:
+                model = await (self._model_factory or default_model_factory)(
+                    actor, snapshot, timeout_s
+                )
+            except Exception as exc:  # noqa: BLE001 - 与同步路径一致
+                error = {
+                    "code": RunErrorCode.MODEL_ERROR.value,
+                    "message": "model is not available for execution",
+                    "details": {"reason": "model_unavailable", "message": str(exc)},
+                }
+                await self._finish_fenced(
+                    tenant_id=tenant_id,
+                    run_id=run_id,
+                    worker_id=worker_id,
+                    attempt_no=attempt_no,
+                    status=RunStatus.FAILED,
+                    error=error,
+                )
+                await self._release_session(
+                    tenant_id=tenant_id, execution_session_id=execution_session_id
+                )
+                return
+
+            tool_port = default_tool_factory(actor)
+            recorder = default_recorder_factory(actor)
+            model = TracingModelPort(
+                model,
+                recorder=recorder,
+                run_id=run_id,
+                trace_id=trace_id,
+                model_id=uuid.UUID(str(snapshot["model"]["model_id"])),
+                model_name=str(snapshot["model"]["model_name"]),
+            )
+            tool_port = TracingToolPort(
+                tool_port,
+                recorder=recorder,
+                run_id=run_id,
+                trace_id=trace_id,
+                tools=tool_index(snapshot),
+            )
+            try:
+                checkpointer = await self._checkpoint_provider.saver()
+            except Exception:  # noqa: BLE001
+                checkpointer = None
+
+            try:
+                result = await execute_snapshot(
+                    snapshot=snapshot,
+                    model=model,
+                    tools=tool_port,
+                    input_values=values,
+                    timeout_s=timeout_s,
+                    checkpointer=checkpointer,
+                    thread_id=thread_id,
+                    resume_value=resume_value,
+                    node_recorder=recorder,
+                    run_id=run_id,
+                    trace_id=trace_id,
+                )
+            except RunInterrupted as exc:
+                interrupt_payload = (
+                    exc.payload if isinstance(exc.payload, dict) else {"value": exc.payload}
+                )
+                async with session_scope(tenant_id) as session:
+                    await RunRepository().mark_waiting(
+                        session,
+                        tenant_id=tenant_id,
+                        run_id=run_id,
+                        worker_id=worker_id,
+                        attempt_no=attempt_no,
+                        now=datetime.now(UTC),
+                        interrupt_payload=interrupt_payload,
+                    )
+                # WAITING 释放 Worker lease（mark_waiting 已置空），保留会话租约
+                return
+            except AgentRuntimeError as exc:
+                error = {
+                    "code": exc.code.value,
+                    "message": exc.message,
+                    "details": exc.details,
+                }
+                await self._finish_fenced(
+                    tenant_id=tenant_id,
+                    run_id=run_id,
+                    worker_id=worker_id,
+                    attempt_no=attempt_no,
+                    status=RunStatus.FAILED,
+                    error=error,
+                )
+                await self._release_session(
+                    tenant_id=tenant_id, execution_session_id=execution_session_id
+                )
+                return
+
+            await self._finish_fenced(
+                tenant_id=tenant_id,
+                run_id=run_id,
+                worker_id=worker_id,
+                attempt_no=attempt_no,
+                status=RunStatus.SUCCESS,
+                result=result,
+                thread_id=thread_id,
+                history_token_limit=int(policy.get("history_token_limit") or 4000),
+            )
+            await self._release_session(
+                tenant_id=tenant_id, execution_session_id=execution_session_id
+            )
+
+    async def _finish_fenced(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str | None,
+        attempt_no: int,
+        status: RunStatus,
+        result: RuntimeResult | None = None,
+        error: dict[str, Any] | None = None,
+        thread_id: str | None = None,
+        history_token_limit: int = 4000,
+    ) -> bool:
+        """fencing 写入终态：仅当前所有权（worker + attempt）匹配时生效。"""
+        async with session_scope(tenant_id) as session:
+            ok = await RunRepository().finish_if_owner(
+                session,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                worker_id=worker_id or "",
+                attempt_no=attempt_no,
+                status=status,
+                now=datetime.now(UTC),
+                error=error,
+            )
+            if not ok:
+                return False
+            if status == RunStatus.SUCCESS and result is not None:
+                if result.checkpoint_id:
+                    await CheckpointRepository().record(
+                        session,
+                        tenant_id=tenant_id,
+                        run_id=run_id,
+                        thread_id=thread_id or str(run_id),
+                        checkpoint_id=result.checkpoint_id,
+                    )
+                if result.history_trimmed:
+                    await ExecutionEventRepository().append(
+                        session,
+                        tenant_id=tenant_id,
+                        run_id=run_id,
+                        type="session.history_trimmed",
+                        payload={
+                            "dropped": result.history_trimmed,
+                            "kept": result.history_kept,
+                            "limit": history_token_limit,
+                        },
+                    )
+                await ExecutionEventRepository().append(
+                    session,
+                    tenant_id=tenant_id,
+                    run_id=run_id,
+                    type="run.completed",
+                    payload={
+                        "output": result.output,
+                        "usage": {
+                            "steps": result.used_steps,
+                            "tokens": result.used_tokens,
+                        },
+                    },
+                )
+            elif status == RunStatus.FAILED and error is not None:
+                await ExecutionEventRepository().append(
+                    session,
+                    tenant_id=tenant_id,
+                    run_id=run_id,
+                    type="run.failed",
+                    payload=error,
+                )
+            return True
+
+    async def _release_session(
+        self, *, tenant_id: uuid.UUID, execution_session_id: uuid.UUID | None
+    ) -> None:
+        if execution_session_id is None:
+            return
+        async with session_scope(tenant_id) as session:
+            await ExecutionSessionRepository().release_idle(
+                session,
+                tenant_id=tenant_id,
+                session_id=execution_session_id,
+                now=datetime.now(UTC),
+            )
+
+    async def get_run(self, *, actor: ActorContext, run_id: uuid.UUID) -> Run:
+        async with session_scope(actor.tenant_id) as session:
+            run = await RunRepository().by_id(
+                session, tenant_id=actor.tenant_id, run_id=run_id
+            )
+            if run is None:
+                raise NotFoundError("run not found")
+            return run
+
+    async def cancel_run(
+        self,
+        *,
+        actor: ActorContext,
+        run_id: uuid.UUID,
+        reason: str = "cancelled by user",
+    ) -> Run:
+        async with session_scope(actor.tenant_id) as session:
+            run = await RunRepository().by_id(
+                session, tenant_id=actor.tenant_id, run_id=run_id
+            )
+            if run is None:
+                raise NotFoundError("run not found")
+            now = datetime.now(UTC)
+            if run.status in (
+                RunStatus.PENDING,
+                RunStatus.QUEUED,
+                RunStatus.WAITING,
+            ):
+                await RunRepository().mark_cancelled(
+                    session,
+                    tenant_id=actor.tenant_id,
+                    run_id=run_id,
+                    now=now,
+                    reason=reason,
+                )
+            else:
+                # RUNNING 由 Worker 在协作点检查标志后置 CANCELLED
+                await RunRepository().request_cancel(
+                    session,
+                    tenant_id=actor.tenant_id,
+                    run_id=run_id,
+                    now=now,
+                    reason=reason,
+                )
+            # bulk update 不改 identity map，强制刷新后再读，避免返回陈旧状态
+            session.expire_all()
+            return await RunRepository().by_id(
+                session, tenant_id=actor.tenant_id, run_id=run_id
+            )
+
+    async def resume_run(
+        self, *, actor: ActorContext, run_id: uuid.UUID, resume_value: dict[str, Any]
+    ) -> Run:
+        async with session_scope(actor.tenant_id) as session:
+            run = await RunRepository().by_id(
+                session, tenant_id=actor.tenant_id, run_id=run_id
+            )
+            if run is None:
+                raise NotFoundError("run not found")
+            if run.status != RunStatus.WAITING:
+                raise ConflictError("run is not waiting for input")
+            await record_event(
+                session,
+                tenant_id=actor.tenant_id,
+                event_type="run.resume",
+                payload={
+                    "run_id": str(run_id),
+                    "tenant_id": str(actor.tenant_id),
+                    "resume_value": resume_value,
+                },
+                trace_id=run.trace_id,
+            )
+            return run
+
 
 def _effective_client_timeout(snapshot: dict[str, Any], timeout_s: float) -> float:
     """模型级 ``params.timeout`` 只能收紧客户端超时，永远受本次运行预算约束。"""
@@ -557,7 +982,7 @@ def default_tool_factory(actor: ActorContext) -> ToolPort:
     return CatalogToolPort(actor=actor)
 
 
-def default_recorder_factory(actor: ActorContext) -> CallRecorder:
+def default_recorder_factory(actor: ActorContext) -> TraceRecorder:
     from agent_platform.contexts.insight.application.recorder import InsightCallRecorder
 
     return InsightCallRecorder(tenant_id=actor.tenant_id)

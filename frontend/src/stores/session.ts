@@ -10,6 +10,7 @@ interface PersistedSession {
   tenantId: string
   displayName: string
   permissions: string[]
+  roles: string[]
 }
 
 function readPersisted(): PersistedSession | null {
@@ -22,6 +23,7 @@ function readPersisted(): PersistedSession | null {
       tenantId: parsed.tenantId,
       displayName: parsed.displayName,
       permissions: parsed.permissions ?? [],
+      roles: parsed.roles ?? [],
     }
   } catch {
     return null
@@ -35,6 +37,8 @@ export const useSessionStore = defineStore('session', () => {
   const tenantId = ref<string>(persisted?.tenantId ?? '')
   const displayName = ref<string>(persisted?.displayName ?? '')
   const permissions = ref<string[]>(persisted?.permissions ?? [])
+  /** 角色与权限点是两类可见性条件：平台级入口（如 Worker 管理）只能靠角色判断。 */
+  const roles = ref<string[]>(persisted?.roles ?? [])
 
   function persist(): void {
     if (!token.value || !tenantId.value) {
@@ -47,6 +51,7 @@ export const useSessionStore = defineStore('session', () => {
         tenantId: tenantId.value,
         displayName: displayName.value,
         permissions: permissions.value,
+        roles: roles.value,
       } satisfies PersistedSession),
     )
   }
@@ -56,6 +61,7 @@ export const useSessionStore = defineStore('session', () => {
     tenantId.value = result.tenant_id
     displayName.value = result.display_name
     permissions.value = result.permissions
+    roles.value = result.roles ?? []
     setAccessToken(result.access_token)
     persist()
   }
@@ -75,6 +81,7 @@ export const useSessionStore = defineStore('session', () => {
       tenantId.value = me.tenant_id
       displayName.value = me.display_name ?? displayName.value
       permissions.value = me.permissions
+      roles.value = me.roles ?? []
       persist()
     } catch {
       signOut()
@@ -86,6 +93,7 @@ export const useSessionStore = defineStore('session', () => {
     tenantId.value = ''
     displayName.value = ''
     permissions.value = []
+    roles.value = []
     setAccessToken(null)
     localStorage.removeItem(STORAGE_KEY)
   }
@@ -94,5 +102,20 @@ export const useSessionStore = defineStore('session', () => {
     return permissions.value.includes(permission)
   }
 
-  return { token, tenantId, displayName, permissions, signIn, restore, signOut, can }
+  function hasRole(role: string): boolean {
+    return roles.value.includes(role)
+  }
+
+  return {
+    token,
+    tenantId,
+    displayName,
+    permissions,
+    roles,
+    signIn,
+    restore,
+    signOut,
+    can,
+    hasRole,
+  }
 })

@@ -39,6 +39,8 @@ class LoginResponse(BaseModel):
     tenant_id: uuid.UUID
     actor_id: uuid.UUID
     permissions: list[str]
+    # 角色与 /auth/me 对齐：前端据此隐藏平台管理员专属入口，避免刷新前后可见性闪变
+    roles: list[str] = []
 
 
 class MeResponse(BaseModel):

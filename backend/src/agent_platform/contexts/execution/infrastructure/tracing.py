@@ -24,6 +24,7 @@ from agent_platform.contexts.execution.domain.ports import (
     ToolResult,
 )
 from agent_platform.shared.logging import get_logger
+from agent_platform.shared.spans import current_node_span_id, new_span_id
 
 logger = get_logger(__name__)
 
@@ -32,7 +33,7 @@ FAILED = "FAILED"
 
 
 def _span_id() -> str:
-    return uuid.uuid4().hex[:16]
+    return new_span_id()
 
 
 def _tool_payload(binding: Any) -> dict[str, Any]:
@@ -144,6 +145,8 @@ class TracingModelPort:
             started_at=started_at,
             ended_at=datetime.now(UTC),
             tools=tuple(_tool_payload(item) for item in request.tools),
+            # 记录时读栈顶：调用一定发生在所属节点内部
+            parent_span_id=current_node_span_id(),
         )
         logger.info(
             "llm.call",
@@ -254,6 +257,7 @@ class TracingToolPort:
             started_at=started_at,
             ended_at=datetime.now(UTC),
             remote_tool_name=remote_tool_name,
+            parent_span_id=current_node_span_id(),
         )
         try:
             await self._recorder.record_tool_call(record)

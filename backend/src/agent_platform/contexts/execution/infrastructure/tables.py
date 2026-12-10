@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     Uuid,
@@ -22,7 +23,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agent_platform.contexts.agent.domain.enums import Environment
-from agent_platform.contexts.execution.domain.enums import CallerType, RunKind, RunStatus, SessionStatus
+from agent_platform.contexts.execution.domain.enums import (
+    CallerType,
+    RunKind,
+    RunStatus,
+    SessionStatus,
+    WorkerStatus,
+)
 from agent_platform.shared.base import Base, CreatedAtMixin, IdMixin, TimestampMixin
 
 SCHEMA = "execution"
@@ -110,6 +117,8 @@ class ExecutionSession(Base, IdMixin, TimestampMixin):
         server_default=SessionStatus.IDLE.value,
     )
     busy_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_active_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -177,6 +186,44 @@ class Run(Base, IdMixin):
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[dict | None] = mapped_column(JSONB)
+    worker_id: Mapped[str | None] = mapped_column(String(128))
+    attempt_no: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String(256))
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WorkerInstance(Base, IdMixin, CreatedAtMixin):
+    """执行 Worker 池的注册与观测（平台级资源，不按租户隔离）。"""
+
+    __tablename__ = "worker_instance"
+    __table_args__ = (
+        UniqueConstraint("worker_id", name="uq_worker_instance_worker_id"),
+        Index("ix_worker_instance_status_heartbeat", "status", "last_heartbeat"),
+        {"schema": SCHEMA},
+    )
+
+    worker_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    hostname: Mapped[str] = mapped_column(String(256), nullable=False)
+    status: Mapped[WorkerStatus] = mapped_column(
+        Enum(WorkerStatus, native_enum=False, length=16),
+        nullable=False,
+        default=WorkerStatus.ONLINE,
+    )
+    max_concurrency: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    running_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    cpu_usage: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    memory_usage: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    last_heartbeat: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class ExecutionEvent(Base, IdMixin, CreatedAtMixin):

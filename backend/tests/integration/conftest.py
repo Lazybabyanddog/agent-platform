@@ -35,6 +35,8 @@ async def purge_tenant(*, tenant_id: uuid.UUID, user_id: uuid.UUID | None = None
         for statement in (
             "delete from insight.llm_call where tenant_id = :tid",
             "delete from insight.tool_call where tenant_id = :tid",
+            "delete from insight.node_span where tenant_id = :tid",
+            "delete from insight.run_metric_bucket where tenant_id = :tid",
             "delete from execution.checkpoint_ref where tenant_id = :tid",
             "delete from execution.execution_event where tenant_id = :tid",
             "delete from execution.run where tenant_id = :tid",
@@ -98,3 +100,66 @@ async def admin_headers(api_client: httpx.AsyncClient, tenant_env: TenantEnv) ->
     )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+PLATFORM_ADMIN_PASSWORD = "Passw0rd!456"
+
+
+@pytest.fixture()
+async def platform_admin_headers(
+    api_client: httpx.AsyncClient, tenant_env: TenantEnv
+) -> AsyncIterator[dict[str, str]]:
+    """平台管理员账号：注册普通用户后补挂 ``platform_admin`` 角色。
+
+    平台级资源（Worker 池）只能用角色判断，权限点对租户管理员是短路放行的。
+    """
+    suffix = uuid.uuid4().hex[:8]
+    email = f"padmin-{suffix}@example.com"
+    registered = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "tenant_code": tenant_env.tenant_code,
+            "email": email,
+            "password": PLATFORM_ADMIN_PASSWORD,
+            "display_name": "Platform Admin",
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    user_id = uuid.UUID(registered.json()["user_id"])
+
+    async with system_session_scope() as session:
+        role_id = await session.scalar(
+            text("select id from platform.role where code = 'platform_admin'")
+        )
+        assert role_id is not None, "platform_admin 角色应由 bootstrap 创建"
+        await session.execute(
+            text(
+                "insert into platform.user_role (id, tenant_id, user_id, role_id) "
+                "values (:id, :tid, :uid, :rid)"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "tid": tenant_env.tenant_id,
+                "uid": user_id,
+                "rid": role_id,
+            },
+        )
+
+    login = await api_client.post(
+        "/api/v1/auth/login",
+        json={
+            "tenant_code": tenant_env.tenant_code,
+            "email": email,
+            "password": PLATFORM_ADMIN_PASSWORD,
+        },
+    )
+    assert login.status_code == 200, login.text
+    yield {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    async with system_session_scope() as session:
+        await session.execute(
+            text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
+        )
+        await session.execute(
+            text("delete from platform.user_account where id = :uid"), {"uid": user_id}
+        )

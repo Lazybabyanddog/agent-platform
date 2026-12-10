@@ -34,6 +34,12 @@ export type RunPage = Schema<'RunPageResponse'>
 export type RunMetrics = Schema<'RunMetricsResponse'>
 export type RunTrace = Schema<'RunTraceResponse'>
 export type TraceEntry = Schema<'TraceEntryResponse'>
+export type TraceNode = Schema<'TraceNodeResponse'>
+export type RunDetail = Schema<'RunResponse'>
+/** 运行状态由后端固定为七种字符串；前端只做展示映射，不做二次推断。 */
+export type RunStatus = RunDetail['status']
+export type RunTrend = Schema<'RunTrendResponse'>
+export type TrendPoint = Schema<'TrendPointResponse'>
 export type LoginResponse = Schema<'LoginResponse'>
 export type MeResponse = Schema<'MeResponse'>
 export type Model = Schema<'ModelResponse'>
@@ -115,6 +121,8 @@ type UpdateMcpServerBody = RequestBodyOf<
 type ImportMcpToolsBody = RequestBodyOf<
   Operation<'/api/v1/mcp-servers/{server_id}/import-tools', 'post'>
 >
+type SubmitRunBody = RequestBodyOf<Operation<'/api/v1/agents/{agent_id}/runs', 'post'>>
+type ResumeRunBody = RequestBodyOf<Operation<'/api/v1/runs/{run_id}/resume', 'post'>>
 
 export function login(body: LoginBody): Promise<LoginResponse> {
   return api.post<LoginResponse>('/auth/login', body)
@@ -264,15 +272,38 @@ export function deleteSession(sessionId: string): Promise<void> {
 export interface RunListQuery {
   agent_id?: string | null
   kind?: RunKind | null
+  status?: RunStatus | null
   start?: string | null
   end?: string | null
+  /** 运行标识片段：服务端按 uuid 文本包含匹配，去掉连字符也能命中 */
+  q?: string | null
   page?: number
   page_size?: number
 }
 
-/** 运行列表：默认包含全部种类，可用 `kind` 只看正式或预览运行。 */
+/** 运行列表：按开始时间倒序分页；默认包含全部种类，可用 `kind` 只看正式或预览运行。 */
 export function listRuns(query: RunListQuery = {}): Promise<RunPage> {
   return api.get<RunPage>('/runs', { ...query })
+}
+
+/** 运行详情：状态、起止时间、成功输出或失败原因。 */
+export function getRun(runId: string): Promise<RunDetail> {
+  return api.get<RunDetail>(`/runs/${runId}`)
+}
+
+/** 异步受理：固定发布快照并返回 run id，执行在后台进行。 */
+export function submitRun(agentId: string, body: SubmitRunBody): Promise<RunDetail> {
+  return api.post<RunDetail>(`/agents/${agentId}/runs`, body)
+}
+
+/** 取消：待执行/排队/等待立即进入取消终态，执行中由 Worker 在协作点停下。 */
+export function cancelRun(runId: string): Promise<RunDetail> {
+  return api.post<RunDetail>(`/runs/${runId}/cancel`)
+}
+
+/** 恢复等待人工输入的任务；`resume_value` 原样交给暂停点。 */
+export function resumeRun(runId: string, body: ResumeRunBody): Promise<RunDetail> {
+  return api.post<RunDetail>(`/runs/${runId}/resume`, body)
 }
 
 export interface RunMetricsQuery {
@@ -288,8 +319,45 @@ export function getRunMetrics(query: RunMetricsQuery = {}): Promise<RunMetrics> 
   return api.get<RunMetrics>('/metrics/runs', { ...query })
 }
 
+export interface RunTrendQuery {
+  start: string
+  end: string
+  agent_id?: string | null
+}
+
+/** 趋势读小时预聚合桶：Token、成功率与耗时分位按桶返回，空桶补零。 */
+export function getRunTrend(query: RunTrendQuery): Promise<RunTrend> {
+  return api.get<RunTrend>('/metrics/runs/trend', { ...query })
+}
+
+export type RunOverview = Schema<'RunOverviewResponse'>
+export type RunOverviewError = Schema<'ErrorCountItem'>
+
+export interface RunOverviewQuery {
+  start: string
+  end: string
+  agent_id?: string | null
+}
+
+/**
+ * 窗口级概览：运行统计、状态分布、模型调用与 Token、错误分类一次返回。
+ * 成功率以终态运行为分母，`total` 才是含在途的全部运行量。
+ */
+export function getRunOverview(query: RunOverviewQuery): Promise<RunOverview> {
+  return api.get<RunOverview>('/metrics/overview', { ...query })
+}
+
 export function getRunTrace(runId: string): Promise<RunTrace> {
   return api.get<RunTrace>(`/runs/${runId}/trace`)
+}
+
+export type WorkerInstance = Schema<'WorkerInstanceResponse'>
+export type WorkerSummary = Schema<'WorkerSummaryResponse'>
+export type WorkerList = Schema<'WorkerListResponse'>
+
+/** Worker 池清单：平台级跨租户数据，仅平台管理员可读（服务端校验）。 */
+export function listWorkers(): Promise<WorkerList> {
+  return api.get<WorkerList>('/workers')
 }
 
 export function listModels(): Promise<Model[]> {
@@ -516,25 +584,45 @@ export function listToolCalls(
 }
 
 export type Secret = Schema<'SecretResponse'>
+/** 凭据用途：模型供应商密钥与工具（含 MCP）密钥不可混用。 */
+export type SecretCategory = Schema<'SecretCategory'>
 export type SecretCreateInput = Schema<'SecretCreateRequest'>
+export type SecretUpdateInput = Schema<'SecretUpdateRequest'>
 export type SecretRotateInput = Schema<'SecretRotateRequest'>
+/** 凭据引用反查结果：供应商与工具版本清单（含是否最新版本）。 */
+export type SecretUsage = Schema<'SecretUsageResponse'>
 
 export interface SecretPage {
   items: Secret[]
   total: number
 }
 
-export function listSecrets(): Promise<SecretPage> {
-  return api.get<SecretPage>('/secrets')
+/** 列表：`category` 为空时返回全部用途（含历史未分类凭据）。 */
+export function listSecrets(category?: SecretCategory | null): Promise<SecretPage> {
+  return api.get<SecretPage>('/secrets', { category })
 }
 
-/** 同名视为轮换：引用 ID 不变、密文与 key_version 更新，不会报冲突。 */
+/** 新建：`code` 与 `name` 均唯一，重复时返回 409，不会静默升级版本。 */
 export function createSecret(body: SecretCreateInput): Promise<Secret> {
   return api.post<Secret>('/secrets', body)
 }
 
+/** 轮换：引用 ID 不变，密文与 `key_version` 更新，引用方下次调用即生效。 */
 export function rotateSecret(secretId: string, body: SecretRotateInput): Promise<Secret> {
   return api.post<Secret>(`/secrets/${secretId}/rotate`, body)
+}
+
+/** 改名称或用途：改分类时若存在不兼容引用会被服务端拒绝。 */
+export function updateSecret(
+  reference: string,
+  body: SecretUpdateInput,
+): Promise<Secret> {
+  return api.patch<Secret>(`/secrets/${reference}`, body)
+}
+
+/** 引用反查：谁在用这条凭据，改分类 / 停用前先看影响面。 */
+export function getSecretUsages(reference: string): Promise<SecretUsage> {
+  return api.get<SecretUsage>(`/secrets/${reference}/usages`)
 }
 
 /** 软停用：引用该凭据的调用会因凭据不可用而失败，记录本身保留。 */

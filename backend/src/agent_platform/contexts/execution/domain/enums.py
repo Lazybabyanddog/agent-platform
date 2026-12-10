@@ -6,9 +6,18 @@ from enum import StrEnum
 
 
 class RunStatus(StrEnum):
+    PENDING = "PENDING"
+    QUEUED = "QUEUED"
     RUNNING = "RUNNING"
+    WAITING = "WAITING"
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class WorkerStatus(StrEnum):
+    ONLINE = "ONLINE"
+    OFFLINE = "OFFLINE"
 
 
 class RunKind(StrEnum):

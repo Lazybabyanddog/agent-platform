@@ -9,6 +9,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agent_platform.contexts.platform.domain.permissions import ROLE_PLATFORM_ADMIN
 from agent_platform.contexts.platform.infrastructure.repositories import AuthorizationRepository
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ForbiddenError
@@ -24,6 +25,15 @@ class AuthorizationService:
             return
         if not actor.has_permission(permission):
             raise ForbiddenError(f"missing permission: {permission}")
+
+    async def require_platform_admin(self, actor: ActorContext) -> None:
+        """要求平台管理员身份。
+
+        平台级跨租户资源（如 Worker 池）不能用权限点表达可见性：``is_admin`` 会对租户管理员
+        短路放行，且新增权限点会被自动授予内置管理员角色。这里只能判角色。
+        """
+        if ROLE_PLATFORM_ADMIN not in actor.roles:
+            raise ForbiddenError("platform admin role required")
 
     async def require_resource(
         self,

@@ -82,3 +82,37 @@ def summarize_arguments(arguments: dict[str, Any], schema: dict[str, Any] | None
         "chars": len(canonical_json(payload)),
         "digest": digest_payload(payload),
     }
+
+
+MAX_SUMMARY_KEYS = 12
+MAX_SUMMARY_ITEMS = 3
+# 渲染状态是 input → messages → 消息 → tool_calls → 调用 → arguments 的嵌套，
+# 深度太低会让敏感字段在截断处只剩键名、看不到掩码
+MAX_SUMMARY_DEPTH = 6
+
+
+def summarize_node_io(*, inputs: Any = None, outputs: Any = None) -> dict[str, Any]:
+    """节点输入输出摘要：只留结构与指纹，敏感字段以掩码占位。"""
+    return {
+        "input": summarize_shape(inputs),
+        "output": summarize_shape(outputs),
+        "digest": digest_payload(mask_sensitive({"input": inputs, "output": outputs})),
+    }
+
+
+def summarize_shape(value: Any, depth: int = 0) -> Any:
+    if isinstance(value, dict):
+        if depth >= MAX_SUMMARY_DEPTH:
+            return {"keys": sorted(str(key) for key in value)[:MAX_SUMMARY_KEYS]}
+        return {
+            str(key): MASK if is_sensitive_key(str(key)) else summarize_shape(item, depth + 1)
+            for key, item in list(value.items())[:MAX_SUMMARY_KEYS]
+        }
+    if isinstance(value, list):
+        return {
+            "count": len(value),
+            "items": [summarize_shape(item, depth + 1) for item in value[:MAX_SUMMARY_ITEMS]],
+        }
+    if isinstance(value, str):
+        return summarize_text(value)
+    return value

@@ -9,7 +9,12 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from agent_platform.contexts.agent.domain.enums import Environment
-from agent_platform.contexts.execution.domain.enums import RunKind, RunStatus, SessionStatus
+from agent_platform.contexts.execution.domain.enums import (
+    RunKind,
+    RunStatus,
+    SessionStatus,
+    WorkerStatus,
+)
 
 
 class InvokeRequest(BaseModel):
@@ -127,3 +132,62 @@ class SessionHistoryResponse(BaseModel):
         default=False,
         description="轮次由运行记录重建（线程中缺少用户消息锚点）；回答可能不完整",
     )
+
+
+class RunSubmitRequest(BaseModel):
+    """异步运行受理：固定发布快照并返回 run id，不等待执行。"""
+
+    env: Environment
+    input: dict[str, Any] = Field(default_factory=dict)
+    session_id: str | None = Field(default=None, max_length=128)
+    timeout_s: float | None = Field(default=None, gt=0)
+
+
+class ResumeRequest(BaseModel):
+    resume_value: dict[str, Any] = Field(
+        default_factory=dict, description="人工决策：approve/reject/补充输入"
+    )
+
+
+class RunResponse(BaseModel):
+    run_id: uuid.UUID
+    trace_id: str
+    status: RunStatus
+    agent_id: uuid.UUID
+    env: Environment
+    session_id: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    output: str | None = None
+    error: dict[str, Any] | None = None
+    # 详情页需要区分正式/预览并展示落库的版本与发布快照
+    kind: RunKind | None = None
+    agent_version_id: uuid.UUID | None = None
+    agent_release_id: uuid.UUID | None = None
+    config_hash: str | None = None
+
+
+class WorkerInstanceResponse(BaseModel):
+    worker_id: str
+    hostname: str
+    status: WorkerStatus
+    max_concurrency: int
+    running_count: int
+    # 资源采样可能缺失（psutil 不可用或容器不可见），缺失时保持 null 而不是 0
+    cpu_usage: float | None = None
+    memory_usage: float | None = None
+    last_heartbeat: datetime
+
+
+class WorkerSummaryResponse(BaseModel):
+    total: int
+    online: int
+    running: int
+    offline: int
+
+
+class WorkerListResponse(BaseModel):
+    instances: list[WorkerInstanceResponse]
+    summary: WorkerSummaryResponse
+    # 与离线判定同源的阈值，前端据此提示"在线但心跳过旧"
+    stale_after_s: int

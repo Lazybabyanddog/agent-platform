@@ -1,18 +1,37 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useSessionStore } from '@/stores/session'
+import { ROLE_PLATFORM_ADMIN } from '@/utils/roles'
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?: string
     permission?: string
+    /** 平台级页面按角色控制：权限点对内置管理员短路放行，表达不了跨租户可见性。 */
+    role?: string
   }
 }
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/agents' },
+    {
+      // 默认落在工作台；没有运行读取权限的用户回到 Agent 列表，避免直接撞权限拦截
+      path: '/',
+      redirect: () => (useSessionStore().can('run:read') ? '/dashboard' : '/agents'),
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('@/views/DashboardView.vue'),
+      meta: { title: '工作台', permission: 'run:read' },
+    },
+    {
+      path: '/monitoring',
+      name: 'monitoring',
+      component: () => import('@/views/MonitoringView.vue'),
+      meta: { title: '监控中心', permission: 'run:read' },
+    },
     {
       path: '/agents',
       name: 'agents',
@@ -74,6 +93,18 @@ const router = createRouter({
       meta: { title: '模型配置', permission: 'model:read' },
     },
     {
+      path: '/runs',
+      name: 'runs',
+      component: () => import('@/views/RunListView.vue'),
+      meta: { title: '运行管理', permission: 'run:read' },
+    },
+    {
+      path: '/runs/:runId',
+      name: 'run-detail',
+      component: () => import('@/views/RunDetailView.vue'),
+      meta: { title: '运行详情', permission: 'run:read' },
+    },
+    {
       path: '/secrets',
       name: 'secrets',
       component: () => import('@/views/SecretListView.vue'),
@@ -92,6 +123,12 @@ const router = createRouter({
       meta: { title: '调试台', permission: 'agent:invoke' },
     },
     {
+      path: '/workers',
+      name: 'workers',
+      component: () => import('@/views/WorkerView.vue'),
+      meta: { title: 'Worker 管理', role: ROLE_PLATFORM_ADMIN },
+    },
+    {
       path: '/forbidden',
       name: 'forbidden',
       component: () => import('@/views/ForbiddenView.vue'),
@@ -102,11 +139,14 @@ const router = createRouter({
 
 /** 仅登录后检查权限；未登录交给登录页，避免首次导航误判。 */
 router.beforeEach((to) => {
-  const required = to.meta.permission
-  if (!required) return true
   const session = useSessionStore()
   if (!session.token) return true
-  if (session.can(required)) return true
+  // 角色优先：平台级页面不挂权限点，只能判角色
+  if (to.meta.role && !session.hasRole(to.meta.role)) {
+    return { name: 'forbidden', query: { from: to.fullPath, need: to.meta.role } }
+  }
+  const required = to.meta.permission
+  if (!required || session.can(required)) return true
   return { name: 'forbidden', query: { from: to.fullPath, need: required } }
 })
 

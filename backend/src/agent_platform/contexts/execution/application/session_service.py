@@ -40,8 +40,10 @@ from agent_platform.shared.errors import (
 from agent_platform.shared.hashing import config_hash as compute_config_hash
 
 SESSION_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
-# BUSY 超过该时长视为上一个持有者已崩溃，允许抢占
+# BUSY 超过该时长视为上一个持有者已崩溃，允许抢占（存量无租约行的兜底）
 STALE_BUSY_SECONDS = 180
+# 会话租约：Worker 执行期间周期续约；覆盖短时人工等待，租约过期才允许抢占
+SESSION_LEASE_TTL_SECONDS = 360
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,6 +308,7 @@ class SessionService:
                 session_id=binding.session_id,
                 now=now,
                 stale_before=now - timedelta(seconds=STALE_BUSY_SECONDS),
+                lease_expires_at=now + timedelta(seconds=SESSION_LEASE_TTL_SECONDS),
             )
         if not acquired:
             raise ConflictError(

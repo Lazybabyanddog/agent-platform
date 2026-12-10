@@ -1,17 +1,32 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { computed, onMounted } from 'vue'
-import { Cpu, Key, Memo, Monitor, Promotion, Tools, User } from '@element-plus/icons-vue'
+import {
+  Cpu,
+  Grid,
+  Key,
+  Memo,
+  Monitor,
+  Odometer,
+  Promotion,
+  Tickets,
+  Tools,
+  TrendCharts,
+  User,
+} from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 
 import LoginCard from '@/components/LoginCard.vue'
 import { useSessionStore } from '@/stores/session'
+import { ROLE_PLATFORM_ADMIN } from '@/utils/roles'
 
 interface NavItem {
   path: string
   label: string
   icon: Component
   permission?: string
+  /** 仅限特定角色可见（例如平台级运维面）；权限点对内置管理员是短路放行的，只能判角色。 */
+  role?: string
 }
 
 interface NavGroup {
@@ -23,16 +38,24 @@ const route = useRoute()
 const session = useSessionStore()
 
 const activeMenu = computed(() => {
+  if (route.path.startsWith('/dashboard')) return '/dashboard'
+  if (route.path.startsWith('/monitoring')) return '/monitoring'
   if (route.path.startsWith('/agents')) return '/agents'
   if (route.path.startsWith('/prompts')) return '/prompts'
+  if (route.path.startsWith('/runs')) return '/runs'
   if (route.path.startsWith('/tools')) return '/tools'
   // 接入点详情属于工具管理，保持在「工具管理」下高亮
   if (route.path.startsWith('/mcp-servers')) return '/tools'
   if (route.path.startsWith('/models')) return '/models'
+  if (route.path.startsWith('/workers')) return '/workers'
   return route.path
 })
 
 const navGroups: NavGroup[] = [
+  {
+    title: '工作台',
+    items: [{ path: '/dashboard', label: '工作台', icon: Odometer, permission: 'run:read' }],
+  },
   {
     title: '能力目录',
     items: [
@@ -46,9 +69,16 @@ const navGroups: NavGroup[] = [
   {
     title: '运行',
     items: [
+      { path: '/runs', label: '运行管理', icon: Tickets, permission: 'run:read' },
+      // 跨租户资源，只对平台管理员开放；隐藏后其余入口顺序不变
+      { path: '/workers', label: 'Worker 管理', icon: Grid, role: ROLE_PLATFORM_ADMIN },
       { path: '/releases', label: '发布与回滚', icon: Promotion, permission: 'run:read' },
       { path: '/playground', label: '调试台', icon: Monitor, permission: 'agent:invoke' },
     ],
+  },
+  {
+    title: '可观测性',
+    items: [{ path: '/monitoring', label: '监控中心', icon: TrendCharts, permission: 'run:read' }],
   },
 ]
 
@@ -56,7 +86,11 @@ const visibleNavGroups = computed(() =>
   navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.permission || session.can(item.permission)),
+      items: group.items.filter(
+        (item) =>
+          (!item.permission || session.can(item.permission)) &&
+          (!item.role || session.hasRole(item.role)),
+      ),
     }))
     .filter((group) => group.items.length > 0),
 )

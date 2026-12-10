@@ -105,6 +105,7 @@ async def login(payload: LoginRequest) -> LoginResponse:
         tenant_id=result.actor.tenant_id,
         actor_id=result.actor.actor_id,
         permissions=sorted(result.actor.permissions),
+        roles=sorted(result.actor.roles),
     )
 
 

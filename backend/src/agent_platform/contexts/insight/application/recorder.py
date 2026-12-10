@@ -10,17 +10,24 @@ import json
 import uuid
 from typing import Any
 
-from agent_platform.contexts.execution.domain.ports import LLMCallRecord, ToolCallRecord
+from agent_platform.contexts.execution.domain.ports import (
+    LLMCallRecord,
+    NodeSpanFinish,
+    NodeSpanRecord,
+    ToolCallRecord,
+)
 from agent_platform.contexts.insight.domain.content_policy import (
     digest_payload,
     mask_sensitive,
     summarize_arguments,
     summarize_messages,
+    summarize_node_io,
     summarize_text,
 )
-from agent_platform.contexts.insight.domain.enums import CallStatus
+from agent_platform.contexts.insight.domain.enums import CallStatus, NodeSpanStatus
 from agent_platform.contexts.insight.infrastructure.repositories import (
     LLMCallRepository,
+    NodeSpanRepository,
     ToolCallRepository,
 )
 from agent_platform.shared.db import session_scope
@@ -48,6 +55,7 @@ class InsightCallRecorder:
             "run_id": record.run_id,
             "trace_id": record.trace_id,
             "span_id": record.span_id,
+            "parent_span_id": record.parent_span_id,
             "model_id": record.model_id,
             "model_name": record.model_name,
             "input_tokens": record.input_tokens,
@@ -86,6 +94,7 @@ class InsightCallRecorder:
             "run_id": record.run_id,
             "trace_id": record.trace_id,
             "span_id": record.span_id,
+            "parent_span_id": record.parent_span_id,
             "tool_id": record.tool_id,
             "tool_code": record.tool_code,
             "tool_version_id": record.tool_version_id,
@@ -106,6 +115,35 @@ class InsightCallRecorder:
         }
         async with session_scope(self._tenant_id) as session:
             await ToolCallRepository().create(session, **values)
+
+    async def record_node_span_start(self, record: NodeSpanRecord) -> None:
+        values: dict[str, Any] = {
+            "tenant_id": self._tenant_id,
+            "run_id": record.run_id,
+            "trace_id": record.trace_id,
+            "span_id": record.span_id,
+            "parent_span_id": record.parent_span_id,
+            "node_name": record.node_name,
+            "seq": record.seq,
+            "retry_no": record.retry_no,
+            "status": NodeSpanStatus.RUNNING,
+            "io_summary": summarize_node_io(inputs=record.inputs),
+            "started_at": record.started_at,
+        }
+        async with session_scope(self._tenant_id) as session:
+            await NodeSpanRepository().create(session, **values)
+
+    async def record_node_span_finish(self, finish: NodeSpanFinish) -> None:
+        async with session_scope(self._tenant_id) as session:
+            await NodeSpanRepository().finish(
+                session,
+                tenant_id=self._tenant_id,
+                span_id=finish.span_id,
+                status=NodeSpanStatus(finish.status),
+                io_summary=summarize_node_io(inputs=finish.inputs, outputs=finish.outputs),
+                ended_at=finish.ended_at,
+                latency_ms=finish.latency_ms,
+            )
 
 
 def _mask_response(content: str | None) -> Any:

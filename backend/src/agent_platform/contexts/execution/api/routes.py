@@ -14,6 +14,9 @@ from agent_platform.contexts.execution.api.schemas import (
     InvokeResponse,
     PreviewRequest,
     PreviewResponse,
+    ResumeRequest,
+    RunResponse,
+    RunSubmitRequest,
     SessionHistoryMessageResponse,
     SessionHistoryResponse,
     SessionHistoryToolResponse,
@@ -21,6 +24,9 @@ from agent_platform.contexts.execution.api.schemas import (
     SessionItemResponse,
     SessionPageResponse,
     UsageResponse,
+    WorkerInstanceResponse,
+    WorkerListResponse,
+    WorkerSummaryResponse,
 )
 from agent_platform.contexts.execution.application.invocation_service import invocation_service
 from agent_platform.contexts.execution.application.preview_service import preview_service
@@ -32,15 +38,21 @@ from agent_platform.contexts.execution.application.session_service import (
     can_delete_session,
     session_service,
 )
-from agent_platform.contexts.execution.domain.enums import RunKind
-from agent_platform.contexts.execution.infrastructure.repositories import ExecutionSessionRepository
+from agent_platform.contexts.execution.application.worker_service import summarize_workers
+from agent_platform.contexts.execution.domain.enums import RunKind, RunStatus
+from agent_platform.contexts.execution.infrastructure.repositories import (
+    ExecutionEventRepository,
+    ExecutionSessionRepository,
+    WorkerInstanceRepository,
+)
 from agent_platform.contexts.execution.infrastructure.tables import ExecutionSession
 from agent_platform.contexts.platform.api.dependencies import CurrentActor
 from agent_platform.contexts.platform.application.authorization_service import AuthorizationService
 from agent_platform.contexts.platform.domain.permissions import Permission
 from agent_platform.shared.context import ActorContext
-from agent_platform.shared.db import session_scope
+from agent_platform.shared.db import session_scope, system_session_scope
 from agent_platform.shared.hashing import config_hash as compute_config_hash
+from agent_platform.settings import get_settings
 
 router = APIRouter()
 authorization = AuthorizationService()
@@ -271,4 +283,161 @@ async def get_session_history(
         ],
         truncated=view.truncated,
         reconstructed=view.reconstructed,
+    )
+
+
+@router.post(
+    "/agents/{agent_id}/runs",
+    response_model=RunResponse,
+    tags=["runs"],
+    description=(
+        "异步运行受理：固定该环境的发布快照并创建待执行任务，返回 run id 与 trace id，"
+        "不等待执行完成；调用方通过 GET /runs/{run_id} 查询进度与结果。"
+    ),
+)
+async def submit_run(
+    agent_id: uuid.UUID,
+    payload: RunSubmitRequest,
+    actor: CurrentActor,
+    response: Response,
+) -> RunResponse:
+    await authorization.require_permission(actor, Permission.AGENT_INVOKE)
+    result = await invocation_service.submit_async(
+        actor=actor,
+        agent_id=agent_id,
+        env=payload.env,
+        values=payload.input,
+        session_id=payload.session_id,
+        timeout_s=payload.timeout_s,
+    )
+    response.headers["X-Trace-Id"] = result.trace_id
+    return RunResponse(
+        run_id=result.run_id,
+        trace_id=result.trace_id,
+        status=result.status,
+        agent_id=agent_id,
+        env=payload.env,
+        session_id=payload.session_id,
+    )
+
+
+@router.get(
+    "/runs/{run_id}",
+    response_model=RunResponse,
+    tags=["runs"],
+    description="查询一次运行的状态、起止时间、输出或失败原因。",
+)
+async def get_run(run_id: uuid.UUID, actor: CurrentActor) -> RunResponse:
+    await authorization.require_permission(actor, Permission.RUN_READ)
+    run = await invocation_service.get_run(actor=actor, run_id=run_id)
+    output: str | None = None
+    if run.status == RunStatus.SUCCESS:
+        async with session_scope(actor.tenant_id) as session:
+            output = await ExecutionEventRepository().completed_output(
+                session, tenant_id=actor.tenant_id, run_id=run_id
+            )
+    return RunResponse(
+        run_id=run.id,
+        trace_id=run.trace_id,
+        status=run.status,
+        agent_id=run.agent_id,
+        env=run.env,
+        session_id=run.session_id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        output=output,
+        error=run.error,
+        kind=run.kind,
+        agent_version_id=run.agent_version_id,
+        agent_release_id=run.agent_release_id,
+        config_hash=run.config_hash,
+    )
+
+
+@router.post(
+    "/runs/{run_id}/cancel",
+    response_model=RunResponse,
+    tags=["runs"],
+    description=(
+        "取消一次非终态运行：待执行/排队/等待中的任务立即进入取消终态，"
+        "执行中的任务由 Worker 在协作点停止。"
+    ),
+)
+async def cancel_run(run_id: uuid.UUID, actor: CurrentActor) -> RunResponse:
+    await authorization.require_permission(actor, Permission.AGENT_INVOKE)
+    run = await invocation_service.cancel_run(actor=actor, run_id=run_id)
+    return RunResponse(
+        run_id=run.id,
+        trace_id=run.trace_id,
+        status=run.status,
+        agent_id=run.agent_id,
+        env=run.env,
+        session_id=run.session_id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        error=run.error,
+    )
+
+
+@router.post(
+    "/runs/{run_id}/resume",
+    response_model=RunResponse,
+    tags=["runs"],
+    description="恢复等待人工输入的任务：重新投递 resume 任务，Worker 从暂停点继续执行。",
+)
+async def resume_run(
+    run_id: uuid.UUID, payload: ResumeRequest, actor: CurrentActor
+) -> RunResponse:
+    await authorization.require_permission(actor, Permission.AGENT_INVOKE)
+    run = await invocation_service.resume_run(
+        actor=actor, run_id=run_id, resume_value=payload.resume_value
+    )
+    return RunResponse(
+        run_id=run.id,
+        trace_id=run.trace_id,
+        status=run.status,
+        agent_id=run.agent_id,
+        env=run.env,
+        session_id=run.session_id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        error=run.error,
+    )
+
+
+@router.get(
+    "/workers",
+    response_model=WorkerListResponse,
+    tags=["workers"],
+    description="Worker 池实例清单与负载汇总（平台级资源，仅平台管理员可读）。",
+)
+async def list_workers(actor: CurrentActor) -> WorkerListResponse:
+    await authorization.require_platform_admin(actor)
+    async with system_session_scope() as session:
+        rows = await WorkerInstanceRepository().list_all(session)
+
+    instances = [
+        WorkerInstanceResponse(
+            worker_id=row.worker_id,
+            hostname=row.hostname,
+            status=row.status,
+            max_concurrency=row.max_concurrency,
+            running_count=row.running_count,
+            cpu_usage=float(row.cpu_usage) if row.cpu_usage is not None else None,
+            memory_usage=float(row.memory_usage) if row.memory_usage is not None else None,
+            last_heartbeat=row.last_heartbeat,
+        )
+        for row in rows
+    ]
+    summary = summarize_workers(rows)
+    return WorkerListResponse(
+        instances=instances,
+        summary=WorkerSummaryResponse(
+            total=summary.total,
+            online=summary.online,
+            running=summary.running,
+            offline=summary.offline,
+        ),
+        # 与 runner 的离线判定同源：超过两倍心跳间隔未上报即视为失联
+        stale_after_s=int(2 * get_settings().worker_heartbeat_interval_s),
     )

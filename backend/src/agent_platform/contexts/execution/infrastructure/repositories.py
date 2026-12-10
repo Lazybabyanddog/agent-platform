@@ -6,17 +6,23 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import String, and_, cast, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.agent.domain.enums import Environment
 from agent_platform.contexts.agent.infrastructure.tables import AgentVersion
-from agent_platform.contexts.execution.domain.enums import RunKind, RunStatus, SessionStatus
+from agent_platform.contexts.execution.domain.enums import (
+    RunKind,
+    RunStatus,
+    SessionStatus,
+    WorkerStatus,
+)
 from agent_platform.contexts.execution.infrastructure.tables import (
     CheckpointRef,
     ExecutionEvent,
     ExecutionSession,
     Run,
+    WorkerInstance,
 )
 
 
@@ -75,8 +81,10 @@ class RunRepository:
         tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None = None,
         kind: RunKind | None = None,
+        status: RunStatus | None = None,
         start: datetime | None = None,
         end: datetime | None = None,
+        q: str | None = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Run], int]:
@@ -85,10 +93,19 @@ class RunRepository:
             conditions.append(Run.agent_id == agent_id)
         if kind is not None:
             conditions.append(Run.kind == kind)
+        if status is not None:
+            conditions.append(Run.status == status)
         if start is not None:
             conditions.append(Run.started_at >= start)
         if end is not None:
             conditions.append(Run.started_at < end)
+        if q:
+            # 运行标识按 uuid 文本包含匹配；去掉连字符后两种输入形式都能命中
+            needle = q.strip().lower().replace("-", "")
+            if needle:
+                conditions.append(
+                    func.replace(cast(Run.id, String), "-", "").ilike(f"%{needle}%")
+                )
 
         total = int(
             await session.scalar(select(func.count()).select_from(Run).where(*conditions)) or 0
@@ -132,6 +149,253 @@ class RunRepository:
         run.status = status
         run.finished_at = finished_at
         run.error = error
+
+    async def claim(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str,
+        now: datetime,
+        lease_expires_at: datetime,
+    ) -> bool:
+        """原子抢占：待执行/已排队 → 执行中，写入执行所有权与租约并递增尝试次数。
+
+        并发下只有一条语句能把状态推进到 RUNNING；取消请求已写入的任务不会被领取。
+        """
+        stmt = (
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status.in_([RunStatus.PENDING, RunStatus.QUEUED]),
+                Run.cancel_requested_at.is_(None),
+            )
+            .values(
+                status=RunStatus.RUNNING,
+                worker_id=worker_id,
+                attempt_no=Run.attempt_no + 1,
+                lease_expires_at=lease_expires_at,
+                heartbeat_at=now,
+                dispatched_at=now,
+                started_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        result = await session.execute(stmt)
+        return result.rowcount == 1
+
+    async def mark_queued(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        now: datetime,
+    ) -> None:
+        await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status == RunStatus.PENDING,
+            )
+            .values(status=RunStatus.QUEUED, queued_at=now)
+            .execution_options(synchronize_session=False)
+        )
+
+    async def renew_lease(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str,
+        now: datetime,
+        lease_expires_at: datetime,
+    ) -> bool:
+        """执行期间续约：仅当仍由当前 Worker 持有所有权时生效。"""
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status == RunStatus.RUNNING,
+                Run.worker_id == worker_id,
+            )
+            .values(heartbeat_at=now, lease_expires_at=lease_expires_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def finish_if_owner(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str,
+        attempt_no: int,
+        status: RunStatus,
+        now: datetime,
+        error: dict[str, Any] | None = None,
+    ) -> bool:
+        """fencing 写入：只有当前所有权（worker + attempt）匹配才落终态。"""
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.worker_id == worker_id,
+                Run.attempt_no == attempt_no,
+                Run.status.in_([RunStatus.RUNNING, RunStatus.WAITING]),
+            )
+            .values(
+                status=status,
+                finished_at=now,
+                error=error,
+                lease_expires_at=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def mark_waiting(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str,
+        attempt_no: int,
+        now: datetime,
+        interrupt_payload: dict[str, Any],
+    ) -> bool:
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.worker_id == worker_id,
+                Run.attempt_no == attempt_no,
+                Run.status == RunStatus.RUNNING,
+            )
+            .values(
+                status=RunStatus.WAITING,
+                lease_expires_at=None,
+                heartbeat_at=now,
+                error={"code": "WAITING", "interrupt": interrupt_payload},
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def claim_resume(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        worker_id: str,
+        now: datetime,
+        lease_expires_at: datetime,
+    ) -> bool:
+        """恢复等待中的任务：WAITING → RUNNING，重新写入所有权并递增尝试次数。"""
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status == RunStatus.WAITING,
+                Run.cancel_requested_at.is_(None),
+            )
+            .values(
+                status=RunStatus.RUNNING,
+                worker_id=worker_id,
+                attempt_no=Run.attempt_no + 1,
+                lease_expires_at=lease_expires_at,
+                heartbeat_at=now,
+                error=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def mark_cancelled(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        now: datetime,
+        reason: str,
+    ) -> bool:
+        """取消：仅对非终态任务生效，直接进入取消终态。"""
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status.in_(
+                    [RunStatus.PENDING, RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING]
+                ),
+            )
+            .values(
+                status=RunStatus.CANCELLED,
+                finished_at=now,
+                cancel_requested_at=now,
+                cancel_reason=reason,
+                lease_expires_at=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def request_cancel(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        run_id: uuid.UUID,
+        now: datetime,
+        reason: str,
+    ) -> bool:
+        result = await session.execute(
+            update(Run)
+            .where(
+                Run.tenant_id == tenant_id,
+                Run.id == run_id,
+                Run.status.in_(
+                    [RunStatus.PENDING, RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING]
+                ),
+                Run.cancel_requested_at.is_(None),
+            )
+            .values(cancel_requested_at=now, cancel_reason=reason)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def list_expired_running(
+        self,
+        session: AsyncSession,
+        *,
+        now: datetime,
+        limit: int = 100,
+    ) -> list[Run]:
+        """跨租户扫描执行所有权过期的运行，供失效恢复重新投递。"""
+        return list(
+            await session.scalars(
+                select(Run)
+                .where(
+                    Run.status == RunStatus.RUNNING,
+                    Run.lease_expires_at.is_not(None),
+                    Run.lease_expires_at < now,
+                )
+                .order_by(Run.started_at)
+                .limit(limit)
+            )
+        )
 
 
 class ExecutionSessionRepository:
@@ -222,8 +486,13 @@ class ExecutionSessionRepository:
         session_id: uuid.UUID,
         now: datetime,
         stale_before: datetime,
+        lease_expires_at: datetime | None = None,
     ) -> bool:
-        """IDLE → BUSY；BUSY 且上次占用已超过 stale_before 视为超时抢占。"""
+        """IDLE → BUSY；持有者崩溃才允许抢占。
+
+        - 有租约：租约过期（持有者未续约）才抢占；
+        - 无租约（存量行）：busy_since 超时抢占，向后兼容旧行为。
+        """
         statement = (
             update(ExecutionSession)
             .where(
@@ -232,10 +501,22 @@ class ExecutionSessionRepository:
                 or_(
                     ExecutionSession.status == SessionStatus.IDLE,
                     ExecutionSession.busy_since.is_(None),
-                    ExecutionSession.busy_since < stale_before,
+                    and_(
+                        ExecutionSession.lease_expires_at.is_not(None),
+                        ExecutionSession.lease_expires_at < now,
+                    ),
+                    and_(
+                        ExecutionSession.lease_expires_at.is_(None),
+                        ExecutionSession.busy_since < stale_before,
+                    ),
                 ),
             )
-            .values(status=SessionStatus.BUSY, busy_since=now)
+            .values(
+                status=SessionStatus.BUSY,
+                busy_since=now,
+                lease_expires_at=lease_expires_at,
+                heartbeat_at=now,
+            )
             .execution_options(synchronize_session=False)
         )
         result = await session.execute(statement)
@@ -259,9 +540,58 @@ class ExecutionSessionRepository:
             .values(
                 status=SessionStatus.IDLE,
                 busy_since=None,
+                lease_expires_at=None,
+                heartbeat_at=None,
                 last_active_at=now,
                 expires_at=expires_at,
             )
+            .execution_options(synchronize_session=False)
+        )
+        await session.execute(statement)
+
+    async def release_idle(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        session_id: uuid.UUID,
+        now: datetime,
+    ) -> None:
+        """Worker 执行完成后释放会话租约：只回到 IDLE，不改变过期时间。"""
+        statement = (
+            update(ExecutionSession)
+            .where(
+                ExecutionSession.tenant_id == tenant_id,
+                ExecutionSession.id == session_id,
+            )
+            .values(
+                status=SessionStatus.IDLE,
+                busy_since=None,
+                lease_expires_at=None,
+                heartbeat_at=None,
+                last_active_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await session.execute(statement)
+
+    async def renew_lease(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        session_id: uuid.UUID,
+        now: datetime,
+        lease_expires_at: datetime,
+    ) -> None:
+        statement = (
+            update(ExecutionSession)
+            .where(
+                ExecutionSession.tenant_id == tenant_id,
+                ExecutionSession.id == session_id,
+                ExecutionSession.status == SessionStatus.BUSY,
+            )
+            .values(heartbeat_at=now, lease_expires_at=lease_expires_at)
             .execution_options(synchronize_session=False)
         )
         await session.execute(statement)
@@ -404,6 +734,23 @@ class ExecutionEventRepository:
             )
         )
 
+    async def completed_output(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+    ) -> str | None:
+        payload = await session.scalar(
+            select(ExecutionEvent.payload)
+            .where(
+                ExecutionEvent.tenant_id == tenant_id,
+                ExecutionEvent.run_id == run_id,
+                ExecutionEvent.type == "run.completed",
+            )
+            .order_by(ExecutionEvent.seq.desc())
+            .limit(1)
+        )
+        if payload is None:
+            return None
+        return payload.get("output")
+
 
 class CheckpointRepository:
     async def record(
@@ -433,3 +780,66 @@ class CheckpointRepository:
                 CheckpointRef.tenant_id == tenant_id, CheckpointRef.run_id == run_id
             )
         )
+
+
+class WorkerInstanceRepository:
+    """Worker 注册、心跳与负载指标（平台级，跨租户共享，使用系统连接访问）。"""
+
+    async def upsert(
+        self,
+        session: AsyncSession,
+        *,
+        worker_id: str,
+        hostname: str,
+        now: datetime,
+        max_concurrency: int,
+        running_count: int,
+        cpu_usage: float | None = None,
+        memory_usage: float | None = None,
+    ) -> WorkerInstance:
+        row = await session.scalar(
+            select(WorkerInstance).where(WorkerInstance.worker_id == worker_id)
+        )
+        if row is None:
+            row = WorkerInstance(
+                worker_id=worker_id,
+                hostname=hostname,
+                status=WorkerStatus.ONLINE,
+                max_concurrency=max_concurrency,
+                running_count=running_count,
+                cpu_usage=cpu_usage,
+                memory_usage=memory_usage,
+                last_heartbeat=now,
+            )
+            session.add(row)
+        else:
+            row.hostname = hostname
+            row.status = WorkerStatus.ONLINE
+            row.max_concurrency = max_concurrency
+            row.running_count = running_count
+            row.cpu_usage = cpu_usage
+            row.memory_usage = memory_usage
+            row.last_heartbeat = now
+        await session.flush()
+        return row
+
+    async def list_all(self, session: AsyncSession) -> list[WorkerInstance]:
+        return list(
+            await session.scalars(
+                select(WorkerInstance).order_by(WorkerInstance.created_at)
+            )
+        )
+
+    async def mark_stale_offline(
+        self, session: AsyncSession, *, stale_before: datetime
+    ) -> int:
+        result = await session.execute(
+            update(WorkerInstance)
+            .where(
+                WorkerInstance.status == WorkerStatus.ONLINE,
+                WorkerInstance.last_heartbeat < stale_before,
+            )
+            .values(status=WorkerStatus.OFFLINE)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount
