@@ -26,6 +26,7 @@ from agent_platform.contexts.catalog.domain.enums import (
     ModelStatus,
     PromptStatus,
     ProviderStatus,
+    SkillStatus,
     ToolStatus,
 )
 from agent_platform.contexts.catalog.infrastructure.repositories import (
@@ -33,6 +34,9 @@ from agent_platform.contexts.catalog.infrastructure.repositories import (
     PromptRepository,
     PromptVersionRepository,
     ProviderRepository,
+    SkillGrantRepository,
+    SkillRepository,
+    SkillVersionRepository,
     ToolGrantRepository,
     ToolRepository,
     ToolVersionRepository,
@@ -332,8 +336,86 @@ class AgentReleaseService:
                     }
                 )
 
+        for skill in snapshot.get("skills") or []:
+            skill_version_id = skill.get("skill_version_id")
+            skill_code = skill.get("skill_code")
+            version = (
+                await SkillVersionRepository().by_id(
+                    session, tenant_id=tenant_id, version_id=uuid.UUID(str(skill_version_id))
+                )
+                if skill_version_id
+                else None
+            )
+            if version is None:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill_code,
+                        "reason": "skill version not found",
+                    }
+                )
+                continue
+            resolved_skill = await SkillRepository().by_id(
+                session,
+                tenant_id=tenant_id,
+                skill_id=version.skill_id,
+                include_deleted=True,
+            )
+            if resolved_skill is None:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill_code,
+                        "reason": "skill not found",
+                    }
+                )
+                continue
+            skill_code = resolved_skill.code
+            if resolved_skill.deleted_at is not None:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill_code,
+                        "reason": "skill is deleted",
+                    }
+                )
+                continue
+            if resolved_skill.status != SkillStatus.ACTIVE:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill_code,
+                        "reason": "skill is disabled",
+                    }
+                )
+                continue
+            if (
+                await SkillGrantRepository().get(
+                    session, tenant_id=tenant_id, skill_id=resolved_skill.id
+                )
+                is None
+            ):
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill_code,
+                        "reason": "skill is not granted",
+                    }
+                )
+
         for tool in snapshot.get("tools", []):
             tool_version_id = tool.get("tool_version_id")
+            tool_code = tool.get("tool_code")
+            sources = [str(item) for item in (tool.get("sources") or [])]
+            skill_code = next(
+                (item.removeprefix("skill:") for item in sources if item.startswith("skill:")),
+                None,
+            )
             tool_version = (
                 await ToolVersionRepository().by_id(
                     session, tenant_id=tenant_id, version_id=uuid.UUID(str(tool_version_id))
@@ -343,11 +425,7 @@ class AgentReleaseService:
             )
             if tool_version is None:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "not found",
-                    }
+                    _tool_problem(tool_version_id, skill_code, "not found", tool_code)
                 )
                 continue
             # 发布复检同样要区分"已删除"与"已停用/不存在"。
@@ -359,29 +437,21 @@ class AgentReleaseService:
             )
             if resolved is None:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "not found",
-                    }
+                    _tool_problem(tool_version_id, skill_code, "not found", tool_code)
                 )
                 continue
             if resolved.deleted_at is not None:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is deleted",
-                    }
+                    _tool_problem(
+                        tool_version_id, skill_code, "tool is deleted", resolved.code
+                    )
                 )
                 continue
             if resolved.status != ToolStatus.ACTIVE:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is disabled",
-                    }
+                    _tool_problem(
+                        tool_version_id, skill_code, "tool is disabled", resolved.code
+                    )
                 )
                 continue
             if (
@@ -391,13 +461,29 @@ class AgentReleaseService:
                 is None
             ):
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is not granted",
-                    }
+                    _tool_problem(
+                        tool_version_id, skill_code, "tool is not granted", resolved.code
+                    )
                 )
         return problems
+
+
+def _tool_problem(
+    tool_version_id: object,
+    skill_code: str | None,
+    reason: str,
+    tool_code: str | None = None,
+) -> dict[str, Any]:
+    detail: dict[str, Any] = {
+        "field": "tool_version_ids",
+        "resource_id": str(tool_version_id),
+        "reason": reason,
+    }
+    if tool_code is not None:
+        detail["tool_code"] = tool_code
+    if skill_code is not None:
+        detail["skill_code"] = skill_code
+    return detail
 
 
 agent_release_service = AgentReleaseService()

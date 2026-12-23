@@ -30,6 +30,8 @@ PERMISSION_DEFS = {
     "prompt:manage": ("Prompt 管理", "prompt", "manage"),
     "tool:read": ("工具查看", "tool", "read"),
     "tool:manage": ("工具管理", "tool", "manage"),
+    "skill:read": ("Skill 查看", "skill", "read"),
+    "skill:manage": ("Skill 管理", "skill", "manage"),
     "secret:manage": ("凭据管理", "secret", "manage"),
     "apikey:manage": ("API Key 管理", "api_key", "manage"),
     "audit:read": ("审计查看", "audit", "read"),

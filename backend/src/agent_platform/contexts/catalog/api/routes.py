@@ -37,6 +37,15 @@ from agent_platform.contexts.catalog.api.schemas import (
     ProviderCreateRequest,
     ProviderResponse,
     ProviderUpdateRequest,
+    SkillCreateRequest,
+    SkillGrantResponse,
+    SkillPreviewResponse,
+    SkillReferencesResponse,
+    SkillResponse,
+    SkillStatusRequest,
+    SkillVersionCreateRequest,
+    SkillVersionDiffResponse,
+    SkillVersionResponse,
     ToolCreateRequest,
     ToolExecuteRequest,
     ToolExecuteResponse,
@@ -50,6 +59,7 @@ from agent_platform.contexts.catalog.application.mcp_probe_service import mcp_pr
 from agent_platform.contexts.catalog.application.mcp_server_service import mcp_server_service
 from agent_platform.contexts.catalog.application.model_service import ProbeResult, model_service
 from agent_platform.contexts.catalog.application.prompt_service import prompt_service
+from agent_platform.contexts.catalog.application.skill_service import skill_service
 from agent_platform.contexts.catalog.application.tool_service import tool_service
 from agent_platform.contexts.catalog.domain.params import normalize_params
 from agent_platform.contexts.catalog.infrastructure.tables import ModelProbe, ModelProvider
@@ -671,3 +681,198 @@ async def delete_tool(tool_id: uuid.UUID, actor: CurrentActor) -> None:
 async def get_tool(tool_id: uuid.UUID, actor: CurrentActor) -> ToolResponse:
     await authorization.require_permission(actor, Permission.TOOL_READ)
     return ToolResponse.model_validate(await tool_service.get(actor=actor, tool_id=tool_id))
+
+
+# ------------------------------------------------------------------ Skill
+
+
+@router.post(
+    "/skills", response_model=SkillResponse, status_code=status.HTTP_201_CREATED, tags=["skills"]
+)
+async def create_skill(payload: SkillCreateRequest, actor: CurrentActor) -> SkillResponse:
+    await authorization.require_permission(actor, Permission.SKILL_MANAGE)
+    view = await skill_service.create(
+        actor=actor,
+        code=payload.code,
+        name=payload.name,
+        description=payload.description,
+        owner_id=payload.owner_id,
+        tags=payload.tags,
+    )
+    return SkillResponse.model_validate(view)
+
+
+@router.get("/skills", response_model=list[SkillResponse], tags=["skills"])
+async def list_skills(actor: CurrentActor) -> list[SkillResponse]:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    views = await skill_service.list_skills(actor=actor)
+    return [SkillResponse.model_validate(view) for view in views]
+
+
+@router.get("/skills/{skill_id}", response_model=SkillResponse, tags=["skills"])
+async def get_skill(skill_id: uuid.UUID, actor: CurrentActor) -> SkillResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    view = await skill_service.get(actor=actor, skill_id=skill_id)
+    return SkillResponse.model_validate(view)
+
+
+@router.post(
+    "/skills/{skill_id}/versions",
+    response_model=SkillVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["skills"],
+    description=(
+        "保存 Skill 新版本（不可变）：校验正文、加载模式与工具引用（存在、启用、已授权、"
+        "同工具单选、数量上限）；与最新版本配置摘要一致时返回 409 `SKILL_VERSION_UNCHANGED`。"
+    ),
+)
+async def add_skill_version(
+    skill_id: uuid.UUID, payload: SkillVersionCreateRequest, actor: CurrentActor
+) -> SkillVersionResponse:
+    await authorization.require_permission(actor, Permission.SKILL_MANAGE)
+    if payload.scripts is not None or payload.attachments is not None:
+        raise ValidationFailedError.for_field(
+            "scripts",
+            "platform does not host executable or attachment resources for skills",
+        )
+    version = await skill_service.add_version(
+        actor=actor,
+        skill_id=skill_id,
+        body=payload.body,
+        tool_version_ids=payload.tool_version_ids,
+        load_mode=payload.load_mode,
+        note=payload.note,
+    )
+    return SkillVersionResponse.model_validate(version)
+
+
+@router.get(
+    "/skills/{skill_id}/versions",
+    response_model=list[SkillVersionResponse],
+    tags=["skills"],
+)
+async def list_skill_versions(
+    skill_id: uuid.UUID, actor: CurrentActor
+) -> list[SkillVersionResponse]:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    versions = await skill_service.list_versions(actor=actor, skill_id=skill_id)
+    return [SkillVersionResponse.model_validate(version) for version in versions]
+
+
+@router.get("/skill-versions/diff", response_model=SkillVersionDiffResponse, tags=["skills"])
+async def diff_skill_versions(
+    base: uuid.UUID, target: uuid.UUID, actor: CurrentActor
+) -> SkillVersionDiffResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    diff = await skill_service.diff(
+        actor=actor, base_version_id=base, target_version_id=target
+    )
+    return SkillVersionDiffResponse(
+        base_version_no=diff.base_version_no,
+        target_version_no=diff.target_version_no,
+        identical=diff.identical,
+        body_changed=diff.body_changed,
+        body_base=diff.body_base,
+        body_target=diff.body_target,
+        tools_added=diff.tools_added,
+        tools_removed=diff.tools_removed,
+        tools_changed=diff.tools_changed,
+        risk_level=diff.risk_level,
+    )
+
+
+@router.get(
+    "/skill-versions/{version_id}",
+    response_model=SkillVersionResponse,
+    tags=["skills"],
+)
+async def get_skill_version(
+    version_id: uuid.UUID, actor: CurrentActor
+) -> SkillVersionResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    version = await skill_service.get_version(actor=actor, version_id=version_id)
+    return SkillVersionResponse.model_validate(version)
+
+
+@router.post(
+    "/skills/{skill_id}/versions/{version_id}/preview",
+    response_model=SkillPreviewResponse,
+    tags=["skills"],
+    description="注入预览：展示注入文本、字符数与展开后的工具清单；只读，不产生运行记录。",
+)
+async def preview_skill_version(
+    skill_id: uuid.UUID, version_id: uuid.UUID, actor: CurrentActor
+) -> SkillPreviewResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    preview = await skill_service.preview_version(
+        actor=actor, skill_id=skill_id, version_id=version_id
+    )
+    return SkillPreviewResponse(
+        skill_id=preview.skill_id,
+        skill_code=preview.skill_code,
+        skill_name=preview.skill_name,
+        skill_version_id=preview.skill_version_id,
+        version_no=preview.version_no,
+        available=preview.available,
+        text=preview.text,
+        char_count=preview.char_count,
+        tools=preview.tools,
+        problems=preview.problems,
+    )
+
+
+@router.get(
+    "/skills/{skill_id}/grant", response_model=SkillGrantResponse, tags=["skills"]
+)
+async def get_skill_grant(skill_id: uuid.UUID, actor: CurrentActor) -> SkillGrantResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    grant = await skill_service.get_grant(actor=actor, skill_id=skill_id)
+    return SkillGrantResponse.model_validate(grant)
+
+
+@router.post("/skills/{skill_id}/grant", status_code=status.HTTP_204_NO_CONTENT, tags=["skills"])
+async def grant_skill(skill_id: uuid.UUID, actor: CurrentActor) -> None:
+    await authorization.require_permission(actor, Permission.SKILL_MANAGE)
+    await skill_service.grant(actor=actor, skill_id=skill_id)
+
+
+@router.delete("/skills/{skill_id}/grant", status_code=status.HTTP_204_NO_CONTENT, tags=["skills"])
+async def revoke_skill(skill_id: uuid.UUID, actor: CurrentActor) -> None:
+    await authorization.require_permission(actor, Permission.SKILL_MANAGE)
+    await skill_service.revoke(actor=actor, skill_id=skill_id)
+
+
+@router.get(
+    "/skills/{skill_id}/references",
+    response_model=SkillReferencesResponse,
+    tags=["skills"],
+    description="引用该 Skill 的 Agent 版本及其处于发布状态的环境，用于变更或撤销授权前判断影响面。",
+)
+async def list_skill_references(
+    skill_id: uuid.UUID,
+    actor: CurrentActor,
+    version_id: uuid.UUID | None = None,
+) -> SkillReferencesResponse:
+    await authorization.require_permission(actor, Permission.SKILL_READ)
+    references = await skill_service.references(
+        actor=actor, skill_id=skill_id, version_id=version_id
+    )
+    return SkillReferencesResponse.model_validate(
+        {
+            "items": references.items,
+            "affected_environments": references.affected_environments,
+        }
+    )
+
+
+@router.patch(
+    "/skills/{skill_id}/status", response_model=SkillResponse, tags=["skills"]
+)
+async def set_skill_status(
+    skill_id: uuid.UUID, payload: SkillStatusRequest, actor: CurrentActor
+) -> SkillResponse:
+    await authorization.require_permission(actor, Permission.SKILL_MANAGE)
+    view = await skill_service.set_status(
+        actor=actor, skill_id=skill_id, status=payload.status
+    )
+    return SkillResponse.model_validate(view)

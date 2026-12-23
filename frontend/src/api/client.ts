@@ -14,6 +14,10 @@ export interface ApiErrorDetail {
   field?: string
   reason?: string
   type?: string
+  /** 后端定位到具体资源时携带，例如校验失败的 tool_version_id */
+  resource_id?: string
+  tool_code?: string
+  skill_code?: string
 }
 
 export class ApiError extends Error {
@@ -39,6 +43,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   RATE_LIMITED: '请求过于频繁，请稍后重试',
   MODEL_ERROR: '模型调用失败',
   TOOL_ERROR: '工具调用失败',
+  SKILL_VERSION_UNCHANGED: '与最新版本没有差异，无需保存新版本',
   INTERNAL_ERROR: '服务内部错误，请联系管理员',
   HTTP_ERROR: '请求失败',
 }

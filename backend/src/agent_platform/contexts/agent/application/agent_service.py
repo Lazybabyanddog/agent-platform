@@ -35,14 +35,22 @@ from agent_platform.contexts.catalog.domain.enums import (
     ModelStatus,
     PromptStatus,
     ProviderStatus,
+    SkillStatus,
     ToolStatus,
 )
 from agent_platform.contexts.catalog.domain.params import normalize_params
+from agent_platform.contexts.catalog.domain.skill import (
+    MAX_AGENT_SKILLS,
+    validate_load_mode,
+)
 from agent_platform.contexts.catalog.infrastructure.repositories import (
     ModelRepository,
     PromptRepository,
     PromptVersionRepository,
     ProviderRepository,
+    SkillGrantRepository,
+    SkillRepository,
+    SkillVersionRepository,
     ToolGrantRepository,
     ToolRepository,
     ToolVersionRepository,
@@ -110,6 +118,7 @@ class AgentService:
         model_id: uuid.UUID | None = None,
         prompt_version_id: uuid.UUID | None = None,
         tool_version_ids: list[uuid.UUID] | None = None,
+        skills: list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
         runtime_context: list[str] | None = None,
@@ -148,6 +157,7 @@ class AgentService:
                     model_id=model_id,
                     prompt_version_id=prompt_version_id,
                     tool_version_ids=tool_version_ids or [],
+                    skills=skills,
                     params=params,
                     policy=policy,
                     runtime_context=runtime_context,
@@ -453,6 +463,20 @@ class AgentService:
                 tenant_id=actor.tenant_id,
                 prompt_version_id=uuid.UUID(str(snapshot["prompt"]["prompt_version_id"])),
             )
+            _, skill_problems = await self._resolve_skills(
+                session,
+                tenant_id=actor.tenant_id,
+                skills=[
+                    {
+                        "skill_version_id": item.get("skill_version_id"),
+                        "mode": item.get("load_mode"),
+                    }
+                    for item in snapshot.get("skills") or []
+                ],
+            )
+            skill_reasons = {
+                problem["resource_id"]: problem["reason"] for problem in skill_problems
+            }
             _, tool_problems = await self._resolve_tools(
                 session,
                 tenant_id=actor.tenant_id,
@@ -483,6 +507,18 @@ class AgentService:
                     "reason": prompt_problems[0]["reason"] if prompt_problems else None,
                 },
             ]
+            for skill in snapshot.get("skills") or []:
+                reason = skill_reasons.get(str(skill["skill_version_id"]))
+                bindings.append(
+                    {
+                        "role": "SKILL",
+                        "resource_type": "SKILL_VERSION",
+                        "resource_id": skill["skill_id"],
+                        "resource_version_id": skill["skill_version_id"],
+                        "available": reason is None,
+                        "reason": reason,
+                    }
+                )
             for tool in snapshot.get("tools", []):
                 reason = tool_reasons.get(str(tool["tool_version_id"]))
                 bindings.append(
@@ -581,6 +617,7 @@ class AgentService:
         model_id: uuid.UUID,
         prompt_version_id: uuid.UUID,
         tool_version_ids: list[uuid.UUID] | None = None,
+        skills: list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
         runtime_context: list[str] | None = None,
@@ -603,6 +640,7 @@ class AgentService:
                 model_id=model_id,
                 prompt_version_id=prompt_version_id,
                 tool_version_ids=tool_version_ids or [],
+                skills=skills,
                 params=params,
                 policy=policy,
                 runtime_context=runtime_context,
@@ -657,6 +695,7 @@ class AgentService:
         model_id: uuid.UUID,
         prompt_version_id: uuid.UUID,
         tool_version_ids: list[uuid.UUID] | None = None,
+        skills: list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
         runtime_context: list[str] | None = None,
@@ -675,10 +714,17 @@ class AgentService:
         prompt_snapshot, prompt_problems = await self._resolve_prompt(
             session, tenant_id=tenant_id, prompt_version_id=prompt_version_id
         )
-        tool_snapshot, tool_problems = await self._resolve_tools(
-            session, tenant_id=tenant_id, tool_version_ids=tool_version_ids or []
+        skill_snapshot, skill_problems = await self._resolve_skills(
+            session, tenant_id=tenant_id, skills=skills or []
         )
-        problems = [*problems, *prompt_problems, *tool_problems]
+        # 显式工具与 Skill 带入的工具走同一解析与授权校验，为每个工具记录来源
+        tool_snapshot, tool_problems = await self._merge_tools(
+            session,
+            tenant_id=tenant_id,
+            explicit_tool_version_ids=tool_version_ids or [],
+            skills=skill_snapshot,
+        )
+        problems = [*problems, *prompt_problems, *skill_problems, *tool_problems]
 
         snapshot = build_snapshot(
             agent_code=agent_code,
@@ -687,6 +733,7 @@ class AgentService:
             tools=tool_snapshot,
             policy=normalized_policy,
             runtime_context=normalize_runtime_context(runtime_context),
+            skills=skill_snapshot,
         )
         return AssembleResult(
             snapshot=snapshot,
@@ -840,23 +887,178 @@ class AgentService:
             [],
         )
 
-    async def _resolve_tools(
-        self, session, *, tenant_id: uuid.UUID, tool_version_ids: list[uuid.UUID]
+    async def _resolve_skills(
+        self, session, *, tenant_id: uuid.UUID, skills: list[dict[str, Any]]
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        resolved: list[dict[str, Any]] = []
+        """解析挂载的 Skill 版本：存在、启用、本租户已授权；正文与工具引用固化进快照。"""
+        if not skills:
+            return [], []
+        if len(skills) > MAX_AGENT_SKILLS:
+            raise ValidationFailedError.for_field(
+                "skills", f"at most {MAX_AGENT_SKILLS} skills can be mounted on an agent"
+            )
+        entries: list[dict[str, Any]] = []
         problems: list[dict[str, Any]] = []
-        for tool_version_id in tool_version_ids:
-            version = await ToolVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=tool_version_id
+        seen_skill_ids: set[uuid.UUID] = set()
+        for binding in skills:
+            raw_id = binding.get("skill_version_id")
+            try:
+                skill_version_id = uuid.UUID(str(raw_id))
+            except (TypeError, ValueError) as exc:
+                raise ValidationFailedError.for_field(
+                    "skills", "skill_version_id must be a uuid"
+                ) from exc
+            # 加载模式覆盖在装配期校验：非法值直接是请求错误
+            mode = validate_load_mode(binding.get("mode"))
+
+            version = await SkillVersionRepository().by_id(
+                session, tenant_id=tenant_id, version_id=skill_version_id
             )
             if version is None:
                 problems.append(
                     {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "not found",
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "reason": "skill version not found",
                     }
                 )
+                continue
+            skill = await SkillRepository().by_id(
+                session,
+                tenant_id=tenant_id,
+                skill_id=version.skill_id,
+                include_deleted=True,
+            )
+            if skill is None:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "reason": "skill not found",
+                    }
+                )
+                continue
+            if skill.deleted_at is not None:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill.code,
+                        "reason": "skill is deleted",
+                    }
+                )
+                continue
+            if skill.status != SkillStatus.ACTIVE:
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill.code,
+                        "reason": "skill is disabled",
+                    }
+                )
+                continue
+            if (
+                await SkillGrantRepository().get(
+                    session, tenant_id=tenant_id, skill_id=skill.id
+                )
+                is None
+            ):
+                problems.append(
+                    {
+                        "field": "skills",
+                        "resource_id": str(skill_version_id),
+                        "skill_code": skill.code,
+                        "reason": "skill is not granted",
+                    }
+                )
+                continue
+            if skill.id in seen_skill_ids:
+                raise ValidationFailedError.for_field(
+                    "skills", f"skill {skill.code} is mounted more than once"
+                )
+            seen_skill_ids.add(skill.id)
+            entries.append(
+                {
+                    "skill_id": str(skill.id),
+                    "skill_code": skill.code,
+                    "skill_name": skill.name,
+                    "skill_version_id": str(version.id),
+                    "version_no": version.version_no,
+                    "load_mode": mode.value,
+                    "description": skill.description,
+                    "body": version.body,
+                    "tools": [
+                        {
+                            "tool_id": str(ref["tool_id"]),
+                            "tool_code": str(ref.get("tool_code") or ""),
+                            "tool_version_id": str(ref["tool_version_id"]),
+                            "version_no": int(ref["version_no"]),
+                        }
+                        for ref in (version.tool_refs or [])
+                    ],
+                }
+            )
+        return entries, problems
+
+    async def _merge_tools(
+        self,
+        session,
+        *,
+        tenant_id: uuid.UUID,
+        explicit_tool_version_ids: list[uuid.UUID],
+        skills: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """合并显式工具与 Skill 带入工具，记录来源并拒绝同工具多版本冲突。"""
+        source_map: dict[str, list[str]] = {}
+        order: list[str] = []
+
+        def add_source(version_id: str, source: str) -> None:
+            if version_id not in source_map:
+                source_map[version_id] = []
+                order.append(version_id)
+            if source not in source_map[version_id]:
+                source_map[version_id].append(source)
+
+        for raw in explicit_tool_version_ids:
+            add_source(str(raw), "explicit")
+        for skill in skills:
+            for ref in skill.get("tools") or []:
+                add_source(str(ref["tool_version_id"]), f"skill:{skill['skill_code']}")
+
+        resolved, problems = await self._resolve_tools(
+            session,
+            tenant_id=tenant_id,
+            tool_version_ids=[uuid.UUID(item) for item in order],
+            source_map=source_map,
+        )
+        try:
+            _assert_no_tool_conflicts(resolved=resolved, skills=skills)
+        except ValidationFailedError as exc:
+            problems = [*problems, *exc.details]
+        return resolved, problems
+
+    async def _resolve_tools(
+        self,
+        session,
+        *,
+        tenant_id: uuid.UUID,
+        tool_version_ids: list[uuid.UUID],
+        source_map: dict[str, list[str]] | None = None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        resolved: list[dict[str, Any]] = []
+        problems: list[dict[str, Any]] = []
+        for tool_version_id in tool_version_ids:
+            sources = list((source_map or {}).get(str(tool_version_id), []))
+            skill_code = next(
+                (item.removeprefix("skill:") for item in sources if item.startswith("skill:")),
+                None,
+            )
+            version = await ToolVersionRepository().by_id(
+                session, tenant_id=tenant_id, version_id=tool_version_id
+            )
+            if version is None:
+                problems.append(_tool_problem(tool_version_id, skill_code, "not found"))
                 continue
             # 含墓碑一起取：已删除要给出可区分的原因，不能退化成"已停用/不存在"。
             tool = await ToolRepository().by_id(
@@ -866,30 +1068,16 @@ class AgentService:
                 include_deleted=True,
             )
             if tool is None:
-                problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "not found",
-                    }
-                )
+                problems.append(_tool_problem(tool_version_id, skill_code, "not found"))
                 continue
             if tool.deleted_at is not None:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is deleted",
-                    }
+                    _tool_problem(tool_version_id, skill_code, "tool is deleted", tool.code)
                 )
                 continue
             if tool.status != ToolStatus.ACTIVE:
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is disabled",
-                    }
+                    _tool_problem(tool_version_id, skill_code, "tool is disabled", tool.code)
                 )
                 continue
             if (
@@ -897,28 +1085,87 @@ class AgentService:
                 is None
             ):
                 problems.append(
-                    {
-                        "field": "tool_version_ids",
-                        "resource_id": str(tool_version_id),
-                        "reason": "tool is not granted",
-                    }
+                    _tool_problem(
+                        tool_version_id, skill_code, "tool is not granted", tool.code
+                    )
                 )
                 continue
             spec = dict(version.spec or {})
             if not str(spec.get("description") or "").strip():
                 # 历史版本没有版本级描述：用工具级描述补齐，使快照自解释、回放不依赖工具表
                 spec["description"] = (tool.description or "").strip()
-            resolved.append(
-                {
-                    "tool_id": str(tool.id),
-                    "tool_code": tool.code,
-                    "tool_version_id": str(version.id),
-                    "version_no": version.version_no,
-                    "risk_level": version.risk_level.value,
-                    "spec": spec,
-                }
-            )
+            entry: dict[str, Any] = {
+                "tool_id": str(tool.id),
+                "tool_code": tool.code,
+                "tool_version_id": str(version.id),
+                "version_no": version.version_no,
+                "risk_level": version.risk_level.value,
+                "spec": spec,
+            }
+            if source_map is not None:
+                entry["sources"] = sources
+            resolved.append(entry)
         return resolved, problems
+
+
+def _tool_problem(
+    tool_version_id: uuid.UUID,
+    skill_code: str | None,
+    reason: str,
+    tool_code: str | None = None,
+) -> dict[str, Any]:
+    detail: dict[str, Any] = {
+        "field": "tool_version_ids",
+        "resource_id": str(tool_version_id),
+        "reason": reason,
+    }
+    if tool_code is not None:
+        detail["tool_code"] = tool_code
+    if skill_code is not None:
+        detail["skill_code"] = skill_code
+    return detail
+
+
+def _assert_no_tool_conflicts(
+    *, resolved: list[dict[str, Any]], skills: list[dict[str, Any]]
+) -> None:
+    """同一工具出现不同版本（无论来自显式选择还是不同 Skill）即拒绝装配。
+
+    冲突不会被静默取其一：调用方把 details 并入 problems，使装配结果不可用。
+    """
+    versions_by_tool: dict[str, dict[str, str]] = {}
+
+    def note(tool_id: str, tool_version_id: str, tool_code: str) -> None:
+        bucket = versions_by_tool.setdefault(tool_id, {})
+        bucket.setdefault(tool_version_id, tool_code)
+
+    for item in resolved:
+        note(str(item["tool_id"]), str(item["tool_version_id"]), str(item.get("tool_code") or ""))
+    for skill in skills:
+        for ref in skill.get("tools") or []:
+            note(
+                str(ref["tool_id"]),
+                str(ref["tool_version_id"]),
+                str(ref.get("tool_code") or ""),
+            )
+    conflicts: list[dict[str, Any]] = []
+    for tool_id, bucket in versions_by_tool.items():
+        if len(bucket) <= 1:
+            continue
+        tool_code = next(iter(bucket.values()))
+        conflicts.append(
+            {
+                "field": "tool_version_ids",
+                "resource_id": tool_id,
+                "tool_code": tool_code,
+                "reason": (
+                    f"tool {tool_code or tool_id} has conflicting versions selected: "
+                    + ", ".join(sorted(bucket))
+                ),
+            }
+        )
+    if conflicts:
+        raise ValidationFailedError("conflicting tool versions", details=conflicts)
 
 
 agent_service = AgentService()

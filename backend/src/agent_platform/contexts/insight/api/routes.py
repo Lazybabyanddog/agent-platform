@@ -91,6 +91,7 @@ async def list_runs(
                 worker_id=run.worker_id,
                 input_tokens=tokens[0] if tokens else None,
                 output_tokens=tokens[1] if tokens else None,
+                applied_skills=run.applied_skills,
             )
         )
     return RunPageResponse(
@@ -128,6 +129,7 @@ async def get_run_trace(run_id: uuid.UUID, actor: CurrentActor) -> RunTraceRespo
             started_at=run.started_at,
             finished_at=run.finished_at,
             error=run.error,
+            applied_skills=run.applied_skills,
         ),
         entries=[
             _entry_response(entry, slowest_span_id=view.slowest_span_id)

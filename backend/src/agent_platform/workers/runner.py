@@ -30,7 +30,6 @@ from agent_platform.contexts.execution.infrastructure.repositories import (
 from agent_platform.settings import get_settings
 from agent_platform.shared.db import dispose_engines, session_scope, system_session_scope
 from agent_platform.shared.logging import configure_logging, get_logger
-from agent_platform.shared.messaging.envelope import EXCHANGE_NAME
 from agent_platform.shared.messaging.outbox import record_event
 
 logger = get_logger(__name__)

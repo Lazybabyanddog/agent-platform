@@ -77,6 +77,17 @@ export type McpServerProbeSummary = Schema<'McpServerProbeSummary'>
 export type McpServerProbeResult = Schema<'McpServerProbeResponse'>
 export type McpServerTool = Schema<'McpServerToolResponse'>
 export type McpImportItem = Schema<'McpImportItemResponse'>
+export type Skill = Schema<'SkillResponse'>
+export type SkillStatus = Schema<'SkillStatus'>
+export type SkillCreateInput = Schema<'SkillCreateRequest'>
+export type SkillVersion = Schema<'SkillVersionResponse'>
+export type SkillCreateVersionInput = Schema<'SkillVersionCreateRequest'>
+export type SkillGrant = Schema<'SkillGrantResponse'>
+export type SkillReferenceItem = Schema<'SkillReferenceItemResponse'>
+export type SkillReferences = Schema<'SkillReferencesResponse'>
+export type SkillVersionDiff = Schema<'SkillVersionDiffResponse'>
+export type SkillPreview = Schema<'SkillPreviewResponse'>
+export type SkillBinding = Schema<'SkillBinding'>
 export type McpImportToolItemInput = Schema<'McpImportToolItem'>
 
 export const ENVIRONMENTS: Environment[] = ['DEV', 'TEST', 'PROD']
@@ -123,6 +134,13 @@ type ImportMcpToolsBody = RequestBodyOf<
 >
 type SubmitRunBody = RequestBodyOf<Operation<'/api/v1/agents/{agent_id}/runs', 'post'>>
 type ResumeRunBody = RequestBodyOf<Operation<'/api/v1/runs/{run_id}/resume', 'post'>>
+type CreateSkillBody = RequestBodyOf<Operation<'/api/v1/skills', 'post'>>
+type CreateSkillVersionBody = RequestBodyOf<
+  Operation<'/api/v1/skills/{skill_id}/versions', 'post'>
+>
+type UpdateSkillStatusBody = RequestBodyOf<
+  Operation<'/api/v1/skills/{skill_id}/status', 'patch'>
+>
 
 export function login(body: LoginBody): Promise<LoginResponse> {
   return api.post<LoginResponse>('/auth/login', body)
@@ -628,4 +646,78 @@ export function getSecretUsages(reference: string): Promise<SecretUsage> {
 /** 软停用：引用该凭据的调用会因凭据不可用而失败，记录本身保留。 */
 export function disableSecret(secretId: string): Promise<void> {
   return api.delete<void>(`/secrets/${secretId}`)
+}
+
+export function listSkills(): Promise<Skill[]> {
+  return api.get<Skill[]>('/skills')
+}
+
+export function createSkill(body: CreateSkillBody): Promise<Skill> {
+  return api.post<Skill>('/skills', body)
+}
+
+export function getSkill(skillId: string): Promise<Skill> {
+  return api.get<Skill>(`/skills/${skillId}`)
+}
+
+export function updateSkillStatus(
+  skillId: string,
+  body: UpdateSkillStatusBody,
+): Promise<Skill> {
+  return api.patch<Skill>(`/skills/${skillId}/status`, body)
+}
+
+export function listSkillVersions(skillId: string): Promise<SkillVersion[]> {
+  return api.get<SkillVersion[]>(`/skills/${skillId}/versions`)
+}
+
+export function addSkillVersion(
+  skillId: string,
+  body: CreateSkillVersionBody,
+): Promise<SkillVersion> {
+  return api.post<SkillVersion>(`/skills/${skillId}/versions`, body)
+}
+
+export function getSkillVersion(versionId: string): Promise<SkillVersion> {
+  return api.get<SkillVersion>(`/skill-versions/${versionId}`)
+}
+
+/** Skill 版本 diff 查询参数是 `base` / `target`。 */
+export function diffSkillVersions(
+  baseVersionId: string,
+  targetVersionId: string,
+): Promise<SkillVersionDiff> {
+  return api.get<SkillVersionDiff>('/skill-versions/diff', {
+    base: baseVersionId,
+    target: targetVersionId,
+  })
+}
+
+/** 注入预览：只读，不发起执行、不产生运行记录。 */
+export function previewSkillVersion(
+  skillId: string,
+  versionId: string,
+): Promise<SkillPreview> {
+  return api.post<SkillPreview>(`/skills/${skillId}/versions/${versionId}/preview`)
+}
+
+export function getSkillGrant(skillId: string): Promise<SkillGrant> {
+  return api.get<SkillGrant>(`/skills/${skillId}/grant`)
+}
+
+export function grantSkill(skillId: string): Promise<void> {
+  return api.post<void>(`/skills/${skillId}/grant`)
+}
+
+export function revokeSkill(skillId: string): Promise<void> {
+  return api.delete<void>(`/skills/${skillId}/grant`)
+}
+
+export function listSkillReferences(
+  skillId: string,
+  versionId?: string | null,
+): Promise<SkillReferences> {
+  return api.get<SkillReferences>(`/skills/${skillId}/references`, {
+    version_id: versionId,
+  })
 }

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 import type { RunTrace, TraceEntry } from '@/api/endpoints'
 import JsonBlock from '@/components/JsonBlock.vue'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 
 const props = defineProps<{
   trace: RunTrace | null
@@ -127,6 +128,8 @@ const steps = computed<StepView[]>(() => {
 
 const expanded = ref<string[]>([])
 
+const appliedSkills = computed(() => appliedSkillLabels(props.trace?.run.applied_skills))
+
 function isExpanded(spanId: string): boolean {
   return expanded.value.includes(spanId)
 }
@@ -169,6 +172,17 @@ function formatTime(value: string): string {
         >
           最慢 {{ trace.slowest_latency_ms }}ms
         </el-tag>
+        <template v-if="appliedSkills.length">
+          <el-tag
+            v-for="item in appliedSkills"
+            :key="item.label"
+            size="small"
+            type="info"
+            effect="plain"
+          >
+            Skill {{ item.label }}
+          </el-tag>
+        </template>
         <span class="hint mono">{{ trace.run.run_id.slice(0, 8) }}…</span>
       </div>
 

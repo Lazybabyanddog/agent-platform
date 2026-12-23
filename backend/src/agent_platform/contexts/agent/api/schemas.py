@@ -12,13 +12,30 @@ from agent_platform.contexts.agent.domain.enums import AgentStatus, AgentType, E
 from agent_platform.contexts.platform.api.schemas import Page
 
 
+class SkillBinding(BaseModel):
+    """Agent 对 Skill 的挂载：按版本引用并保持提交顺序；mode 为可选的加载模式覆盖。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    skill_version_id: uuid.UUID = Field(description="Skill 版本 id")
+    mode: str | None = Field(
+        default=None, description="加载模式覆盖；本期仅支持 always，缺省继承版本声明"
+    )
+
+
 class AgentConfigRequest(BaseModel):
     """只提交引用，资源内容由服务端装配时解析。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     model_id: uuid.UUID = Field(description="模型 id；服务端在装配时解析名称、上下文窗口与参数模板")
     prompt_version_id: uuid.UUID = Field(description="Prompt 版本 id；正文由服务端从版本快照读取")
     tool_version_ids: list[uuid.UUID] = Field(
         default_factory=list, description="工具版本 id 列表；按顺序绑定到版本"
+    )
+    skills: list[SkillBinding] = Field(
+        default_factory=list,
+        description="挂载的 Skill 版本列表，按顺序注入；带入工具自动并入工具集",
     )
     params: dict[str, Any] = Field(
         default_factory=dict, description="模型参数覆盖值，按模型参数模板归一化"
@@ -159,6 +176,12 @@ class ToolsDiff(BaseModel):
     changed: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class SkillsDiff(BaseModel):
+    added: list[dict[str, Any]] = Field(default_factory=list)
+    removed: list[dict[str, Any]] = Field(default_factory=list)
+    changed: list[dict[str, Any]] = Field(default_factory=list)
+
+
 class RuntimeContextDiff(BaseModel):
     """运行时上下文只比较「需要哪些事实」，不比较事实值。"""
 
@@ -175,6 +198,7 @@ class AgentVersionDiffResponse(BaseModel):
     model: ComponentDiff
     prompt: ComponentDiff
     tools: ToolsDiff
+    skills: SkillsDiff = Field(default_factory=SkillsDiff)
     policy: dict[str, dict[str, Any]]
     runtime_context: RuntimeContextDiff
 

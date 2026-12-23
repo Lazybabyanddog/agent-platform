@@ -69,6 +69,8 @@ class TraceRunResponse(BaseModel):
     started_at: datetime
     finished_at: datetime | None = None
     error: dict[str, Any] | None = None
+    # 本次执行实际应用的 Skill（标识 + 版本号）；无 Skill 时为 null
+    applied_skills: list[dict[str, Any]] | None = None
 
 
 class RunTraceResponse(BaseModel):
@@ -101,6 +103,7 @@ class RunSummaryItemResponse(BaseModel):
     worker_id: str | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    applied_skills: list[dict[str, Any]] | None = None
 
 
 class RunPageResponse(BaseModel):

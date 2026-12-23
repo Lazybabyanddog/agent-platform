@@ -49,10 +49,10 @@ from agent_platform.contexts.execution.infrastructure.tables import ExecutionSes
 from agent_platform.contexts.platform.api.dependencies import CurrentActor
 from agent_platform.contexts.platform.application.authorization_service import AuthorizationService
 from agent_platform.contexts.platform.domain.permissions import Permission
+from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.db import session_scope, system_session_scope
 from agent_platform.shared.hashing import config_hash as compute_config_hash
-from agent_platform.settings import get_settings
 
 router = APIRouter()
 authorization = AuthorizationService()
@@ -144,6 +144,7 @@ async def preview_agent(
         model_id=payload.model_id,
         prompt_version_id=payload.prompt_version_id,
         tool_version_ids=payload.tool_version_ids,
+        skills=[item.model_dump() for item in payload.skills],
         params=payload.params,
         policy=payload.policy,
         runtime_context=payload.runtime_context,
@@ -351,6 +352,7 @@ async def get_run(run_id: uuid.UUID, actor: CurrentActor) -> RunResponse:
         agent_version_id=run.agent_version_id,
         agent_release_id=run.agent_release_id,
         config_hash=run.config_hash,
+        applied_skills=run.applied_skills,
     )
 
 

@@ -48,6 +48,7 @@ class PreviewService:
         policy: dict[str, Any],
         values: dict[str, Any],
         runtime_context: list[str] | None = None,
+        skills: list[dict[str, Any]] | None = None,
         preview_session_id: str | None = None,
         timeout_s: float | None = None,
     ) -> PreviewResult:
@@ -65,6 +66,7 @@ class PreviewService:
                 model_id=model_id,
                 prompt_version_id=prompt_version_id,
                 tool_version_ids=tool_version_ids,
+                skills=skills,
                 params=params,
                 policy=policy,
                 runtime_context=runtime_context,

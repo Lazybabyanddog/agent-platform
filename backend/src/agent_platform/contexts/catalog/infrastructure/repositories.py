@@ -14,6 +14,9 @@ from agent_platform.contexts.catalog.infrastructure.tables import (
     ModelProvider,
     Prompt,
     PromptVersion,
+    Skill,
+    SkillGrant,
+    SkillVersion,
     Tool,
     ToolGrant,
     ToolVersion,
@@ -30,7 +33,9 @@ class ProviderRepository:
         )
         return await session.scalar(stmt)
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[ModelProvider]:
+    async def list(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID
+    ) -> list[ModelProvider]:
         stmt = select(ModelProvider).where(
             (ModelProvider.tenant_id == tenant_id) | (ModelProvider.tenant_id.is_(None))
         )
@@ -561,7 +566,9 @@ class ToolGrantRepository:
             select(ToolGrant).where(ToolGrant.tenant_id == tenant_id, ToolGrant.tool_id == tool_id)
         )
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[ToolGrant]:
+    async def list(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID
+    ) -> list[ToolGrant]:
         return list(
             await session.scalars(
                 select(ToolGrant).where(ToolGrant.tenant_id == tenant_id).order_by(ToolGrant.created_at)
@@ -578,6 +585,263 @@ class ToolGrantRepository:
 
     async def delete(self, session: AsyncSession, *, tenant_id: uuid.UUID, tool_id: uuid.UUID) -> int:
         grant = await self.get(session, tenant_id=tenant_id, tool_id=tool_id)
+        if grant is None:
+            return 0
+        await session.delete(grant)
+        return 1
+
+
+class SkillRepository:
+    """未删除（`deleted_at is null`）是默认可见范围；发布复检可显式包含墓碑。"""
+
+    async def by_id(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        skill_id: uuid.UUID,
+        include_deleted: bool = False,
+    ) -> Skill | None:
+        conditions = [Skill.tenant_id == tenant_id, Skill.id == skill_id]
+        if not include_deleted:
+            conditions.append(Skill.deleted_at.is_(None))
+        return await session.scalar(select(Skill).where(*conditions))
+
+    async def by_code(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+    ) -> Skill | None:
+        return await session.scalar(
+            select(Skill).where(
+                Skill.tenant_id == tenant_id,
+                Skill.code == code,
+                Skill.deleted_at.is_(None),
+            )
+        )
+
+    async def list_skills(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Skill]:
+        return list(
+            await session.scalars(
+                select(Skill)
+                .where(Skill.tenant_id == tenant_id, Skill.deleted_at.is_(None))
+                .order_by(Skill.code)
+            )
+        )
+
+    async def create(self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any) -> Skill:
+        skill = Skill(tenant_id=tenant_id, **values)
+        session.add(skill)
+        await session.flush()
+        return skill
+
+    async def count_agent_version_references(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID
+    ) -> int:
+        """引用关系记在 agent 上下文的绑定表里，这里只读计数。"""
+        from agent_platform.contexts.agent.domain.enums import BindingResourceType
+        from agent_platform.contexts.agent.infrastructure.tables import (
+            Agent,
+            AgentVersion,
+            AgentVersionBinding,
+        )
+
+        total = await session.scalar(
+            select(func.count(func.distinct(AgentVersionBinding.agent_version_id)))
+            .select_from(AgentVersionBinding)
+            .join(AgentVersion, AgentVersion.id == AgentVersionBinding.agent_version_id)
+            .join(Agent, Agent.id == AgentVersion.agent_id)
+            .where(
+                AgentVersionBinding.tenant_id == tenant_id,
+                AgentVersionBinding.resource_type == BindingResourceType.SKILL_VERSION,
+                AgentVersionBinding.resource_id == skill_id,
+                Agent.deleted_at.is_(None),
+            )
+        )
+        return int(total or 0)
+
+    async def list_references(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        skill_id: uuid.UUID,
+        version_id: uuid.UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        """引用该 Skill（或指定版本）的 Agent 版本，及其处于发布状态的环境。"""
+        from agent_platform.contexts.agent.domain.enums import BindingResourceType
+        from agent_platform.contexts.agent.infrastructure.tables import (
+            Agent,
+            AgentRelease,
+            AgentReleasePointer,
+            AgentVersion,
+            AgentVersionBinding,
+        )
+
+        conditions = [
+            AgentVersionBinding.tenant_id == tenant_id,
+            AgentVersionBinding.resource_type == BindingResourceType.SKILL_VERSION,
+            AgentVersionBinding.resource_id == skill_id,
+            Agent.deleted_at.is_(None),
+        ]
+        if version_id is not None:
+            conditions.append(AgentVersionBinding.resource_version_id == version_id)
+        rows = (
+            await session.execute(
+                select(
+                    AgentVersionBinding.agent_version_id,
+                    AgentVersionBinding.resource_version_id,
+                    Agent.id,
+                    Agent.code,
+                    Agent.name,
+                    AgentVersion.version_no,
+                )
+                .select_from(AgentVersionBinding)
+                .join(AgentVersion, AgentVersion.id == AgentVersionBinding.agent_version_id)
+                .join(Agent, Agent.id == AgentVersion.agent_id)
+                .where(*conditions)
+                .order_by(Agent.code, AgentVersion.version_no)
+            )
+        ).all()
+        if not rows:
+            return []
+        version_ids = {row[0] for row in rows}
+        pointer_rows = (
+            await session.execute(
+                select(
+                    AgentRelease.agent_id,
+                    AgentRelease.agent_version_id,
+                    AgentReleasePointer.env,
+                )
+                .select_from(AgentReleasePointer)
+                .join(AgentRelease, AgentRelease.id == AgentReleasePointer.release_id)
+                .where(
+                    AgentReleasePointer.tenant_id == tenant_id,
+                    AgentRelease.agent_version_id.in_(version_ids),
+                )
+            )
+        ).all()
+        environments: dict[uuid.UUID, list[str]] = {}
+        for _agent_id, agent_version_id, env in pointer_rows:
+            label = env.value if hasattr(env, "value") else str(env)
+            bucket = environments.setdefault(agent_version_id, [])
+            if label not in bucket:
+                bucket.append(label)
+        items: list[dict[str, Any]] = []
+        for (
+            agent_version_id,
+            skill_version_id,
+            agent_id,
+            agent_code,
+            agent_name,
+            agent_version_no,
+        ) in rows:
+            items.append(
+                {
+                    "skill_version_id": skill_version_id,
+                    "agent_id": agent_id,
+                    "agent_code": agent_code,
+                    "agent_name": agent_name,
+                    "agent_version_id": agent_version_id,
+                    "agent_version_no": agent_version_no,
+                    "environments": sorted(environments.get(agent_version_id, [])),
+                }
+            )
+        return items
+
+
+class SkillVersionRepository:
+    async def by_id(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, version_id: uuid.UUID
+    ) -> SkillVersion | None:
+        return await session.scalar(
+            select(SkillVersion).where(
+                SkillVersion.tenant_id == tenant_id, SkillVersion.id == version_id
+            )
+        )
+
+    async def list_for_skill(
+        self, session: AsyncSession, *, skill_id: uuid.UUID
+    ) -> list[SkillVersion]:
+        return list(
+            await session.scalars(
+                select(SkillVersion)
+                .where(SkillVersion.skill_id == skill_id)
+                .order_by(SkillVersion.version_no.desc())
+            )
+        )
+
+    async def latest(self, session: AsyncSession, *, skill_id: uuid.UUID) -> SkillVersion | None:
+        return await session.scalar(
+            select(SkillVersion)
+            .where(SkillVersion.skill_id == skill_id)
+            .order_by(SkillVersion.version_no.desc())
+            .limit(1)
+        )
+
+    async def latest_for_skills(
+        self, session: AsyncSession, *, skill_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, SkillVersion]:
+        if not skill_ids:
+            return {}
+        stmt = (
+            select(SkillVersion)
+            .where(SkillVersion.skill_id.in_(skill_ids))
+            .order_by(SkillVersion.skill_id, SkillVersion.version_no.desc())
+            .distinct(SkillVersion.skill_id)
+        )
+        versions = await session.scalars(stmt)
+        return {version.skill_id: version for version in versions}
+
+    async def next_version_no(self, session: AsyncSession, *, skill_id: uuid.UUID) -> int:
+        current = await session.scalar(
+            select(func.max(SkillVersion.version_no)).where(SkillVersion.skill_id == skill_id)
+        )
+        return int(current or 0) + 1
+
+    async def create(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+    ) -> SkillVersion:
+        version = SkillVersion(tenant_id=tenant_id, **values)
+        session.add(version)
+        await session.flush()
+        return version
+
+
+class SkillGrantRepository:
+    async def get(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID
+    ) -> SkillGrant | None:
+        return await session.scalar(
+            select(SkillGrant).where(
+                SkillGrant.tenant_id == tenant_id, SkillGrant.skill_id == skill_id
+            )
+        )
+
+    async def list_grants(
+        self, session: AsyncSession, *, tenant_id: uuid.UUID
+    ) -> list[SkillGrant]:
+        return list(
+            await session.scalars(
+                select(SkillGrant)
+                .where(SkillGrant.tenant_id == tenant_id)
+                .order_by(SkillGrant.created_at)
+            )
+        )
+
+    async def create(
+        self,
+        session: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        skill_id: uuid.UUID,
+        granted_by: uuid.UUID | None,
+    ) -> SkillGrant:
+        grant = SkillGrant(tenant_id=tenant_id, skill_id=skill_id, granted_by=granted_by)
+        session.add(grant)
+        await session.flush()
+        return grant
+
+    async def delete(self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID) -> int:
+        grant = await self.get(session, tenant_id=tenant_id, skill_id=skill_id)
         if grant is None:
             return 0
         await session.delete(grant)

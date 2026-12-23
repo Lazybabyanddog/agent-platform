@@ -23,7 +23,11 @@ from agent_platform.contexts.execution.domain.ports import (
     ToolCall,
     ToolPort,
 )
-from agent_platform.contexts.execution.runtime.context import build_context_message, with_context
+from agent_platform.contexts.execution.runtime.context import (
+    build_context_message,
+    build_skill_message,
+    with_context,
+)
 from agent_platform.contexts.execution.runtime.input_text import input_text
 from agent_platform.shared.logging import get_logger
 
@@ -43,6 +47,8 @@ class RuntimeState(TypedDict):
     output: str
     # 本次执行的运行时上下文消息；只在调用模型时插入，不进 messages
     runtime_context: dict[str, Any] | None
+    # 本次执行的 Skill 注入消息；同样只在调用模型时插入，不进 messages
+    skill_message: dict[str, Any] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,7 +265,14 @@ def build_nodes(
                 messages.append({"role": "user", "content": text})
         # 上下文在此取一次，同一 run 内所有模型调用复用，避免跨时间边界漂移
         context = build_context_message(snapshot.get("runtime_context"))
-        return {"messages": messages, "history": [], "runtime_context": context}
+        # Skill 每轮从快照重建，不写入 messages / history，因此不会按轮次累积
+        skill_message = build_skill_message(snapshot.get("skills"))
+        return {
+            "messages": messages,
+            "history": [],
+            "runtime_context": context,
+            "skill_message": skill_message,
+        }
 
     @_logged_node("llm")
     @step_budget(budget)
@@ -270,7 +283,9 @@ def build_nodes(
             messages=[
                 _to_chat_message(item)
                 for item in with_context(
-                    state["messages"], state.get("runtime_context")
+                    state["messages"],
+                    state.get("runtime_context"),
+                    skill=state.get("skill_message"),
                 )
             ],
             tools=bindings,

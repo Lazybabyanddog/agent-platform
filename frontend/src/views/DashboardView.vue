@@ -29,6 +29,7 @@ import {
   shortId,
 } from '@/utils/runStatus'
 import { formatCount, formatLatency, formatRate, formatTokens } from '@/utils/metricsFormat'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 import { aggregateToLocalDays, localDayWindow, recentHoursWindow, type DayBucket } from '@/utils/trendBuckets'
 
 const router = useRouter()
@@ -205,6 +206,22 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="Agent" min-width="170" show-overflow-tooltip>
           <template #default="{ row }">{{ agentLabel(row.agent_id) }}</template>
+        </el-table-column>
+        <el-table-column label="应用 Skill" min-width="130">
+          <template #default="{ row }">
+            <template v-if="appliedSkillLabels(row.applied_skills).length">
+              <el-tag
+                v-for="item in appliedSkillLabels(row.applied_skills)"
+                :key="item.label"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                {{ item.label }}
+              </el-tag>
+            </template>
+            <span v-else class="footer-hint">—</span>
+          </template>
         </el-table-column>
         <el-table-column label="状态" width="110">
           <template #default="{ row }">

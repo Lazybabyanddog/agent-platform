@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agent_platform.contexts.agent.api.schemas import SkillBinding
 from agent_platform.contexts.agent.domain.enums import Environment
 from agent_platform.contexts.execution.domain.enums import (
     RunKind,
@@ -31,6 +32,10 @@ class PreviewRequest(BaseModel):
     model_id: uuid.UUID
     prompt_version_id: uuid.UUID
     tool_version_ids: list[uuid.UUID] = Field(default_factory=list)
+    skills: list[SkillBinding] = Field(
+        default_factory=list,
+        description="挂载的 Skill 版本列表，与保存版本共用同一装配管线",
+    )
     params: dict[str, Any] = Field(default_factory=dict)
     policy: dict[str, Any] = Field(default_factory=dict)
     runtime_context: list[str] = Field(
@@ -165,6 +170,8 @@ class RunResponse(BaseModel):
     agent_version_id: uuid.UUID | None = None
     agent_release_id: uuid.UUID | None = None
     config_hash: str | None = None
+    # 本次执行实际应用的 Skill（标识 + 版本号）；无 Skill 时为 null
+    applied_skills: list[dict[str, Any]] | None = None
 
 
 class WorkerInstanceResponse(BaseModel):

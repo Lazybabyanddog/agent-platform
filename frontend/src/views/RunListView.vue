@@ -16,6 +16,7 @@ import {
   type RunSummaryItem,
 } from '@/api/endpoints'
 import { useSessionStore } from '@/stores/session'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 import {
   RUN_STATUSES,
   formatDuration,
@@ -321,6 +322,23 @@ onUnmounted(() => {
         <el-table-column label="版本" width="100" show-overflow-tooltip>
           <template #default="{ row }">
             <span :title="row.agent_version_id ?? '未绑定版本'">{{ versionLabel(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="应用 Skill" min-width="140">
+          <template #default="{ row }">
+            <template v-if="appliedSkillLabels(row.applied_skills).length">
+              <el-tag
+                v-for="item in appliedSkillLabels(row.applied_skills)"
+                :key="item.label"
+                size="small"
+                type="info"
+                effect="plain"
+                class="gap"
+              >
+                {{ item.label }}
+              </el-tag>
+            </template>
+            <span v-else class="hint">—</span>
           </template>
         </el-table-column>
         <el-table-column label="Worker" width="110" show-overflow-tooltip>

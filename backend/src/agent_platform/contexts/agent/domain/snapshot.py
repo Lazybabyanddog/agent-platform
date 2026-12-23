@@ -13,7 +13,7 @@ from agent_platform.contexts.agent.domain.enums import BindingResourceType, Bind
 from agent_platform.shared.errors import ValidationFailedError
 from agent_platform.shared.hashing import config_hash
 
-SNAPSHOT_SCHEMA_VERSION = 1
+SNAPSHOT_SCHEMA_VERSION = 2
 MAX_STEPS_LIMIT = 20
 # 平台能提供的运行时事实；未在版本里声明的不会注入，避免无谓的 Prompt 噪音
 RUNTIME_CONTEXT_ITEMS = ("now", "timezone")
@@ -50,6 +50,7 @@ def build_snapshot(
     tools: list[dict[str, Any]],
     policy: dict[str, Any],
     runtime_context: list[str] | None = None,
+    skills: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
@@ -57,6 +58,8 @@ def build_snapshot(
         "model": model,
         "prompt": prompt,
         "tools": tools,
+        # Skill 正文与工具集一并固化；旧快照缺该段时按「未挂载任何 Skill」读取
+        "skills": list(skills or []),
         "policy": policy,
         # 只存"需要哪些事实"，不存事实本身：回放要复现行为，不是复现时空
         "runtime_context": list(runtime_context or []),
@@ -115,10 +118,15 @@ def normalize_policy(policy: dict[str, Any] | None, *, max_timeout_s: int) -> di
 def snapshot_reference_ids(snapshot: dict[str, Any]) -> dict[str, list[uuid.UUID]]:
     """从快照里取出需要在发布前复检的资源 id。"""
     tools = [uuid.UUID(str(item["tool_version_id"])) for item in snapshot.get("tools", [])]
+    skills = [
+        uuid.UUID(str(item["skill_version_id"]))
+        for item in snapshot.get("skills") or []
+    ]
     return {
         "model": [uuid.UUID(str(snapshot["model"]["model_id"]))],
         "prompt": [uuid.UUID(str(snapshot["prompt"]["prompt_version_id"]))],
         "tool": tools,
+        "skill": skills,
     }
 
 
@@ -146,7 +154,27 @@ def bindings_for_snapshot(
             "overrides": {},
         },
     ]
+    for index, skill in enumerate(snapshot.get("skills") or []):
+        bindings.append(
+            {
+                "agent_version_id": agent_version_id,
+                "role": BindingRole.SKILL,
+                "resource_type": BindingResourceType.SKILL_VERSION,
+                "resource_id": uuid.UUID(str(skill["skill_id"])),
+                "resource_version_id": uuid.UUID(str(skill["skill_version_id"])),
+                "overrides": {
+                    "load_mode": skill.get("load_mode") or "always",
+                    "position": index,
+                },
+            }
+        )
     for tool in snapshot.get("tools", []):
+        sources = [str(item) for item in (tool.get("sources") or [])]
+        overrides: dict[str, Any] = {}
+        if sources:
+            overrides["sources"] = sources
+            skill_sources = [source for source in sources if source.startswith("skill:")]
+            overrides["source"] = skill_sources[0] if skill_sources else sources[0]
         bindings.append(
             {
                 "agent_version_id": agent_version_id,
@@ -154,7 +182,7 @@ def bindings_for_snapshot(
                 "resource_type": BindingResourceType.TOOL_VERSION,
                 "resource_id": uuid.UUID(str(tool["tool_id"])),
                 "resource_version_id": uuid.UUID(str(tool["tool_version_id"])),
-                "overrides": {},
+                "overrides": overrides,
             }
         )
     return bindings
@@ -185,27 +213,82 @@ def _tool_view(tool: dict[str, Any]) -> dict[str, Any]:
         "tool_code": tool.get("tool_code"),
         "tool_version_id": tool.get("tool_version_id"),
         "version_no": tool.get("version_no"),
+        # 来源标记：explicit 与 skill:<code>，用于说明工具变化由谁带入
+        "sources": list(tool.get("sources") or []),
     }
+
+
+def _skill_view(skill: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "skill_id": skill.get("skill_id"),
+        "skill_code": skill.get("skill_code"),
+        "skill_version_id": skill.get("skill_version_id"),
+        "version_no": skill.get("version_no"),
+        "load_mode": skill.get("load_mode"),
+    }
+
+
+def _diff_skills(base: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    base_skills = {
+        str(skill.get("skill_code")): skill for skill in base.get("skills") or []
+    }
+    target_skills = {
+        str(skill.get("skill_code")): skill for skill in target.get("skills") or []
+    }
+    added = [
+        _skill_view(skill)
+        for code, skill in target_skills.items()
+        if code not in base_skills
+    ]
+    removed = [
+        _skill_view(skill)
+        for code, skill in base_skills.items()
+        if code not in target_skills
+    ]
+    changed = [
+        {
+            "skill_code": code,
+            "base": _skill_view(base_skills[code]),
+            "target": _skill_view(target_skills[code]),
+        }
+        for code in sorted(set(base_skills) & set(target_skills))
+        if base_skills[code] != target_skills[code]
+    ]
+    return {"added": added, "removed": removed, "changed": changed}
+
+
+def _skill_hash_view(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    return sorted(
+        (
+            {
+                "skill_code": skill.get("skill_code"),
+                "skill_version_id": skill.get("skill_version_id"),
+                "load_mode": skill.get("load_mode"),
+            }
+            for skill in snapshot.get("skills") or []
+        ),
+        key=lambda item: str(item.get("skill_code")),
+    )
 
 
 def diff_snapshots(
     base: dict[str, Any], target: dict[str, Any]
 ) -> dict[str, Any]:
     """对比两个快照的资源绑定与运行策略，结果可直接对外返回。"""
-    base_tools = {str(item.get("tool_version_id")): item for item in base.get("tools", [])}
-    target_tools = {str(item.get("tool_version_id")): item for item in target.get("tools", [])}
     target_by_code = {str(item.get("tool_code")): item for item in target.get("tools", [])}
     base_by_code = {str(item.get("tool_code")): item for item in base.get("tools", [])}
+    base_tool_ids = sorted(str(item.get("tool_version_id")) for item in base.get("tools", []))
+    target_tool_ids = sorted(str(item.get("tool_version_id")) for item in target.get("tools", []))
 
     added = [
         _tool_view(tool)
-        for key, tool in target_tools.items()
-        if key not in base_tools
+        for code, tool in target_by_code.items()
+        if code not in base_by_code
     ]
     removed = [
         _tool_view(tool)
-        for key, tool in base_tools.items()
-        if key not in target_tools
+        for code, tool in base_by_code.items()
+        if code not in target_by_code
     ]
     changed = []
     for code in sorted(set(base_by_code) & set(target_by_code)):
@@ -237,14 +320,16 @@ def diff_snapshots(
     baseline = {
         "model": model_base,
         "prompt": prompt_base,
-        "tools": sorted(base_tools),
+        "tools": base_tool_ids,
+        "skills": _skill_hash_view(base),
         "policy": base_policy,
         "runtime_context": context_base,
     }
     candidate = {
         "model": model_target,
         "prompt": prompt_target,
-        "tools": sorted(target_tools),
+        "tools": target_tool_ids,
+        "skills": _skill_hash_view(target),
         "policy": target_policy,
         "runtime_context": context_target,
     }
@@ -265,6 +350,7 @@ def diff_snapshots(
             "removed": removed,
             "changed": changed,
         },
+        "skills": _diff_skills(base, target),
         "policy": policy_changes,
         "runtime_context": {
             "changed": context_base != context_target,

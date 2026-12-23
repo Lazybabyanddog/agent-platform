@@ -91,7 +91,11 @@ async def add_prompt_version(
 
 
 async def create_tool_version(
-    api_client: httpx.AsyncClient, headers: dict[str, str], *, grant: bool = True
+    api_client: httpx.AsyncClient,
+    headers: dict[str, str],
+    *,
+    grant: bool = True,
+    risk_level: str = "READ_ONLY",
 ) -> dict[str, Any]:
     created = await api_client.post(
         "/api/v1/tools",
@@ -101,6 +105,7 @@ async def create_tool_version(
             "name": "Echo",
             "description": "echo",
             "spec": TOOL_SPEC,
+            "risk_level": risk_level,
         },
     )
     assert created.status_code == 201, created.text
@@ -198,6 +203,7 @@ async def create_agent_version(
     model_id: str,
     prompt_version_id: str,
     tool_version_ids: list[str] | None = None,
+    skills: list[dict[str, Any]] | None = None,
     params: dict[str, Any] | None = None,
     policy: dict[str, Any] | None = None,
     runtime_context: list[str] | None = None,
@@ -209,6 +215,7 @@ async def create_agent_version(
             "model_id": model_id,
             "prompt_version_id": prompt_version_id,
             "tool_version_ids": tool_version_ids or [],
+            "skills": skills or [],
             "params": params or {},
             "policy": policy or {},
             "runtime_context": runtime_context or [],

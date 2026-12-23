@@ -13,6 +13,7 @@ from agent_platform.contexts.catalog.domain.enums import (
     PromptStatus,
     ProviderStatus,
     RiskLevel,
+    SkillStatus,
     ToolStatus,
     ToolType,
 )
@@ -397,3 +398,117 @@ class McpServerToolResponse(BaseModel):
     latest_version_at: datetime | None
     # 最新版本 spec.url 与接入点 url 不一致时为 true；只提示，不改版本
     url_drift: bool
+
+
+# ------------------------------------------------------------------ Skill
+
+
+class SkillCreateRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(
+        min_length=1,
+        description="面向模型的触发描述：模型只能依据它判断何时应当使用该 Skill",
+    )
+    owner_id: uuid.UUID | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
+class SkillResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str
+    owner_id: uuid.UUID | None
+    tags: list[str]
+    status: SkillStatus
+    risk_level: RiskLevel | None
+    latest_version_no: int | None
+    granted: bool
+    reference_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class SkillStatusRequest(BaseModel):
+    status: SkillStatus
+
+
+class SkillVersionCreateRequest(BaseModel):
+    """保存 Skill 新版本；正文为纯文本，平台不托管脚本或附件类资源。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body: str
+    tool_version_ids: list[uuid.UUID] = Field(default_factory=list)
+    load_mode: str = Field(default="always")
+    note: str | None = Field(default=None, max_length=500)
+    # 仅用于给出可定位的拒绝原因：平台不托管可执行资源
+    scripts: list[Any] | None = None
+    attachments: list[Any] | None = None
+
+
+class SkillVersionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    skill_id: uuid.UUID
+    version_no: int
+    body: str
+    tool_refs: list[dict[str, Any]]
+    load_mode: str
+    risk_level: RiskLevel
+    config_hash: str
+    note: str | None
+    created_at: datetime
+
+
+class SkillGrantResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    granted: bool
+    granted_at: datetime | None
+    granted_by: uuid.UUID | None
+
+
+class SkillReferenceItemResponse(BaseModel):
+    skill_version_id: uuid.UUID
+    agent_id: uuid.UUID
+    agent_code: str
+    agent_name: str
+    agent_version_id: uuid.UUID
+    agent_version_no: int
+    environments: list[str] = Field(default_factory=list)
+
+
+class SkillReferencesResponse(BaseModel):
+    items: list[SkillReferenceItemResponse]
+    affected_environments: list[str] = Field(default_factory=list)
+
+
+class SkillVersionDiffResponse(BaseModel):
+    base_version_no: int
+    target_version_no: int
+    identical: bool
+    body_changed: bool
+    body_base: str
+    body_target: str
+    tools_added: list[dict[str, Any]]
+    tools_removed: list[dict[str, Any]]
+    tools_changed: list[dict[str, Any]]
+    risk_level: dict[str, Any]
+
+
+class SkillPreviewResponse(BaseModel):
+    skill_id: uuid.UUID
+    skill_code: str
+    skill_name: str
+    skill_version_id: uuid.UUID
+    version_no: int
+    available: bool
+    text: str | None = None
+    char_count: int
+    tools: list[dict[str, Any]]
+    problems: list[dict[str, Any]]

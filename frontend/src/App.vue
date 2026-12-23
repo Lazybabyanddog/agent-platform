@@ -2,6 +2,7 @@
 import type { Component } from 'vue'
 import { computed, onMounted } from 'vue'
 import {
+  Collection,
   Cpu,
   Grid,
   Key,
@@ -46,6 +47,7 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/tools')) return '/tools'
   // 接入点详情属于工具管理，保持在「工具管理」下高亮
   if (route.path.startsWith('/mcp-servers')) return '/tools'
+  if (route.path.startsWith('/skills')) return '/skills'
   if (route.path.startsWith('/models')) return '/models'
   if (route.path.startsWith('/workers')) return '/workers'
   return route.path
@@ -62,6 +64,7 @@ const navGroups: NavGroup[] = [
       { path: '/agents', label: 'Agent 列表', icon: User, permission: 'agent:read' },
       { path: '/prompts', label: 'Prompt 管理', icon: Memo },
       { path: '/tools', label: '工具管理', icon: Tools },
+      { path: '/skills', label: 'Skill 管理', icon: Collection, permission: 'skill:read' },
       { path: '/models', label: '模型配置', icon: Cpu, permission: 'model:read' },
       { path: '/secrets', label: '凭据管理', icon: Key, permission: 'secret:manage' },
     ],

@@ -81,6 +81,18 @@ const router = createRouter({
       meta: { title: '工具详情' },
     },
     {
+      path: '/skills',
+      name: 'skills',
+      component: () => import('@/views/SkillListView.vue'),
+      meta: { title: 'Skill 管理', permission: 'skill:read' },
+    },
+    {
+      path: '/skills/:skillId',
+      name: 'skill-detail',
+      component: () => import('@/views/SkillDetailView.vue'),
+      meta: { title: 'Skill 详情', permission: 'skill:read' },
+    },
+    {
       path: '/mcp-servers/:serverId',
       name: 'mcp-server-detail',
       component: () => import('@/views/McpServerDetailView.vue'),

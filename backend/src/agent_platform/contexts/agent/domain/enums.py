@@ -29,9 +29,11 @@ class BindingRole(StrEnum):
     MODEL = "model"
     PROMPT = "prompt"
     TOOL = "tool"
+    SKILL = "skill"
 
 
 class BindingResourceType(StrEnum):
     MODEL = "model"
     PROMPT_VERSION = "prompt_version"
     TOOL_VERSION = "tool_version"
+    SKILL_VERSION = "skill_version"

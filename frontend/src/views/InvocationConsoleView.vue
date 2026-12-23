@@ -24,6 +24,7 @@ import {
 } from '@/api/endpoints'
 import VariableForm from '@/components/agent/VariableForm.vue'
 import TraceTimeline from '@/components/agent/TraceTimeline.vue'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 import {
   buildInvocationInput,
   initialValue,
@@ -609,6 +610,22 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="版本" width="80">
           <template #default="{ row }">{{ runVersionNo(row) }}</template>
+        </el-table-column>
+        <el-table-column label="应用 Skill" min-width="140">
+          <template #default="{ row }">
+            <template v-if="appliedSkillLabels(row.applied_skills).length">
+              <el-tag
+                v-for="item in appliedSkillLabels(row.applied_skills)"
+                :key="item.label"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                {{ item.label }}
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">—</span>
+          </template>
         </el-table-column>
         <el-table-column label="耗时" width="90">
           <template #default="{ row }">{{ runLatency(row) }}</template>

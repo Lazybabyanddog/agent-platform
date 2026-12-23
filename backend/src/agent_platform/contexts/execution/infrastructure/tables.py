@@ -175,6 +175,8 @@ class Run(Base, IdMixin):
     caller_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     session_id: Mapped[str | None] = mapped_column(String(128))
     input: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    # 本次执行实际应用的 Skill（编码 + 版本号），不落正文；无 Skill 时为 NULL
+    applied_skills: Mapped[list | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     status: Mapped[RunStatus] = mapped_column(
         Enum(RunStatus, native_enum=False, length=16),
         nullable=False,

@@ -28,7 +28,11 @@ import {
 import AgentPreviewPanel from '@/components/agent/AgentPreviewPanel.vue'
 import ModelParamsEditor from '@/components/agent/ModelParamsEditor.vue'
 import JsonBlock from '@/components/JsonBlock.vue'
-import { RUNTIME_CONTEXT_OPTIONS, useAgentConfigEditor } from '@/composables/useAgentConfigEditor'
+import {
+  RUNTIME_CONTEXT_OPTIONS,
+  useAgentConfigEditor,
+  type SkillVersionOption,
+} from '@/composables/useAgentConfigEditor'
 import { useSessionStore } from '@/stores/session'
 
 interface SnapshotModel {
@@ -61,6 +65,24 @@ interface SnapshotTool {
   version_no?: number
   risk_level?: string
   spec?: unknown
+  sources?: string[]
+}
+
+interface SnapshotSkillTool {
+  tool_id?: string
+  tool_code?: string
+  tool_version_id?: string
+  version_no?: number
+}
+
+interface SnapshotSkill {
+  skill_id?: string
+  skill_code?: string
+  skill_name?: string
+  skill_version_id?: string
+  version_no?: number
+  load_mode?: string
+  tools?: SnapshotSkillTool[]
 }
 
 type SnapshotPolicy = Record<string, unknown>
@@ -69,6 +91,7 @@ interface Snapshot {
   model?: SnapshotModel
   prompt?: SnapshotPrompt
   tools?: SnapshotTool[]
+  skills?: SnapshotSkill[]
   policy?: SnapshotPolicy
 }
 
@@ -244,6 +267,68 @@ const snapshot = computed<Snapshot>(
 )
 
 const sortedTools = computed(() => snapshot.value.tools ?? [])
+
+const snapshotSkills = computed(() => snapshot.value.skills ?? [])
+
+function sourceLabel(source: string): string {
+  return source === 'explicit' ? '显式选择' : source
+}
+
+function riskType(risk: string | null | undefined): 'success' | 'warning' | 'danger' | 'info' {
+  if (risk === 'HIGH') return 'danger'
+  if (risk === 'WRITE') return 'warning'
+  if (risk === 'READ_ONLY') return 'success'
+  return 'info'
+}
+
+const skillEditable = computed(() => canManage.value && agent.value?.status !== 'ARCHIVED')
+
+function skillOptionFor(id: string): SkillVersionOption | null {
+  return editor.skillOptions.value.find((item) => item.value === id) ?? null
+}
+
+function skillLabel(id: string): string {
+  return skillOptionFor(id)?.label ?? `${id.slice(0, 8)}（未知版本）`
+}
+
+function skillLoadMode(id: string): string {
+  return skillOptionFor(id)?.loadMode ?? '—'
+}
+
+function skillToolsLabel(id: string): string {
+  const option = skillOptionFor(id)
+  if (!option || !option.tools.length) return '无'
+  return option.tools.map((tool) => `${tool.tool_code} v${tool.version_no}`).join('、')
+}
+
+function skillProblemFor(id: string): string {
+  return editor.skillProblems.value
+    .filter((item) => item.skillVersionId === id)
+    .map((item) => item.reason)
+    .join('；')
+}
+
+function onSkillsChange(next: unknown): void {
+  if (!skillEditable.value) return
+  const ids = Array.isArray(next)
+    ? next.filter((item): item is string => typeof item === 'string')
+    : []
+  editor.skillVersionIds.value = ids
+}
+
+function removeSkill(id: string): void {
+  if (!skillEditable.value) return
+  editor.skillVersionIds.value = editor.skillVersionIds.value.filter((item) => item !== id)
+}
+
+function moveSkill(index: number, delta: number): void {
+  if (!skillEditable.value) return
+  const list = [...editor.skillVersionIds.value]
+  const target = index + delta
+  if (target < 0 || target >= list.length) return
+  ;[list[index], list[target]] = [list[target], list[index]]
+  editor.skillVersionIds.value = list
+}
 
 const envStates = computed<Record<Environment, AgentEnvironmentState | null>>(() => {
   const source = agent.value?.environments ?? {}
@@ -722,6 +807,22 @@ onMounted(() => {
                       </el-tag>
                     </template>
                   </el-table-column>
+                  <el-table-column label="来源" min-width="120">
+                    <template #default="{ row }">
+                      <template v-if="row.sources?.length">
+                        <el-tag
+                          v-for="source in row.sources"
+                          :key="source"
+                          size="small"
+                          type="info"
+                          class="tag-inline"
+                        >
+                          {{ sourceLabel(source) }}
+                        </el-tag>
+                      </template>
+                      <span v-else class="page-hint">—</span>
+                    </template>
+                  </el-table-column>
                   <el-table-column type="expand">
                     <template #default="{ row }">
                       <JsonBlock :value="row.spec" max-height="180px" />
@@ -729,6 +830,42 @@ onMounted(() => {
                   </el-table-column>
                 </el-table>
                 <p v-if="!sortedTools.length" class="page-hint">未绑定工具。</p>
+              </div>
+
+              <div class="config-block">
+                <div class="config-title">Skill</div>
+                <template v-if="snapshotSkills.length">
+                  <div
+                    v-for="skill in snapshotSkills"
+                    :key="skill.skill_version_id"
+                    class="snapshot-skill"
+                  >
+                    <div class="snapshot-skill-head">
+                      <el-tag size="small" type="info">
+                        {{ skill.skill_code }} v{{ skill.version_no }}
+                      </el-tag>
+                      <span class="muted">{{ skill.skill_name }}</span>
+                      <el-tag size="small" effect="plain">
+                        加载模式 {{ skill.load_mode }}
+                      </el-tag>
+                    </div>
+                    <div class="snapshot-skill-tools">
+                      <span class="muted">带入工具：</span>
+                      <template v-if="skill.tools?.length">
+                        <el-tag
+                          v-for="tool in skill.tools"
+                          :key="tool.tool_version_id"
+                          size="small"
+                          type="info"
+                        >
+                          {{ tool.tool_code }} v{{ tool.version_no }}
+                        </el-tag>
+                      </template>
+                      <span v-else class="muted">无</span>
+                    </div>
+                  </div>
+                </template>
+                <p v-else class="page-hint">未挂载 Skill。</p>
               </div>
 
               <div class="config-block">
@@ -880,6 +1017,154 @@ onMounted(() => {
                 </span>
               </el-option>
             </el-select>
+          </el-form-item>
+
+          <el-form-item label="Skill">
+            <div class="skill-editor">
+              <el-select
+                :model-value="editor.skillVersionIds.value"
+                multiple
+                filterable
+                placeholder="选择 Skill 版本（按挂载顺序）"
+                class="full"
+                :disabled="!skillEditable"
+                @change="onSkillsChange"
+              >
+                <el-option
+                  v-for="option in editor.skillOptions.value"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                >
+                  <span>{{ option.label }}</span>
+                  <span class="option-hint">
+                    {{ option.skillStatus === 'DISABLED' ? '已停用' : option.skillStatus === 'DRAFT' ? '草稿' : '' }}
+                    {{ option.granted ? '' : '未授权' }}
+                    {{ option.risk ? `风险 ${option.risk}` : '' }}
+                  </span>
+                </el-option>
+              </el-select>
+
+              <el-alert
+                v-if="editor.skillProblems.value.length"
+                title="存在不可用的 Skill，保存已被阻止："
+                type="error"
+                show-icon
+                :closable="false"
+                class="skill-alert"
+              >
+                <ul class="problem-list">
+                  <li v-for="(problem, index) in editor.skillProblems.value" :key="index">
+                    {{ problem.label }}：{{ problem.reason }}
+                  </li>
+                </ul>
+              </el-alert>
+
+              <el-alert
+                v-if="editor.toolConflicts.value.length"
+                title="工具版本冲突，保存已被阻止："
+                type="error"
+                show-icon
+                :closable="false"
+                class="skill-alert"
+              >
+                <ul class="problem-list">
+                  <li v-for="conflict in editor.toolConflicts.value" :key="conflict.toolId">
+                    {{ conflict.toolCode }}：
+                    <template v-for="(version, index) in conflict.versions" :key="version.toolVersionId">
+                      <span v-if="index"> / </span>
+                      v{{ version.versionNo }}（{{ version.sources.map(sourceLabel).join('、') }}）
+                    </template>
+                  </li>
+                </ul>
+              </el-alert>
+
+              <div v-if="editor.skillVersionIds.value.length" class="mounted-skills">
+                <div
+                  v-for="(id, index) in editor.skillVersionIds.value"
+                  :key="id"
+                  class="mounted-skill"
+                >
+                  <div class="mounted-head">
+                    <el-tag size="small" type="info">{{ skillLabel(id) }}</el-tag>
+                    <el-tag size="small" effect="plain">加载模式 {{ skillLoadMode(id) }}</el-tag>
+                    <span class="muted">带入工具：{{ skillToolsLabel(id) }}</span>
+                    <div v-if="skillEditable" class="mounted-actions">
+                      <el-button
+                        size="small"
+                        link
+                        type="primary"
+                        :disabled="index === 0"
+                        @click="moveSkill(index, -1)"
+                      >
+                        上移
+                      </el-button>
+                      <el-button
+                        size="small"
+                        link
+                        type="primary"
+                        :disabled="index === editor.skillVersionIds.value.length - 1"
+                        @click="moveSkill(index, 1)"
+                      >
+                        下移
+                      </el-button>
+                      <el-button size="small" link type="danger" @click="removeSkill(id)">
+                        移除
+                      </el-button>
+                    </div>
+                  </div>
+                  <div v-if="skillProblemFor(id)" class="skill-problem">
+                    {{ skillProblemFor(id) }}
+                  </div>
+                </div>
+              </div>
+              <p v-else class="hint">
+                未挂载 Skill；挂载后其带入工具会自动并入下方生效工具，无需重复勾选。
+              </p>
+
+              <div class="merged-tools">
+                <div class="merged-title">
+                  生效工具（显式选择与 Skill 带入合并，共 {{ editor.mergedTools.value.length }} 个）
+                </div>
+                <el-table
+                  v-if="editor.mergedTools.value.length"
+                  :data="editor.mergedTools.value"
+                  size="small"
+                  row-key="toolVersionId"
+                >
+                  <el-table-column label="工具" min-width="130">
+                    <template #default="{ row }">
+                      <span>{{ row.toolCode || row.toolVersionId.slice(0, 8) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="版本" width="70">
+                    <template #default="{ row }">v{{ row.versionNo }}</template>
+                  </el-table-column>
+                  <el-table-column label="风险" width="100">
+                    <template #default="{ row }">
+                      <el-tag v-if="row.risk" size="small" :type="riskType(row.risk)">
+                        {{ row.risk }}
+                      </el-tag>
+                      <span v-else class="muted">—</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="来源" min-width="160">
+                    <template #default="{ row }">
+                      <el-tag
+                        v-for="source in row.sources"
+                        :key="source"
+                        size="small"
+                        type="info"
+                        class="tag-inline"
+                      >
+                        {{ sourceLabel(source) }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <p v-else class="page-hint">尚未选择工具或挂载带工具的 Skill。</p>
+              </div>
+            </div>
           </el-form-item>
 
           <el-form-item label="模型参数">
@@ -1382,5 +1667,104 @@ onMounted(() => {
 
 .readiness-loading {
   height: 120px;
+}
+
+.tag-inline {
+  margin-right: 4px;
+}
+
+.muted {
+  font-size: 12px;
+  color: #9aa3b5;
+}
+
+.snapshot-skill {
+  padding: 8px 10px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #fafbff;
+  margin-bottom: 8px;
+}
+
+.snapshot-skill-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.snapshot-skill-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.skill-editor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skill-editor .hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.skill-alert {
+  margin-bottom: 0;
+}
+
+.problem-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.mounted-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mounted-skill {
+  padding: 8px 10px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #fafbff;
+}
+
+.mounted-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mounted-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.skill-problem {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #d93025;
+}
+
+.merged-tools {
+  margin-top: 4px;
+}
+
+.merged-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5a6478;
+  margin-bottom: 6px;
 }
 </style>

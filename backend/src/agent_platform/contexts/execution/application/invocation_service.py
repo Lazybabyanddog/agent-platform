@@ -43,8 +43,10 @@ from agent_platform.contexts.execution.infrastructure.checkpoint_store import ch
 from agent_platform.contexts.execution.infrastructure.repositories import (
     CheckpointRepository,
     ExecutionEventRepository,
+    ExecutionSessionRepository,
     RunRepository,
 )
+from agent_platform.contexts.execution.infrastructure.tables import Run
 from agent_platform.contexts.execution.infrastructure.tool_adapter import CatalogToolPort
 from agent_platform.contexts.execution.infrastructure.tracing import (
     TracingModelPort,
@@ -61,7 +63,7 @@ from agent_platform.contexts.platform.application.secret_service import secret_s
 from agent_platform.contexts.platform.domain.enums import SecretUse
 from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext, get_trace_id
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.errors import (
     ConflictError,
     NotFoundError,
@@ -226,6 +228,7 @@ class InvocationService:
             kind=kind,
             config_hash=config_hash,
             preview_snapshot=preview_snapshot,
+            applied_skills=_applied_skills(snapshot),
         )
         thread_id = thread_id or str(run_id)
 
@@ -424,6 +427,7 @@ class InvocationService:
         kind: RunKind,
         config_hash: str | None,
         preview_snapshot: dict[str, Any] | None,
+        applied_skills: list[dict[str, Any]] | None = None,
     ) -> uuid.UUID:
         async with session_scope(actor.tenant_id) as session:
             run = await RunRepository().create(
@@ -436,6 +440,7 @@ class InvocationService:
                 kind=kind,
                 config_hash=config_hash,
                 preview_snapshot=preview_snapshot,
+                applied_skills=applied_skills,
                 caller_type=(
                     CallerType.API_KEY if actor.actor_type == "API_KEY" else CallerType.USER
                 ),
@@ -575,6 +580,7 @@ class InvocationService:
                 kind=RunKind.INVOKE,
                 config_hash=digest,
                 preview_snapshot=None,
+                applied_skills=_applied_skills(snapshot),
                 caller_type=(
                     CallerType.API_KEY if actor.actor_type == "API_KEY" else CallerType.USER
                 ),
@@ -931,6 +937,22 @@ class InvocationService:
                 trace_id=run.trace_id,
             )
             return run
+
+
+def _applied_skills(snapshot: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """执行记录中的应用 Skill：只保存标识与版本号，不落正文。"""
+    skills = snapshot.get("skills") or []
+    if not skills:
+        return None
+    return [
+        {
+            "skill_id": item.get("skill_id"),
+            "skill_code": item.get("skill_code"),
+            "skill_version_id": item.get("skill_version_id"),
+            "version_no": item.get("version_no"),
+        }
+        for item in skills
+    ]
 
 
 def _effective_client_timeout(snapshot: dict[str, Any], timeout_s: float) -> float:

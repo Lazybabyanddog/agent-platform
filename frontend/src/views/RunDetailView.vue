@@ -16,6 +16,7 @@ import {
 import RunTraceTree from '@/components/run/RunTraceTree.vue'
 import JsonBlock from '@/components/JsonBlock.vue'
 import { useSessionStore } from '@/stores/session'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 import {
   formatDuration,
   formatTime,
@@ -44,6 +45,7 @@ const resuming = ref(false)
 let timer: number | null = null
 
 const status = computed(() => run.value?.status ?? '')
+const appliedSkills = computed(() => appliedSkillLabels(run.value?.applied_skills))
 const isWaiting = computed(() => status.value === 'WAITING')
 const interruptPayload = computed<Record<string, unknown> | null>(() => {
   const raw = run.value?.error
@@ -270,6 +272,20 @@ onUnmounted(() => {
         </el-descriptions-item>
         <el-descriptions-item label="开始时间">{{ formatTime(run.started_at) }}</el-descriptions-item>
         <el-descriptions-item label="结束时间">{{ formatTime(run.finished_at) }}</el-descriptions-item>
+        <el-descriptions-item label="应用 Skill" :span="3">
+          <template v-if="appliedSkills.length">
+            <el-tag
+              v-for="item in appliedSkills"
+              :key="item.label"
+              size="small"
+              type="info"
+              class="gap"
+            >
+              {{ item.label }}
+            </el-tag>
+          </template>
+          <span v-else class="hint">未应用 Skill</span>
+        </el-descriptions-item>
       </el-descriptions>
     </el-card>
 

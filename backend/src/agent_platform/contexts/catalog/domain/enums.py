@@ -34,6 +34,20 @@ class ToolStatus(StrEnum):
     DISABLED = "DISABLED"
 
 
+class SkillStatus(StrEnum):
+    """Skill 逻辑身份状态：新建为草稿，首次保存版本后启用，可停用。"""
+
+    DRAFT = "DRAFT"
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
+class SkillLoadMode(StrEnum):
+    """Skill 加载模式：本期只支持全量注入，其余值拒绝保存。"""
+
+    ALWAYS = "always"
+
+
 class McpServerStatus(StrEnum):
     """接入点自身的启停状态；探活失败不改变它。"""
 

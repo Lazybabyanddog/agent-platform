@@ -43,9 +43,8 @@ from agent_platform.contexts.platform.application.auth_service import auth_servi
 from agent_platform.contexts.platform.application.authorization_service import AuthorizationService
 from agent_platform.contexts.platform.application.grant_service import grant_service
 from agent_platform.contexts.platform.application.secret_service import secret_service
-from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.contexts.platform.application.tenant_service import TenantService
-from agent_platform.contexts.platform.domain.enums import AuditResult
+from agent_platform.contexts.platform.domain.enums import AuditResult, SecretCategory
 from agent_platform.contexts.platform.domain.permissions import Permission
 from agent_platform.shared.db import session_scope
 from agent_platform.shared.errors import AppError

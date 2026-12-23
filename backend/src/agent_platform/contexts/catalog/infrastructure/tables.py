@@ -29,6 +29,7 @@ from agent_platform.contexts.catalog.domain.enums import (
     PromptStatus,
     ProviderStatus,
     RiskLevel,
+    SkillStatus,
     ToolStatus,
     ToolType,
 )
@@ -292,5 +293,95 @@ class ToolGrant(Base, IdMixin, CreatedAtMixin):
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     tool_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.tool.id", ondelete="CASCADE"), nullable=False
+    )
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+
+
+class Skill(Base, IdMixin, TimestampMixin):
+    """Skill 逻辑身份：编码、名称、面向模型的触发描述、负责人、标签与状态。
+
+    删除只写 deleted_at 墓碑，编码随之释放；历史版本与授权行保留，
+    供已生成的 Agent 版本继续追溯。
+    """
+
+    __tablename__ = "skill"
+    __table_args__ = (
+        Index(
+            "uq_skill_tenant_id_code_active",
+            "tenant_id",
+            "code",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_skill_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
+        {"schema": SCHEMA},
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    # 面向模型的触发描述：必填且不得为空白，模型只能依据它判断何时使用该 Skill
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    status: Mapped[SkillStatus] = mapped_column(
+        Enum(SkillStatus, native_enum=False, length=32),
+        nullable=False,
+        default=SkillStatus.DRAFT,
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SkillVersion(Base, IdMixin, CreatedAtMixin):
+    """Skill 版本不可变：正文、工具引用、加载模式与风险聚合随版本固化。"""
+
+    __tablename__ = "skill_version"
+    __table_args__ = (
+        UniqueConstraint("skill_id", "version_no", name="uq_skill_version_skill_id_version_no"),
+        UniqueConstraint("skill_id", "config_hash", name="uq_skill_version_skill_id_config_hash"),
+        Index(
+            "ix_skill_version_tool_refs",
+            "tool_refs",
+            postgresql_using="gin",
+            postgresql_ops={"tool_refs": "jsonb_path_ops"},
+        ),
+        {"schema": SCHEMA},
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.skill.id", ondelete="CASCADE"), nullable=False
+    )
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    # tool_refs: [{tool_id, tool_code, tool_version_id, version_no, risk_level}]
+    tool_refs: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    load_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="always")
+    risk_level: Mapped[RiskLevel] = mapped_column(
+        Enum(RiskLevel, native_enum=False, length=32), nullable=False, default=RiskLevel.READ_ONLY
+    )
+    config_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+
+
+class SkillGrant(Base, IdMixin, CreatedAtMixin):
+    """租户内对某个 Skill 的使用授权；没有授权不允许被 Agent 引用。"""
+
+    __tablename__ = "skill_grant"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "skill_id", name="uq_skill_grant_tenant_id_skill_id"),
+        {"schema": SCHEMA},
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.skill.id", ondelete="CASCADE"), nullable=False
     )
     granted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))

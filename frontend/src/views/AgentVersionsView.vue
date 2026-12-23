@@ -52,11 +52,100 @@ function rowClass({ row }: { row: AgentVersion }): string {
   return row.id === selectedId.value ? 'row-selected' : ''
 }
 
-function toolNames(kind: 'added' | 'removed' | 'changed'): string[] {
+interface ToolDiffView {
+  toolCode: string
+  versionNo: number | null
+  versionChange: string | null
+  sources: string[]
+}
+
+interface SkillDiffItem {
+  skillCode: string
+  versionNo: number | null
+  loadMode: string
+}
+
+interface SkillChangeView {
+  skillCode: string
+  base: SkillDiffItem
+  target: SkillDiffItem
+}
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function numberOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function toSkillItem(item: Record<string, unknown>): SkillDiffItem {
+  return {
+    skillCode: textOf(item.skill_code) || '未命名 Skill',
+    versionNo: numberOf(item.version_no),
+    loadMode: textOf(item.load_mode) || '—',
+  }
+}
+
+function skillItemLabel(item: SkillDiffItem): string {
+  return `${item.skillCode} v${item.versionNo ?? '?'}（${item.loadMode}）`
+}
+
+const skillDiff = computed(() => {
+  const skills = diff.value?.skills
+  const added = (skills?.added ?? []).map((item) => toSkillItem(item))
+  const removed = (skills?.removed ?? []).map((item) => toSkillItem(item))
+  const changed: SkillChangeView[] = (skills?.changed ?? []).map((item) => ({
+    skillCode: textOf(item.skill_code) || '未命名 Skill',
+    base: toSkillItem((item.base ?? {}) as Record<string, unknown>),
+    target: toSkillItem((item.target ?? {}) as Record<string, unknown>),
+  }))
+  return { added, removed, changed }
+})
+
+function extractSources(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((source): source is string => typeof source === 'string')
+    : []
+}
+
+function toolViews(kind: 'added' | 'removed' | 'changed'): ToolDiffView[] {
   const items = diff.value?.tools[kind] ?? []
-  return items.map((item) =>
-    String(item.tool_code ?? item.tool_version_id ?? item.tool_id ?? '未命名工具'),
-  )
+  return items.map((item) => {
+    if (kind === 'changed') {
+      const base = (item.base ?? {}) as Record<string, unknown>
+      const target = (item.target ?? {}) as Record<string, unknown>
+      const baseVersion = numberOf(base.version_no)
+      const targetVersion = numberOf(target.version_no)
+      return {
+        toolCode:
+          textOf(item.tool_code) ||
+          textOf(target.tool_code) ||
+          textOf(base.tool_code) ||
+          '未命名工具',
+        versionNo: targetVersion,
+        versionChange:
+          baseVersion !== null && targetVersion !== null
+            ? `v${baseVersion} → v${targetVersion}`
+            : null,
+        sources: extractSources(target.sources),
+      }
+    }
+    return {
+      toolCode:
+        textOf(item.tool_code) ||
+        textOf(item.tool_version_id) ||
+        textOf(item.tool_id) ||
+        '未命名工具',
+      versionNo: numberOf(item.version_no),
+      versionChange: null,
+      sources: extractSources(item.sources),
+    }
+  })
+}
+
+function sourceLabel(source: string): string {
+  return source === 'explicit' ? '显式选择' : source
 }
 
 const runtimeContextDiff = computed(() => diff.value?.runtime_context ?? null)
@@ -261,24 +350,97 @@ onMounted(load)
           <div class="diff-title">工具</div>
           <div class="tool-row">
             <span class="tool-label">新增</span>
-            <el-tag v-for="name in toolNames('added')" :key="`add-${name}`" type="success">
-              {{ name }}
-            </el-tag>
-            <span v-if="!toolNames('added').length" class="page-hint">无</span>
+            <template v-if="toolViews('added').length">
+              <el-tag
+                v-for="item in toolViews('added')"
+                :key="`add-${item.toolCode}-${item.versionNo}`"
+                type="success"
+              >
+                {{ item.toolCode }}<template v-if="item.versionNo !== null"> v{{ item.versionNo }}</template>
+                <template v-if="item.sources.length">
+                  （{{ item.sources.map(sourceLabel).join('、') }}）
+                </template>
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
           </div>
           <div class="tool-row">
             <span class="tool-label">移除</span>
-            <el-tag v-for="name in toolNames('removed')" :key="`del-${name}`" type="danger">
-              {{ name }}
-            </el-tag>
-            <span v-if="!toolNames('removed').length" class="page-hint">无</span>
+            <template v-if="toolViews('removed').length">
+              <el-tag
+                v-for="item in toolViews('removed')"
+                :key="`del-${item.toolCode}-${item.versionNo}`"
+                type="danger"
+              >
+                {{ item.toolCode }}<template v-if="item.versionNo !== null"> v{{ item.versionNo }}</template>
+                <template v-if="item.sources.length">
+                  （{{ item.sources.map(sourceLabel).join('、') }}）
+                </template>
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
           </div>
           <div class="tool-row">
             <span class="tool-label">变更</span>
-            <el-tag v-for="name in toolNames('changed')" :key="`chg-${name}`" type="warning">
-              {{ name }}
-            </el-tag>
-            <span v-if="!toolNames('changed').length" class="page-hint">无</span>
+            <template v-if="toolViews('changed').length">
+              <el-tag
+                v-for="item in toolViews('changed')"
+                :key="`chg-${item.toolCode}-${item.versionNo}`"
+                type="warning"
+              >
+                {{ item.toolCode }}
+                <template v-if="item.versionChange"> {{ item.versionChange }}</template>
+                <template v-else-if="item.versionNo !== null"> v{{ item.versionNo }}</template>
+                <template v-if="item.sources.length">
+                  （{{ item.sources.map(sourceLabel).join('、') }}）
+                </template>
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-title">Skill</div>
+          <div class="tool-row">
+            <span class="tool-label">新增</span>
+            <template v-if="skillDiff.added.length">
+              <el-tag
+                v-for="item in skillDiff.added"
+                :key="`skill-add-${item.skillCode}`"
+                type="success"
+              >
+                {{ skillItemLabel(item) }}
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
+          </div>
+          <div class="tool-row">
+            <span class="tool-label">移除</span>
+            <template v-if="skillDiff.removed.length">
+              <el-tag
+                v-for="item in skillDiff.removed"
+                :key="`skill-del-${item.skillCode}`"
+                type="danger"
+              >
+                {{ skillItemLabel(item) }}
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
+          </div>
+          <div class="tool-row">
+            <span class="tool-label">变更</span>
+            <template v-if="skillDiff.changed.length">
+              <el-tag
+                v-for="change in skillDiff.changed"
+                :key="`skill-chg-${change.skillCode}`"
+                type="warning"
+              >
+                {{ change.skillCode }}：{{ skillItemLabel(change.base) }} →
+                {{ skillItemLabel(change.target) }}
+              </el-tag>
+            </template>
+            <span v-else class="page-hint">无</span>
           </div>
         </div>
 

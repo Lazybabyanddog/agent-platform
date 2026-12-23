@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { RunTrace, TraceEntry, TraceNode } from '@/api/endpoints'
 import JsonBlock from '@/components/JsonBlock.vue'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 import { formatTime, runStatusTagType } from '@/utils/runStatus'
 
 const props = defineProps<{
@@ -136,6 +137,7 @@ const nodeCount = computed(() => props.trace?.nodes.length ?? 0)
 const callCount = computed(() =>
   (props.trace?.nodes ?? []).reduce((total, node) => total + node.calls.length, 0),
 )
+const appliedSkills = computed(() => appliedSkillLabels(props.trace?.run.applied_skills))
 </script>
 
 <template>
@@ -155,6 +157,17 @@ const callCount = computed(() =>
         >
           最慢 {{ trace.slowest_latency_ms }}ms
         </el-tag>
+        <template v-if="appliedSkills.length">
+          <el-tag
+            v-for="item in appliedSkills"
+            :key="item.label"
+            size="small"
+            type="info"
+            effect="plain"
+          >
+            Skill {{ item.label }}
+          </el-tag>
+        </template>
         <el-button v-if="nodeCount" link type="primary" size="small" @click="toggleAll">
           {{ allExpanded ? '全部收起' : '全部展开' }}
         </el-button>

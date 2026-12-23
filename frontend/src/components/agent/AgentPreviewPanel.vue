@@ -13,6 +13,7 @@ import {
   type SessionHistoryTurn,
 } from '@/api/endpoints'
 import JsonBlock from '@/components/JsonBlock.vue'
+import { appliedSkillLabels } from '@/utils/appliedSkills'
 
 interface ToolCallView {
   spanId: string
@@ -140,6 +141,7 @@ const traceVisible = ref(false)
 const traceLoading = ref(false)
 const trace = ref<RunTrace | null>(null)
 const traceError = ref<string | null>(null)
+const traceAppliedSkills = computed(() => appliedSkillLabels(trace.value?.run.applied_skills))
 
 function short(value: string): string {
   return value.length > 12 ? `${value.slice(0, 8)}…` : value
@@ -495,6 +497,17 @@ defineExpose({ startNewSession })
           <span class="hint">
             {{ trace.run.kind }} · {{ trace.run.env }} · {{ trace.entries.length }} 个步骤
           </span>
+          <template v-if="traceAppliedSkills.length">
+            <el-tag
+              v-for="item in traceAppliedSkills"
+              :key="item.label"
+              size="small"
+              type="info"
+              effect="plain"
+            >
+              Skill {{ item.label }}
+            </el-tag>
+          </template>
         </div>
         <el-table :data="trace.entries" size="small" row-key="span_id">
           <el-table-column type="expand">

@@ -23,6 +23,9 @@ class Permission(StrEnum):
     TOOL_READ = "tool:read"
     TOOL_MANAGE = "tool:manage"
 
+    SKILL_READ = "skill:read"
+    SKILL_MANAGE = "skill:manage"
+
     SECRET_MANAGE = "secret:manage"
     APIKEY_MANAGE = "apikey:manage"
     AUDIT_READ = "audit:read"
