@@ -1,0 +1,22 @@
+- generic [ref=f8e3]:
+  - complementary [ref=f8e4]:
+    - generic [ref=f8e5]:
+      - generic [ref=f8e6]: AP
+      - generic [ref=f8e7]:
+        - generic [ref=f8e8]: Agent 中台
+        - generic [ref=f8e9]: Foundation Console
+    - menubar [ref=f8e10]:
+      - listitem [ref=f8e11]:
+        - generic [ref=f8e12]: 能力目录
+        - list [ref=f8e13]:
+          - menuitem "Prompt 管理" [ref=f8e14] [cursor=pointer]
+          - menuitem "工具管理" [ref=f8e21] [cursor=pointer]
+      - listitem [ref=f8e26]:
+        - generic [ref=f8e27]: 运行
+        - list [ref=f8e28]:
+          - menuitem "发布与回滚" [ref=f8e29] [cursor=pointer]
+  - generic [ref=f8e34]:
+    - generic [ref=f8e36]:
+      - generic [ref=f8e37]: run-reader
+      - button "退出" [ref=f8e38] [cursor=pointer]
+    - main [ref=f8e40]

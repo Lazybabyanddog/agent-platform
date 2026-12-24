@@ -1,0 +1,34 @@
+- generic [ref=f7e3]:
+  - complementary [ref=f7e4]:
+    - generic [ref=f7e5]:
+      - generic [ref=f7e6]: AP
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]: Agent 中台
+        - generic [ref=f7e9]: Foundation Console
+    - menubar [ref=f7e10]:
+      - listitem [ref=f7e11]:
+        - generic [ref=f7e12]: 工作台
+        - list [ref=f7e13]:
+          - menuitem "工作台" [ref=f7e14] [cursor=pointer]
+      - listitem [ref=f7e21]:
+        - generic [ref=f7e22]: 能力目录
+        - list [ref=f7e23]:
+          - menuitem "Agent 列表" [ref=f7e24] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f7e29] [cursor=pointer]
+          - menuitem "工具管理" [ref=f7e36] [cursor=pointer]
+          - menuitem "模型配置" [ref=f7e41] [cursor=pointer]
+      - listitem [ref=f7e47]:
+        - generic [ref=f7e48]: 运行
+        - list [ref=f7e49]:
+          - menuitem "运行管理" [ref=f7e50] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f7e55] [cursor=pointer]
+          - menuitem "调试台" [ref=f7e60] [cursor=pointer]
+      - listitem [ref=f7e65]:
+        - generic [ref=f7e66]: 可观测性
+        - list [ref=f7e67]:
+          - menuitem "监控中心" [ref=f7e68] [cursor=pointer]
+  - generic [ref=f7e73]:
+    - generic [ref=f7e75]:
+      - generic [ref=f7e76]: 成员
+      - button "退出" [ref=f7e77] [cursor=pointer]
+    - main [ref=f7e79]

@@ -1,0 +1,20 @@
+- main [ref=f5e4]:
+  - generic [ref=f5e7]:
+    - generic [ref=f5e8]:
+      - generic [ref=f5e9]: AP
+      - generic [ref=f5e10]:
+        - generic [ref=f5e11]: Agent 中台
+        - generic [ref=f5e12]: 登录后进入控制台
+    - generic [ref=f5e13]:
+      - generic [ref=f5e14]:
+        - generic [ref=f5e15]: 租户编码
+        - textbox "租户编码" [ref=f5e19]:
+          - /placeholder: 例如 default
+      - generic [ref=f5e20]:
+        - generic [ref=f5e21]: 邮箱
+        - textbox "邮箱" [ref=f5e25]:
+          - /placeholder: admin@example.com
+      - generic [ref=f5e26]:
+        - generic [ref=f5e27]: 密码
+        - textbox "密码" [ref=f5e31]
+      - button "登录" [ref=f5e32] [cursor=pointer]

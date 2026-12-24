@@ -1,0 +1,302 @@
+- generic [ref=e34]:
+  - complementary [ref=e35]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: AP
+      - generic [ref=e38]:
+        - generic [ref=e39]: Agent 中台
+        - generic [ref=e40]: Foundation Console
+    - menubar [ref=e41]:
+      - listitem [ref=e42]:
+        - generic [ref=e43]: 能力目录
+        - list [ref=e44]:
+          - menuitem "Agent 列表" [ref=e45] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=e50] [cursor=pointer]
+          - menuitem "工具管理" [ref=e57] [cursor=pointer]
+          - menuitem "模型配置" [ref=e62] [cursor=pointer]
+          - menuitem "凭据管理" [ref=e68] [cursor=pointer]
+      - listitem [ref=e73]:
+        - generic [ref=e74]: 运行
+        - list [ref=e75]:
+          - menuitem "运行管理" [ref=e76] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=e81] [cursor=pointer]
+          - menuitem "调试台" [ref=e86] [cursor=pointer]
+  - generic [ref=e91]:
+    - generic [ref=e92]:
+      - generic [ref=e93]: 运行管理
+      - generic [ref=e99]:
+        - generic [ref=e100]: admin
+        - button "退出" [ref=e101] [cursor=pointer]
+    - main [ref=e103]:
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - heading "运行管理" [level=2] [ref=e106]
+          - generic [ref=e107]:
+            - generic [ref=e109]:
+              - generic [ref=e110]:
+                - combobox [ref=e112]
+                - generic [ref=e113]: 全部 Agent
+              - generic [ref=e115] [cursor=pointer]
+            - generic [ref=e119] [cursor=pointer]:
+              - generic:
+                - combobox [ref=e121]
+                - generic [ref=e122]: 全部状态
+            - generic [ref=e128] [cursor=pointer]:
+              - generic:
+                - combobox [ref=e130]
+                - generic [ref=e131]: 全部种类
+            - button "刷新" [ref=e136] [cursor=pointer]
+        - generic [ref=e139]:
+          - generic [ref=e140]:
+            - generic [ref=e141]: 运行任务
+            - generic [ref=e142]: 按开始时间倒序
+          - generic [ref=e144]:
+            - table [ref=e146]:
+              - rowgroup [ref=e155]:
+                - row [ref=e156]:
+                  - columnheader "运行" [ref=e157]
+                  - columnheader "Agent" [ref=e159]
+                  - columnheader "环境 / 种类" [ref=e161]
+                  - columnheader "状态" [ref=e163]
+                  - columnheader "耗时" [ref=e165]
+                  - columnheader "开始时间" [ref=e167]
+                  - columnheader "操作" [ref=e169]
+            - table [ref=e175]:
+              - rowgroup [ref=e184]:
+                - row [ref=e185] [cursor=pointer]:
+                  - cell "01a255e5…8f8b 01a255e5-6b67-7000-b02b-d833f7617e68" [ref=e186]:
+                    - generic [ref=e187]:
+                      - text: 01a255e5…8f8b
+                      - generic [ref=e188]: 01a255e5-6b67-7000-b02b-d833f7617e68
+                  - cell "weather_code · 天气助手" [ref=e189]
+                  - cell "DEV 正式" [ref=e191]:
+                    - generic [ref=e192]:
+                      - generic [ref=e193]: DEV
+                      - generic [ref=e195]: 正式
+                  - cell "成功" [ref=e197]
+                  - cell "2.8s" [ref=e201]
+                  - cell "2026/12/8 21:43:49" [ref=e203]
+                  - cell [ref=e205]:
+                    - button "详情" [ref=e207]
+                - row [ref=e209] [cursor=pointer]:
+                  - cell "01a255a3…2a36 01a255a3-9bcd-7000-b2cc-555a84bf4031" [ref=e210]:
+                    - generic [ref=e211]:
+                      - text: 01a255a3…2a36
+                      - generic [ref=e212]: 01a255a3-9bcd-7000-b2cc-555a84bf4031
+                  - cell "weather_code · 天气助手" [ref=e213]
+                  - cell "DEV 正式" [ref=e215]:
+                    - generic [ref=e216]:
+                      - generic [ref=e217]: DEV
+                      - generic [ref=e219]: 正式
+                  - cell "已取消" [ref=e221]
+                  - cell "29ms" [ref=e225]
+                  - cell "2026/12/8 20:31:55" [ref=e227]
+                  - cell [ref=e229]:
+                    - button "详情" [ref=e231]
+                - row [ref=e233] [cursor=pointer]:
+                  - cell "01a255a3…6df4 01a255a3-9571-7000-ac00-5f6e5ab9ab05" [ref=e234]:
+                    - generic [ref=e235]:
+                      - text: 01a255a3…6df4
+                      - generic [ref=e236]: 01a255a3-9571-7000-ac00-5f6e5ab9ab05
+                  - cell "weather_code · 天气助手" [ref=e237]
+                  - cell "DEV 正式" [ref=e239]:
+                    - generic [ref=e240]:
+                      - generic [ref=e241]: DEV
+                      - generic [ref=e243]: 正式
+                  - cell "成功" [ref=e245]
+                  - cell "879ms" [ref=e249]
+                  - cell "2026/12/8 20:31:54" [ref=e251]
+                  - cell [ref=e253]:
+                    - button "详情" [ref=e255]
+                - row [ref=e257] [cursor=pointer]:
+                  - cell "01a255a3…9758 01a255a3-16e7-7000-8db1-6e3f497d24fb" [ref=e258]:
+                    - generic [ref=e259]:
+                      - text: 01a255a3…9758
+                      - generic [ref=e260]: 01a255a3-16e7-7000-8db1-6e3f497d24fb
+                  - cell "weather_code · 天气助手" [ref=e261]
+                  - cell "DEV 正式" [ref=e263]:
+                    - generic [ref=e264]:
+                      - generic [ref=e265]: DEV
+                      - generic [ref=e267]: 正式
+                  - cell "已取消" [ref=e269]
+                  - cell "28ms" [ref=e273]
+                  - cell "2026/12/8 20:31:21" [ref=e275]
+                  - cell [ref=e277]:
+                    - button "详情" [ref=e279]
+                - row [ref=e281] [cursor=pointer]:
+                  - cell "01a255a3…04c7 01a255a3-0632-7000-9bef-7266e4b97058" [ref=e282]:
+                    - generic [ref=e283]:
+                      - text: 01a255a3…04c7
+                      - generic [ref=e284]: 01a255a3-0632-7000-9bef-7266e4b97058
+                  - cell "weather_code · 天气助手" [ref=e285]
+                  - cell "DEV 正式" [ref=e287]:
+                    - generic [ref=e288]:
+                      - generic [ref=e289]: DEV
+                      - generic [ref=e291]: 正式
+                  - cell "成功" [ref=e293]
+                  - cell "3.1s" [ref=e297]
+                  - cell "2026/12/8 20:31:17" [ref=e299]
+                  - cell [ref=e301]:
+                    - button "详情" [ref=e303]
+                - row [ref=e305] [cursor=pointer]:
+                  - cell "01a255a1…265c 01a255a1-919e-7000-8eb5-b2b7dfadb572" [ref=e306]:
+                    - generic [ref=e307]:
+                      - text: 01a255a1…265c
+                      - generic [ref=e308]: 01a255a1-919e-7000-8eb5-b2b7dfadb572
+                  - cell "weather_code · 天气助手" [ref=e309]
+                  - cell "DEV 正式" [ref=e311]:
+                    - generic [ref=e312]:
+                      - generic [ref=e313]: DEV
+                      - generic [ref=e315]: 正式
+                  - cell "成功" [ref=e317]
+                  - cell "827ms" [ref=e321]
+                  - cell "2026/12/8 20:29:42" [ref=e323]
+                  - cell [ref=e325]:
+                    - button "详情" [ref=e327]
+                - row [ref=e329] [cursor=pointer]:
+                  - cell "01a255a1…7e61 01a255a1-69e2-7000-8603-0e46019d94e1" [ref=e330]:
+                    - generic [ref=e331]:
+                      - text: 01a255a1…7e61
+                      - generic [ref=e332]: 01a255a1-69e2-7000-8603-0e46019d94e1
+                  - cell "weather_code · 天气助手" [ref=e333]
+                  - cell "DEV 正式" [ref=e335]:
+                    - generic [ref=e336]:
+                      - generic [ref=e337]: DEV
+                      - generic [ref=e339]: 正式
+                  - cell "已取消" [ref=e341]
+                  - cell "21ms" [ref=e345]
+                  - cell "2026/12/8 20:29:31" [ref=e347]
+                  - cell [ref=e349]:
+                    - button "详情" [ref=e351]
+                - row [ref=e353] [cursor=pointer]:
+                  - cell "01a255a1…4179 01a255a1-6386-7000-81d8-37ce14471b44" [ref=e354]:
+                    - generic [ref=e355]:
+                      - text: 01a255a1…4179
+                      - generic [ref=e356]: 01a255a1-6386-7000-81d8-37ce14471b44
+                  - cell "weather_code · 天气助手" [ref=e357]
+                  - cell "DEV 正式" [ref=e359]:
+                    - generic [ref=e360]:
+                      - generic [ref=e361]: DEV
+                      - generic [ref=e363]: 正式
+                  - cell "成功" [ref=e365]
+                  - cell "942ms" [ref=e369]
+                  - cell "2026/12/8 20:29:30" [ref=e371]
+                  - cell [ref=e373]:
+                    - button "详情" [ref=e375]
+                - row [ref=e377] [cursor=pointer]:
+                  - cell "01a255a0…9a52 01a255a0-fbb8-7000-85c4-7960e0046f97" [ref=e378]:
+                    - generic [ref=e379]:
+                      - text: 01a255a0…9a52
+                      - generic [ref=e380]: 01a255a0-fbb8-7000-85c4-7960e0046f97
+                  - cell "weather_code · 天气助手" [ref=e381]
+                  - cell "DEV 正式" [ref=e383]:
+                    - generic [ref=e384]:
+                      - generic [ref=e385]: DEV
+                      - generic [ref=e387]: 正式
+                  - cell "成功" [ref=e389]
+                  - cell "821ms" [ref=e393]
+                  - cell "2026/12/8 20:29:04" [ref=e395]
+                  - cell [ref=e397]:
+                    - button "详情" [ref=e399]
+                - row [ref=e401] [cursor=pointer]:
+                  - cell "01a255a0…b66a 01a255a0-e3b3-7000-a09b-3a6433611c14" [ref=e402]:
+                    - generic [ref=e403]:
+                      - text: 01a255a0…b66a
+                      - generic [ref=e404]: 01a255a0-e3b3-7000-a09b-3a6433611c14
+                  - cell "weather_code · 天气助手" [ref=e405]
+                  - cell "DEV 正式" [ref=e407]:
+                    - generic [ref=e408]:
+                      - generic [ref=e409]: DEV
+                      - generic [ref=e411]: 正式
+                  - cell "成功" [ref=e413]
+                  - cell "3.9s" [ref=e417]
+                  - cell "2026/12/8 20:28:57" [ref=e419]
+                  - cell [ref=e421]:
+                    - button "详情" [ref=e423]
+                - row [ref=e425] [cursor=pointer]:
+                  - cell "01a21017…6a86 01a21017-33bf-7000-9e35-310d5eaf6ea5" [ref=e426]:
+                    - generic [ref=e427]:
+                      - text: 01a21017…6a86
+                      - generic [ref=e428]: 01a21017-33bf-7000-9e35-310d5eaf6ea5
+                  - cell "01a21017…9901" [ref=e429]
+                  - cell "DEV 正式" [ref=e431]:
+                    - generic [ref=e432]:
+                      - generic [ref=e433]: DEV
+                      - generic [ref=e435]: 正式
+                  - cell "成功" [ref=e437]
+                  - cell "1.4s" [ref=e441]
+                  - cell "2026/11/25 08:24:45" [ref=e443]
+                  - cell [ref=e445]:
+                    - button "详情" [ref=e447]
+                - row [ref=e449] [cursor=pointer]:
+                  - cell "01a21016…60b1 01a21016-5d0b-7000-8aa2-a58db290f9fa" [ref=e450]:
+                    - generic [ref=e451]:
+                      - text: 01a21016…60b1
+                      - generic [ref=e452]: 01a21016-5d0b-7000-8aa2-a58db290f9fa
+                  - cell "weather_code · 天气助手" [ref=e453]
+                  - cell "DEV 正式" [ref=e455]:
+                    - generic [ref=e456]:
+                      - generic [ref=e457]: DEV
+                      - generic [ref=e459]: 正式
+                  - cell "失败" [ref=e461]
+                  - cell "8.7s" [ref=e465]
+                  - cell "2026/11/25 08:23:50" [ref=e467]
+                  - cell [ref=e469]:
+                    - button "详情" [ref=e471]
+                - row [ref=e473] [cursor=pointer]:
+                  - cell "01a21014…5281 01a21014-2616-7000-b2c0-095deec9edab" [ref=e474]:
+                    - generic [ref=e475]:
+                      - text: 01a21014…5281
+                      - generic [ref=e476]: 01a21014-2616-7000-b2c0-095deec9edab
+                  - cell "01a21013…2259" [ref=e477]
+                  - cell "DEV 预览" [ref=e479]:
+                    - generic [ref=e480]:
+                      - generic [ref=e481]: DEV
+                      - generic [ref=e483]: 预览
+                  - cell "成功" [ref=e485]
+                  - cell "1.0s" [ref=e489]
+                  - cell "2026/11/25 08:21:25" [ref=e491]
+                  - cell [ref=e493]:
+                    - button "详情" [ref=e495]
+                - row [ref=e497] [cursor=pointer]:
+                  - cell "01a20e29…efc2 01a20e29-f44b-7000-9884-0936174af42f" [ref=e498]:
+                    - generic [ref=e499]:
+                      - text: 01a20e29…efc2
+                      - generic [ref=e500]: 01a20e29-f44b-7000-9884-0936174af42f
+                  - cell "weather_code · 天气助手" [ref=e501]
+                  - cell "DEV 预览" [ref=e503]:
+                    - generic [ref=e504]:
+                      - generic [ref=e505]: DEV
+                      - generic [ref=e507]: 预览
+                  - cell "成功" [ref=e509]
+                  - cell "7.8s" [ref=e513]
+                  - cell "2026/11/24 23:26:00" [ref=e515]
+                  - cell [ref=e517]:
+                    - button "详情" [ref=e519]
+                - row [ref=e521] [cursor=pointer]:
+                  - cell "01a20e23…5133 01a20e23-cffc-7000-841b-d6922bc0900a" [ref=e522]:
+                    - generic [ref=e523]:
+                      - text: 01a20e23…5133
+                      - generic [ref=e524]: 01a20e23-cffc-7000-841b-d6922bc0900a
+                  - cell "weather_code · 天气助手" [ref=e525]
+                  - cell "DEV 预览" [ref=e527]:
+                    - generic [ref=e528]:
+                      - generic [ref=e529]: DEV
+                      - generic [ref=e531]: 预览
+                  - cell "成功" [ref=e533]
+                  - cell "10.9s" [ref=e537]
+                  - cell "2026/11/24 23:19:17" [ref=e539]
+                  - cell [ref=e541]:
+                    - button "详情" [ref=e543]
+          - generic [ref=e546]:
+            - generic [ref=e547]: Total 15
+            - generic [ref=e550] [cursor=pointer]:
+              - generic:
+                - combobox [ref=e552]
+                - generic [ref=e553]: 20/page
+            - button "Go to previous page" [disabled] [ref=e558]
+            - list [ref=e559]:
+              - listitem "page 1" [ref=e560]: "1"
+            - button "Go to next page" [disabled] [ref=e561]
+            - generic [ref=e562]:
+              - generic [ref=e563]: Go to
+              - spinbutton "Page" [ref=e566]: "1"

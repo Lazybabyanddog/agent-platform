@@ -1,0 +1,184 @@
+- generic [ref=f1e3]:
+  - complementary [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - generic [ref=f1e6]: AP
+      - generic [ref=f1e7]:
+        - generic [ref=f1e8]: Agent 中台
+        - generic [ref=f1e9]: Foundation Console
+    - menubar [ref=f1e10]:
+      - menuitem "Agent 列表" [ref=f1e11] [cursor=pointer]
+      - menuitem "Prompt 管理" [ref=f1e12] [cursor=pointer]
+      - menuitem "工具管理" [ref=f1e13] [cursor=pointer]
+      - menuitem "模型配置" [ref=f1e14] [cursor=pointer]
+      - menuitem "凭据管理" [ref=f1e15] [cursor=pointer]
+      - menuitem "发布与回滚" [ref=f1e16] [cursor=pointer]
+      - menuitem "调试台" [ref=f1e17] [cursor=pointer]
+  - generic [ref=f1e18]:
+    - generic [ref=f1e19]:
+      - generic [ref=f1e20]:
+        - generic [ref=f1e27]: 工具详情
+        - generic [ref=f1e21]: trace 01a21009…1ac106
+      - generic [ref=f1e22]:
+        - generic [ref=f1e23]: admin
+        - button "退出" [ref=f1e24] [cursor=pointer]
+    - main [ref=f1e26]:
+      - generic [ref=f1e28]:
+        - generic [ref=f1e30]:
+          - generic [ref=f1e31]:
+            - button "Back Back" [ref=f1e32] [cursor=pointer]:
+              - generic "Back" [ref=f1e33]
+              - generic [ref=f1e38]: Back
+            - separator [ref=f1e39]
+            - generic [ref=f1e40]:
+              - text: 验证契约工具
+              - generic [ref=f1e41]: verify_contract_tool
+              - generic [ref=f1e43]: HTTP
+          - generic [ref=f1e46]:
+            - generic [ref=f1e47]: 启用中
+            - generic [ref=f1e49]:
+              - switch [checked]
+              - generic [ref=f1e50] [cursor=pointer]: 启用
+            - button "授权给 Agent" [ref=f1e55] [cursor=pointer]
+            - button "刷新" [ref=f1e57] [cursor=pointer]
+        - table [ref=f1e63]:
+          - rowgroup [ref=f1e64]:
+            - row [ref=f1e65]:
+              - cell "风险等级 READ_ONLY" [ref=f1e66]:
+                - text: 风险等级
+                - generic [ref=f1e67]: READ_ONLY
+              - cell "最新版本v1" [ref=f1e70]
+              - cell "授权状态 未授权" [ref=f1e71]:
+                - text: 授权状态
+                - generic [ref=f1e72]: 未授权
+              - cell "授权时间—" [ref=f1e75]
+            - row [ref=f1e76]:
+              - cell "用途描述 版本内 查询指定城市某日的天气状况" [ref=f1e77]:
+                - text: 用途描述
+                - generic [ref=f1e78]:
+                  - generic [ref=f1e79]: 版本内
+                  - text: 查询指定城市某日的天气状况
+              - cell "更新时间2026/11/25 08:09:27" [ref=f1e81]
+              - cell "授权人—" [ref=f1e82]:
+                - text: 授权人
+                - generic [ref=f1e83]: —
+        - alert [ref=f1e84]:
+          - generic [ref=f1e88]: 该工具尚未授权给本租户：Agent 无法绑定它，但契约仍可编辑并保存新版本。
+        - generic [ref=f1e90]:
+          - tablist [ref=f1e94]:
+            - tab "契约与版本" [selected] [ref=f1e96]
+            - tab "测试调用" [ref=f1e97]
+            - tab "调用记录" [ref=f1e98]
+          - tabpanel "契约与版本" [ref=f1e100]:
+            - generic [ref=f1e101]:
+              - generic [ref=f1e103]:
+                - generic [ref=f1e105]:
+                  - generic [ref=f1e106]: v1 契约
+                  - generic [ref=f1e107]:
+                    - generic [ref=f1e109] [cursor=pointer]:
+                      - generic:
+                        - combobox [ref=f1e111]
+                        - generic [ref=f1e112]: READ_ONLY
+                    - button "保存为新版本" [disabled] [ref=f1e117]
+                - generic [ref=f1e120]:
+                  - generic [ref=f1e121]:
+                    - generic [ref=f1e122]:
+                      - generic [ref=f1e123]: 用途描述
+                      - generic [ref=f1e125]:
+                        - textbox "用途描述" [ref=f1e126]:
+                          - /placeholder: 两处都为空时无法保存：模型靠这段描述判断何时使用该工具
+                          - text: 查询指定城市某日的天气状况
+                        - status "13 / 500 characters" [ref=f1e127]: 13 / 500
+                    - paragraph [ref=f1e128]: 版本内描述优先；留空则继承工具级描述，两处都为空时保存会被拒绝。
+                    - generic [ref=f1e129]:
+                      - generic [ref=f1e131]:
+                        - generic [ref=f1e132]: 请求方法
+                        - generic [ref=f1e135] [cursor=pointer]:
+                          - generic:
+                            - combobox "请求方法" [ref=f1e137]
+                            - generic [ref=f1e138]: POST
+                      - generic [ref=f1e144]:
+                        - generic [ref=f1e145]: 请求地址
+                        - textbox "请求地址" [ref=f1e149]:
+                          - /placeholder: https://api.example.com/v1/action
+                          - text: https://api.example.com/weather
+                    - generic [ref=f1e150]:
+                      - generic [ref=f1e152]:
+                        - generic [ref=f1e153]: 超时（秒）
+                        - generic [ref=f1e155]:
+                          - button "decrease number" [ref=f1e156] [cursor=pointer]
+                          - button "increase number" [ref=f1e160] [cursor=pointer]
+                          - spinbutton "超时（秒）" [ref=f1e166]: "15"
+                      - generic [ref=f1e168]:
+                        - generic [ref=f1e169]: 鉴权方式
+                        - generic [ref=f1e172] [cursor=pointer]:
+                          - generic:
+                            - combobox "鉴权方式" [ref=f1e174]
+                            - generic [ref=f1e175]: 无鉴权
+                    - generic [ref=f1e180]:
+                      - generic [ref=f1e181]: 请求头
+                      - textbox "请求头" [ref=f1e184]:
+                        - /placeholder: "{\"X-Trace\": \"demo\"}"
+                        - text: "{}"
+                    - generic [ref=f1e185]:
+                      - generic [ref=f1e186]: 入参 Schema
+                      - textbox "入参 Schema" [ref=f1e189]:
+                        - /placeholder: "{\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}"
+                        - text: "{ \"type\": \"object\", \"required\": [ \"city\", \"date\" ], \"properties\": { \"city\": { \"type\": \"string\" }, \"date\": { \"type\": \"string\" } } }"
+                    - generic [ref=f1e190]:
+                      - generic [ref=f1e191]: 出参 Schema
+                      - textbox "出参 Schema" [ref=f1e194]:
+                        - /placeholder: 可选；JSON Schema 对象
+                    - generic [ref=f1e195]:
+                      - generic [ref=f1e196]:
+                        - generic [ref=f1e197]: 模型可见入参契约
+                        - generic [ref=f1e198]: 参数结构随「入参 Schema」同步，这里只补说明、标题与格式
+                      - paragraph [ref=f1e199]: 说明与格式写进 model_schema 供模型构造参数，校验仍按「入参 Schema」；两者结构由页面保证一致，不会出现模型按 A 构造、校验按 B 拒绝。
+                      - generic [ref=f1e200]:
+                        - generic [ref=f1e201]:
+                          - generic [ref=f1e202]:
+                            - generic [ref=f1e203]: city
+                            - generic [ref=f1e204]: string
+                            - generic [ref=f1e206]: 必填
+                          - textbox "模型读到的说明，如：城市名，如 武汉" [ref=f1e210]: 城市名，如 武汉
+                          - generic [ref=f1e211]:
+                            - textbox "标题（可选）" [ref=f1e215]
+                            - textbox "格式，如 date（可选）" [ref=f1e219]
+                        - generic [ref=f1e220]:
+                          - generic [ref=f1e221]:
+                            - generic [ref=f1e222]: date
+                            - generic [ref=f1e223]: string
+                            - generic [ref=f1e225]: 必填
+                          - textbox "模型读到的说明，如：城市名，如 武汉" [ref=f1e229]: 要查询的日期，YYYY-MM-DD
+                          - generic [ref=f1e230]:
+                            - textbox "标题（可选）" [ref=f1e234]
+                            - textbox "格式，如 date（可选）" [ref=f1e238]: date
+                    - generic [ref=f1e239]:
+                      - generic [ref=f1e240]: 业务终态
+                      - generic [ref=f1e243]:
+                        - generic:
+                          - combobox "业务终态" [ref=f1e245]
+                          - generic [ref=f1e246]: 输入返回值后回车，如 no_data
+                        - generic [ref=f1e248] [cursor=pointer]
+                    - paragraph [ref=f1e251]: "命中条件：工具调用成功、且返回体 `status` 等于这里声明的值；命中后本步结束并直接回复，不再让模型重试。失败与待补全的返回不算终态。"
+                  - paragraph [ref=f1e252]: 请求方法、请求地址、超时、请求头与鉴权会写入版本快照；保存后生成不可变版本。
+              - generic [ref=f1e254]:
+                - generic [ref=f1e256]:
+                  - generic [ref=f1e257]: 版本历史
+                  - generic [ref=f1e258]: 1 个版本
+                - generic [ref=f1e259]:
+                  - generic [ref=f1e261]:
+                    - table [ref=f1e263]:
+                      - rowgroup [ref=f1e269]:
+                        - row [ref=f1e270]:
+                          - columnheader "版本" [ref=f1e271]
+                          - columnheader "风险" [ref=f1e273]
+                          - columnheader "保存时间" [ref=f1e275]
+                          - columnheader "配置指纹" [ref=f1e277]
+                    - table [ref=f1e283]:
+                      - rowgroup [ref=f1e289]:
+                        - row [ref=f1e290]:
+                          - cell "v1" [ref=f1e291]
+                          - cell "READ_ONLY" [ref=f1e293]
+                          - cell "2026/11/25 08:09:27" [ref=f1e297]
+                          - cell "d13f09ee24" [ref=f1e299]
+                  - paragraph [ref=f1e301]: 选择任一版本查看契约；修改后保存会生成新版本，历史版本不可变。

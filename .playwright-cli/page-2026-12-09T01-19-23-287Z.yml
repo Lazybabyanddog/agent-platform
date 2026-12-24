@@ -1,0 +1,82 @@
+- generic [ref=f4e3]:
+  - complementary [ref=f4e4]:
+    - generic [ref=f4e5]:
+      - generic [ref=f4e6]: AP
+      - generic [ref=f4e7]:
+        - generic [ref=f4e8]: Agent 中台
+        - generic [ref=f4e9]: Foundation Console
+    - menubar [ref=f4e10]:
+      - listitem [ref=f4e11]:
+        - generic [ref=f4e12]: 工作台
+        - list [ref=f4e13]:
+          - menuitem "工作台" [ref=f4e14] [cursor=pointer]
+      - listitem [ref=f4e21]:
+        - generic [ref=f4e22]: 能力目录
+        - list [ref=f4e23]:
+          - menuitem "Agent 列表" [ref=f4e24] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f4e29] [cursor=pointer]
+          - menuitem "工具管理" [ref=f4e36] [cursor=pointer]
+          - menuitem "模型配置" [ref=f4e41] [cursor=pointer]
+      - listitem [ref=f4e47]:
+        - generic [ref=f4e48]: 运行
+        - list [ref=f4e49]:
+          - menuitem "运行管理" [ref=f4e50] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f4e55] [cursor=pointer]
+          - menuitem "调试台" [ref=f4e60] [cursor=pointer]
+      - listitem [ref=f4e65]:
+        - generic [ref=f4e66]: 可观测性
+        - list [ref=f4e67]:
+          - menuitem "监控中心" [ref=f4e68] [cursor=pointer]
+  - generic [ref=f4e73]:
+    - generic [ref=f4e74]:
+      - generic [ref=f4e75]: 监控中心
+      - generic [ref=f4e81]:
+        - generic [ref=f4e82]: 成员
+        - button "退出" [ref=f4e83] [cursor=pointer]
+    - main [ref=f4e85]:
+      - generic [ref=f4e86]:
+        - generic [ref=f4e87]:
+          - generic [ref=f4e88]:
+            - heading "监控中心" [level=1] [ref=f4e89]
+            - paragraph [ref=f4e90]: 耗时、异常与单次运行的节点追踪
+          - generic [ref=f4e91]:
+            - radiogroup "radio-group" [ref=f4e92]:
+              - generic [ref=f4e93]:
+                - radio "最近 24 小时" [checked] [ref=f4e94]
+                - generic [ref=f4e95] [cursor=pointer]: 最近 24 小时
+              - generic [ref=f4e96]:
+                - radio "最近 7 天" [ref=f4e97]
+                - generic [ref=f4e98] [cursor=pointer]: 最近 7 天
+            - button "刷新" [disabled]
+        - generic [ref=f4e99]:
+          - article [ref=f4e100]:
+            - generic [ref=f4e101]: 平均耗时
+            - strong [ref=f4e102]: —
+            - generic [ref=f4e103]: P50 — · P95 —
+          - article [ref=f4e104]:
+            - generic [ref=f4e105]: 失败运行
+            - strong [ref=f4e106]: "0"
+            - generic [ref=f4e107]: 失败率 — · 终态 0
+          - article [ref=f4e108]:
+            - generic [ref=f4e109]: 模型调用
+            - strong [ref=f4e110]: "0"
+            - generic [ref=f4e111]: 成功率 —
+          - article [ref=f4e112]:
+            - generic [ref=f4e113]: Token 消耗
+            - strong [ref=f4e114]: "0"
+            - generic [ref=f4e115]: 输入 0 · 输出 0
+        - generic [ref=f4e116]:
+          - article [ref=f4e117]:
+            - generic [ref=f4e119]:
+              - heading "耗时分布" [level=2] [ref=f4e120]
+              - paragraph [ref=f4e121]: 按小时的 P50 / P95 耗时
+            - generic [ref=f4e122]: 该窗口内没有已结束的运行
+          - article [ref=f4e124]:
+            - generic [ref=f4e126]:
+              - heading "异常类型分布" [level=2] [ref=f4e127]
+              - paragraph [ref=f4e128]: 失败运行与失败工具调用的错误分类
+            - generic [ref=f4e129]: 窗口内无异常
+        - article [ref=f4e131]:
+          - generic [ref=f4e133]:
+            - heading "节点执行追踪" [level=2] [ref=f4e134]
+            - paragraph [ref=f4e135]: 最近一次结束的运行

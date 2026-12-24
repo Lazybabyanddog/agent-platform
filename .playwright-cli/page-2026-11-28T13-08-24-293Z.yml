@@ -1,0 +1,84 @@
+- generic [ref=f7e3]:
+  - complementary [ref=f7e4]:
+    - generic [ref=f7e5]:
+      - generic [ref=f7e6]: AP
+      - generic [ref=f7e7]:
+        - generic [ref=f7e8]: Agent 中台
+        - generic [ref=f7e9]: Foundation Console
+    - menubar [ref=f7e10]:
+      - listitem [ref=f7e11]:
+        - generic [ref=f7e12]: 能力目录
+        - list [ref=f7e13]:
+          - menuitem "Prompt 管理" [ref=f7e14] [cursor=pointer]
+          - menuitem "工具管理" [ref=f7e21] [cursor=pointer]
+      - listitem [ref=f7e26]:
+        - generic [ref=f7e27]: 运行
+        - list [ref=f7e28]:
+          - menuitem "发布与回滚" [ref=f7e29] [cursor=pointer]
+  - generic [ref=f7e34]:
+    - generic [ref=f7e35]:
+      - generic [ref=f7e36]: 发布与回滚
+      - generic [ref=f7e42]:
+        - generic [ref=f7e43]: run-reader
+        - button "退出" [ref=f7e44] [cursor=pointer]
+    - main [ref=f7e46]:
+      - generic [ref=f7e47]:
+        - generic [ref=f7e48]:
+          - heading "发布与回滚" [level=2] [ref=f7e49]
+          - generic [ref=f7e50]:
+            - generic [ref=f7e52] [cursor=pointer]:
+              - generic:
+                - combobox [ref=f7e54]
+                - generic [ref=f7e55]: 选择 Agent
+            - button "刷新" [disabled]
+        - radiogroup "radio-group" [ref=f7e60]:
+          - generic [ref=f7e61]:
+            - radio "DEV" [checked] [ref=f7e62]
+            - generic [ref=f7e63] [cursor=pointer]: DEV
+          - generic [ref=f7e64]:
+            - radio "TEST" [ref=f7e65]
+            - generic [ref=f7e66] [cursor=pointer]: TEST
+          - generic [ref=f7e67]:
+            - radio "PROD" [ref=f7e68]
+            - generic [ref=f7e69] [cursor=pointer]: PROD
+        - generic [ref=f7e70]:
+          - generic [ref=f7e73] [cursor=pointer]:
+            - generic [ref=f7e74]: DEV
+            - generic [ref=f7e75]: 未发布
+          - generic [ref=f7e78] [cursor=pointer]:
+            - generic [ref=f7e79]: TEST
+            - generic [ref=f7e80]: 未发布
+          - generic [ref=f7e83] [cursor=pointer]:
+            - generic [ref=f7e84]: PROD
+            - generic [ref=f7e85]: 未发布
+        - generic [ref=f7e86]:
+          - generic [ref=f7e88]:
+            - generic [ref=f7e89]: 发布到 DEV
+            - generic [ref=f7e90]: 当前生效： 无
+          - generic [ref=f7e91]:
+            - generic [ref=f7e92]:
+              - generic [ref=f7e94] [cursor=pointer]:
+                - generic:
+                  - combobox [ref=f7e96]
+                  - generic [ref=f7e97]: 选择版本
+              - textbox "发布备注（可选）" [ref=f7e104]
+              - button "发布到 DEV" [disabled] [ref=f7e105]
+            - paragraph [ref=f7e107]: 该 Agent 还没有可发布版本。
+            - generic [ref=f7e109]:
+              - generic [ref=f7e110]: 发布前体检
+              - button "重新体检" [disabled] [ref=f7e111]
+        - generic [ref=f7e114]:
+          - generic [ref=f7e115]: DEV 发布历史
+          - generic [ref=f7e118]:
+            - table [ref=f7e120]:
+              - rowgroup [ref=f7e127]:
+                - row [ref=f7e128]:
+                  - columnheader "版本" [ref=f7e129]
+                  - columnheader "Release" [ref=f7e131]
+                  - columnheader "状态" [ref=f7e133]
+                  - columnheader "发布时间" [ref=f7e135]
+                  - columnheader "操作" [ref=f7e137]
+            - generic [ref=f7e142]:
+              - table:
+                - rowgroup
+              - generic [ref=f7e143]: No Data

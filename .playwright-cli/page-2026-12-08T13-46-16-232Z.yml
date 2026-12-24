@@ -1,0 +1,119 @@
+- generic [ref=f2e3]:
+  - complementary [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - generic [ref=f2e6]: AP
+      - generic [ref=f2e7]:
+        - generic [ref=f2e8]: Agent 中台
+        - generic [ref=f2e9]: Foundation Console
+    - menubar [ref=f2e10]:
+      - listitem [ref=f2e11]:
+        - generic [ref=f2e12]: 能力目录
+        - list [ref=f2e13]:
+          - menuitem "Agent 列表" [ref=f2e14] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f2e19] [cursor=pointer]
+          - menuitem "工具管理" [ref=f2e26] [cursor=pointer]
+          - menuitem "模型配置" [ref=f2e31] [cursor=pointer]
+          - menuitem "凭据管理" [ref=f2e37] [cursor=pointer]
+      - listitem [ref=f2e42]:
+        - generic [ref=f2e43]: 运行
+        - list [ref=f2e44]:
+          - menuitem "运行管理" [ref=f2e45] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f2e50] [cursor=pointer]
+          - menuitem "调试台" [ref=f2e55] [cursor=pointer]
+  - generic [ref=f2e60]:
+    - generic [ref=f2e61]:
+      - generic [ref=f2e62]: 运行详情
+      - generic [ref=f2e65]:
+        - generic [ref=f2e66]: admin
+        - button "退出" [ref=f2e67] [cursor=pointer]
+    - main [ref=f2e69]:
+      - generic [ref=f2e70]:
+        - generic [ref=f2e71]:
+          - generic [ref=f2e72]:
+            - button "← 运行列表" [ref=f2e73] [cursor=pointer]
+            - heading "运行详情" [level=2] [ref=f2e75]
+            - generic [ref=f2e107]: 成功
+            - generic [ref=f2e109]: 01a255e5…8f8b
+          - button "刷新" [ref=f2e110] [cursor=pointer]
+        - generic [ref=f2e113]:
+          - generic [ref=f2e114]:
+            - generic [ref=f2e115]: 任务信息
+            - generic [ref=f2e116]: 已结束
+          - table [ref=f2e119]:
+            - rowgroup [ref=f2e120]:
+              - row [ref=f2e121]:
+                - cell "运行 ID" [ref=f2e122]
+                - cell "01a255e5-6b7e-7000-880b-41b542208f8b" [ref=f2e123]
+                - cell "Trace" [ref=f2e124]
+                - cell "01a255e5-6b67-7000-b02b-d833f7617e68" [ref=f2e125]
+                - cell "Agent" [ref=f2e126]
+                - cell "01a20c38-2b53-7000-9c50-9ed3cbfa22c3" [ref=f2e127]
+              - row [ref=f2e128]:
+                - cell "环境" [ref=f2e129]
+                - cell "DEV" [ref=f2e130]
+                - cell "会话" [ref=f2e133]
+                - cell "—" [ref=f2e134]
+                - cell "耗时" [ref=f2e135]
+                - cell "2.8s" [ref=f2e136]
+              - row [ref=f2e137]:
+                - cell "开始时间" [ref=f2e138]
+                - cell "2026/12/8 21:43:49" [ref=f2e139]
+                - cell "结束时间" [ref=f2e140]
+                - cell "2026/12/8 21:43:52" [ref=f2e141]
+        - generic [ref=f2e143]:
+          - generic [ref=f2e144]: 输出
+          - generic [ref=f2e146]: 您好！请问您想查询哪个城市的天气呢？😊 您发送的日期是 **2026-12-08**（今天），请告诉我具体城市名称，我就可以为您查询当天的天气情况啦～
+        - generic [ref=f2e78]:
+          - generic [ref=f2e79]:
+            - generic [ref=f2e80]: 执行链路
+            - generic [ref=f2e81]: 按节点层级展示，展开节点可查看该节点下的模型与工具调用
+          - generic [ref=f2e82]:
+            - generic [ref=f2e147]:
+              - generic [ref=f2e148]: SUCCESS
+              - generic [ref=f2e150]: INVOKE · DEV
+              - generic [ref=f2e151]: 2 个节点 · 1 次调用
+              - generic [ref=f2e152]: 最慢 1178ms
+              - button "全部收起" [active] [ref=f2e154] [cursor=pointer]
+            - generic [ref=f2e156]:
+              - generic [ref=f2e157] [cursor=pointer]:
+                - generic [ref=f2e158]: "1"
+                - generic [ref=f2e159]: render
+                - generic [ref=f2e161]: SUCCESS
+                - generic [ref=f2e163]: 20ms
+                - generic [ref=f2e164]: 2026/12/8 21:43:50
+                - generic [ref=f2e165]: 0 次调用
+                - button "收起" [ref=f2e166]
+              - generic [ref=f2e168]:
+                - paragraph [ref=f2e188]: 该节点下没有记录到模型或工具调用
+                - generic [ref=f2e189]:
+                  - generic [ref=f2e190]: 节点输入摘要
+                  - generic [ref=f2e191]: "{ \"input\": { \"day\": { \"chars\": 10, \"digest\": \"a06142d961b7bc94ef5ba039980719fc9250cc47045d54947234fca7349cf36c\" } }, \"output\": { \"chars\": 0, \"digest\": \"12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126\" }, \"history\": { \"count\": 0, \"items\": [] }, \"messages\": { \"count\": 0, \"items\": [] }, \"used_steps\": 0, \"used_tokens\": \"***\" }"
+                  - generic [ref=f2e192]: 节点输出摘要
+                  - generic [ref=f2e193]: "{ \"history\": { \"count\": 0, \"items\": [] }, \"messages\": { \"count\": 2, \"items\": [ { \"role\": { \"chars\": 6, \"digest\": \"0dc8cd0a92280156c12ba5073f5049586727ba0bef2ff72099577bd332db18f5\" }, \"content\": { \"chars\": 14, \"digest\": \"9ffdc6a9ea89f11b11ac74326a5859b4f0e3544a0464c1714ce12d424b23d04e\" } }, { \"role\": { \"chars\": 4, \"digest\": \"3190d261d186aeead3a8deec202737c7775af5c8d455a9e5ba958c48b5fd3f59\" }, \"content\": { \"chars\": 10, \"digest\": \"a06142d961b7bc94ef5ba039980719fc9250cc47045d54947234fca7349cf36c\" } } ] }, \"runtime_context\": { \"role\": { \"chars\": 6, \"digest\": \"0dc8cd0a92280156c12ba5073f5049586727ba0bef2ff72099577bd332db18f5\" }, \"content\": { \"chars\": 44, \"digest\": \"4c7a8340947693928605755c4f17a6a965bbed78146892ac4085549103722281\" }, \"tool_calls\": { \"count\": 0, \"items\": [] } } }"
+            - generic [ref=f2e194]:
+              - generic [ref=f2e195] [cursor=pointer]:
+                - generic [ref=f2e196]: "2"
+                - generic [ref=f2e197]: llm
+                - generic [ref=f2e199]: SUCCESS
+                - generic [ref=f2e201]: 最慢节点
+                - generic [ref=f2e203]: 1205ms
+                - generic [ref=f2e204]: 2026/12/8 21:43:50
+                - generic [ref=f2e205]: 1 次调用
+                - button "收起" [ref=f2e206]
+              - generic [ref=f2e208]:
+                - generic [ref=f2e209]:
+                  - generic [ref=f2e210]:
+                    - generic [ref=f2e211]: 模型调用
+                    - generic [ref=f2e213]: deepseek-flash
+                    - generic [ref=f2e214]: SUCCESS
+                    - generic [ref=f2e216]: 最慢调用
+                    - generic [ref=f2e218]: 1178ms
+                    - button "详情" [ref=f2e219] [cursor=pointer]
+                  - generic [ref=f2e221]:
+                    - generic [ref=f2e222]: 工具卡 1
+                    - generic [ref=f2e223]: in 394 / out 91 tokens
+                - generic [ref=f2e224]:
+                  - generic [ref=f2e225]: 节点输入摘要
+                  - generic [ref=f2e226]: "{ \"input\": { \"day\": { \"chars\": 10, \"digest\": \"a06142d961b7bc94ef5ba039980719fc9250cc47045d54947234fca7349cf36c\" } }, \"output\": { \"chars\": 0, \"digest\": \"12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126\" }, \"history\": { \"count\": 0, \"items\": [] }, \"messages\": { \"count\": 2, \"items\": [ { \"role\": { \"chars\": 6, \"digest\": \"0dc8cd0a92280156c12ba5073f5049586727ba0bef2ff72099577bd332db18f5\" }, \"content\": { \"chars\": 14, \"digest\": \"9ffdc6a9ea89f11b11ac74326a5859b4f0e3544a0464c1714ce12d424b23d04e\" } }, { \"role\": { \"chars\": 4, \"digest\": \"3190d261d186aeead3a8deec202737c7775af5c8d455a9e5ba958c48b5fd3f59\" }, \"content\": { \"chars\": 10, \"digest\": \"a06142d961b7bc94ef5ba039980719fc9250cc47045d54947234fca7349cf36c\" } } ] }, \"used_steps\": 0, \"used_tokens\": \"***\", \"runtime_context\": { \"role\": { \"chars\": 6, \"digest\": \"0dc8cd0a92280156c12ba5073f5049586727ba0bef2ff72099577bd332db18f5\" }, \"content\": { \"chars\": 44, \"digest\": \"4c7a8340947693928605755c4f17a6a965bbed78146892ac4085549103722281\" }, \"tool_calls\": { \"count\": 0, \"items\": [] } } }"
+                  - generic [ref=f2e227]: 节点输出摘要
+                  - generic [ref=f2e228]: "{ \"output\": { \"chars\": 76, \"digest\": \"12461d00c4710ef77d36ad0d7a47d512921e6cc98c130010a5051cd57cddca84\" }, \"messages\": { \"count\": 3, \"items\": [ { \"role\": { \"chars\": 6, \"digest\": \"0dc8cd0a92280156c12ba5073f5049586727ba0bef2ff72099577bd332db18f5\" }, \"content\": { \"chars\": 14, \"digest\": \"9ffdc6a9ea89f11b11ac74326a5859b4f0e3544a0464c1714ce12d424b23d04e\" } }, { \"role\": { \"chars\": 4, \"digest\": \"3190d261d186aeead3a8deec202737c7775af5c8d455a9e5ba958c48b5fd3f59\" }, \"content\": { \"chars\": 10, \"digest\": \"a06142d961b7bc94ef5ba039980719fc9250cc47045d54947234fca7349cf36c\" } }, { \"role\": { \"chars\": 9, \"digest\": \"43f3a43f5a7fef31effcd812e256c8f245da366db65c225fcde611385a4df753\" }, \"content\": { \"chars\": 76, \"digest\": \"12461d00c4710ef77d36ad0d7a47d512921e6cc98c130010a5051cd57cddca84\" }, \"tool_calls\": { \"count\": 0, \"items\": [] }, \"tool_call_id\": null } ] }, \"used_steps\": 1, \"used_tokens\": \"***\" }"

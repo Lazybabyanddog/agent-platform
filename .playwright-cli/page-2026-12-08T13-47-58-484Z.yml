@@ -1,0 +1,27 @@
+- generic [ref=f5e3]:
+  - complementary [ref=f5e4]:
+    - generic [ref=f5e5]:
+      - generic [ref=f5e6]: AP
+      - generic [ref=f5e7]:
+        - generic [ref=f5e8]: Agent 中台
+        - generic [ref=f5e9]: Foundation Console
+    - menubar [ref=f5e10]:
+      - listitem [ref=f5e11]:
+        - generic [ref=f5e12]: 能力目录
+        - list [ref=f5e13]:
+          - menuitem "Agent 列表" [ref=f5e14] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f5e19] [cursor=pointer]
+          - menuitem "工具管理" [ref=f5e26] [cursor=pointer]
+          - menuitem "模型配置" [ref=f5e31] [cursor=pointer]
+          - menuitem "凭据管理" [ref=f5e37] [cursor=pointer]
+      - listitem [ref=f5e42]:
+        - generic [ref=f5e43]: 运行
+        - list [ref=f5e44]:
+          - menuitem "运行管理" [ref=f5e45] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f5e50] [cursor=pointer]
+          - menuitem "调试台" [ref=f5e55] [cursor=pointer]
+  - generic [ref=f5e60]:
+    - generic [ref=f5e62]:
+      - generic [ref=f5e63]: admin
+      - button "退出" [ref=f5e64] [cursor=pointer]
+    - main [ref=f5e66]

@@ -1,0 +1,326 @@
+- generic [ref=f4e1]:
+  - generic [ref=f4e3]:
+    - complementary [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - generic [ref=f4e6]: AP
+        - generic [ref=f4e7]:
+          - generic [ref=f4e8]: Agent 中台
+          - generic [ref=f4e9]: Foundation Console
+      - menubar [ref=f4e10]:
+        - listitem [ref=f4e11]:
+          - generic [ref=f4e12]: 能力目录
+          - list [ref=f4e13]:
+            - menuitem "Agent 列表" [ref=f4e14] [cursor=pointer]
+            - menuitem "Prompt 管理" [ref=f4e19] [cursor=pointer]
+            - menuitem "工具管理" [ref=f4e26] [cursor=pointer]
+            - menuitem "模型配置" [ref=f4e31] [cursor=pointer]
+            - menuitem "凭据管理" [ref=f4e37] [cursor=pointer]
+        - listitem [ref=f4e42]:
+          - generic [ref=f4e43]: 运行
+          - list [ref=f4e44]:
+            - menuitem "运行管理" [ref=f4e45] [cursor=pointer]
+            - menuitem "发布与回滚" [ref=f4e50] [cursor=pointer]
+            - menuitem "调试台" [ref=f4e55] [cursor=pointer]
+    - generic [ref=f4e60]:
+      - generic [ref=f4e61]:
+        - generic [ref=f4e67]: 运行管理
+        - generic [ref=f4e62]:
+          - generic [ref=f4e63]: admin
+          - button "退出" [ref=f4e64] [cursor=pointer]
+      - main [ref=f4e66]:
+        - generic [ref=f4e73]:
+          - generic [ref=f4e74]:
+            - heading "运行管理" [level=2] [ref=f4e75]
+            - generic [ref=f4e76]:
+              - generic [ref=f4e78]:
+                - generic [ref=f4e79]:
+                  - combobox [ref=f4e81]
+                  - generic [ref=f4e82]: 全部 Agent
+                - generic [ref=f4e84] [cursor=pointer]
+              - generic [ref=f4e88] [cursor=pointer]:
+                - generic:
+                  - combobox [ref=f4e90]
+                  - generic [ref=f4e91]: 全部状态
+              - generic [ref=f4e97] [cursor=pointer]:
+                - generic:
+                  - combobox [ref=f4e99]
+                  - generic [ref=f4e100]: 全部种类
+              - button "刷新" [ref=f4e105] [cursor=pointer]
+          - generic [ref=f4e108]:
+            - generic [ref=f4e109]:
+              - generic [ref=f4e110]: 运行任务
+              - generic [ref=f4e111]: 存在进行中的任务，列表每 5 秒自动刷新
+            - generic [ref=f4e113]:
+              - table [ref=f4e115]:
+                - rowgroup [ref=f4e123]:
+                  - row [ref=f4e124]:
+                    - columnheader "运行" [ref=f4e125]
+                    - columnheader "Agent" [ref=f4e127]
+                    - columnheader "状态" [ref=f4e129]
+                    - columnheader "环境 / 种类" [ref=f4e131]
+                    - columnheader "耗时" [ref=f4e133]
+                    - columnheader "操作" [ref=f4e135]
+              - table [ref=f4e141]:
+                - rowgroup [ref=f4e149]:
+                  - row [ref=f4e548] [cursor=pointer]:
+                    - cell "01a255e8…7a2a 2026/12/8 21:47:17" [ref=f4e151]:
+                      - generic [ref=f4e152]:
+                        - text: 01a255e8…7a2a
+                        - generic [ref=f4e153]: 2026/12/8 21:47:17
+                    - cell "weather_code · 天气助手" [ref=f4e154]
+                    - cell "待执行" [ref=f4e156]
+                    - cell "DEV 正式" [ref=f4e160]:
+                      - generic [ref=f4e161]:
+                        - generic [ref=f4e162]: DEV
+                        - generic [ref=f4e164]: 正式
+                    - cell "18.7s" [ref=f4e549]
+                    - cell [ref=f4e168]:
+                      - generic [ref=f4e169]:
+                        - button "详情" [ref=f4e170]
+                        - button "取消" [ref=f4e172]
+                  - row [ref=f4e174] [cursor=pointer]:
+                    - cell "01a255e8…6817 2026/12/8 21:47:00" [ref=f4e175]:
+                      - generic [ref=f4e176]:
+                        - text: 01a255e8…6817
+                        - generic [ref=f4e177]: 2026/12/8 21:47:00
+                    - cell "weather_code · 天气助手" [ref=f4e178]
+                    - cell "成功" [ref=f4e180]
+                    - cell "DEV 正式" [ref=f4e184]:
+                      - generic [ref=f4e185]:
+                        - generic [ref=f4e186]: DEV
+                        - generic [ref=f4e188]: 正式
+                    - cell "1.3s" [ref=f4e190]
+                    - cell [ref=f4e192]:
+                      - button "详情" [ref=f4e194]
+                  - row [ref=f4e196] [cursor=pointer]:
+                    - cell "01a255e5…8f8b 2026/12/8 21:43:49" [ref=f4e197]:
+                      - generic [ref=f4e198]:
+                        - text: 01a255e5…8f8b
+                        - generic [ref=f4e199]: 2026/12/8 21:43:49
+                    - cell "weather_code · 天气助手" [ref=f4e200]
+                    - cell "成功" [ref=f4e202]
+                    - cell "DEV 正式" [ref=f4e206]:
+                      - generic [ref=f4e207]:
+                        - generic [ref=f4e208]: DEV
+                        - generic [ref=f4e210]: 正式
+                    - cell "2.8s" [ref=f4e212]
+                    - cell [ref=f4e214]:
+                      - button "详情" [ref=f4e216]
+                  - row [ref=f4e218] [cursor=pointer]:
+                    - cell "01a255a3…2a36 2026/12/8 20:31:55" [ref=f4e219]:
+                      - generic [ref=f4e220]:
+                        - text: 01a255a3…2a36
+                        - generic [ref=f4e221]: 2026/12/8 20:31:55
+                    - cell "weather_code · 天气助手" [ref=f4e222]
+                    - cell "已取消" [ref=f4e224]
+                    - cell "DEV 正式" [ref=f4e228]:
+                      - generic [ref=f4e229]:
+                        - generic [ref=f4e230]: DEV
+                        - generic [ref=f4e232]: 正式
+                    - cell "29ms" [ref=f4e234]
+                    - cell [ref=f4e236]:
+                      - button "详情" [ref=f4e238]
+                  - row [ref=f4e240] [cursor=pointer]:
+                    - cell "01a255a3…6df4 2026/12/8 20:31:54" [ref=f4e241]:
+                      - generic [ref=f4e242]:
+                        - text: 01a255a3…6df4
+                        - generic [ref=f4e243]: 2026/12/8 20:31:54
+                    - cell "weather_code · 天气助手" [ref=f4e244]
+                    - cell "成功" [ref=f4e246]
+                    - cell "DEV 正式" [ref=f4e250]:
+                      - generic [ref=f4e251]:
+                        - generic [ref=f4e252]: DEV
+                        - generic [ref=f4e254]: 正式
+                    - cell "879ms" [ref=f4e256]
+                    - cell [ref=f4e258]:
+                      - button "详情" [ref=f4e260]
+                  - row [ref=f4e262] [cursor=pointer]:
+                    - cell "01a255a3…9758 2026/12/8 20:31:21" [ref=f4e263]:
+                      - generic [ref=f4e264]:
+                        - text: 01a255a3…9758
+                        - generic [ref=f4e265]: 2026/12/8 20:31:21
+                    - cell "weather_code · 天气助手" [ref=f4e266]
+                    - cell "已取消" [ref=f4e268]
+                    - cell "DEV 正式" [ref=f4e272]:
+                      - generic [ref=f4e273]:
+                        - generic [ref=f4e274]: DEV
+                        - generic [ref=f4e276]: 正式
+                    - cell "28ms" [ref=f4e278]
+                    - cell [ref=f4e280]:
+                      - button "详情" [ref=f4e282]
+                  - row [ref=f4e284] [cursor=pointer]:
+                    - cell "01a255a3…04c7 2026/12/8 20:31:17" [ref=f4e285]:
+                      - generic [ref=f4e286]:
+                        - text: 01a255a3…04c7
+                        - generic [ref=f4e287]: 2026/12/8 20:31:17
+                    - cell "weather_code · 天气助手" [ref=f4e288]
+                    - cell "成功" [ref=f4e290]
+                    - cell "DEV 正式" [ref=f4e294]:
+                      - generic [ref=f4e295]:
+                        - generic [ref=f4e296]: DEV
+                        - generic [ref=f4e298]: 正式
+                    - cell "3.1s" [ref=f4e300]
+                    - cell [ref=f4e302]:
+                      - button "详情" [ref=f4e304]
+                  - row [ref=f4e306] [cursor=pointer]:
+                    - cell "01a255a1…265c 2026/12/8 20:29:42" [ref=f4e307]:
+                      - generic [ref=f4e308]:
+                        - text: 01a255a1…265c
+                        - generic [ref=f4e309]: 2026/12/8 20:29:42
+                    - cell "weather_code · 天气助手" [ref=f4e310]
+                    - cell "成功" [ref=f4e312]
+                    - cell "DEV 正式" [ref=f4e316]:
+                      - generic [ref=f4e317]:
+                        - generic [ref=f4e318]: DEV
+                        - generic [ref=f4e320]: 正式
+                    - cell "827ms" [ref=f4e322]
+                    - cell [ref=f4e324]:
+                      - button "详情" [ref=f4e326]
+                  - row [ref=f4e328] [cursor=pointer]:
+                    - cell "01a255a1…7e61 2026/12/8 20:29:31" [ref=f4e329]:
+                      - generic [ref=f4e330]:
+                        - text: 01a255a1…7e61
+                        - generic [ref=f4e331]: 2026/12/8 20:29:31
+                    - cell "weather_code · 天气助手" [ref=f4e332]
+                    - cell "已取消" [ref=f4e334]
+                    - cell "DEV 正式" [ref=f4e338]:
+                      - generic [ref=f4e339]:
+                        - generic [ref=f4e340]: DEV
+                        - generic [ref=f4e342]: 正式
+                    - cell "21ms" [ref=f4e344]
+                    - cell [ref=f4e346]:
+                      - button "详情" [ref=f4e348]
+                  - row [ref=f4e350] [cursor=pointer]:
+                    - cell "01a255a1…4179 2026/12/8 20:29:30" [ref=f4e351]:
+                      - generic [ref=f4e352]:
+                        - text: 01a255a1…4179
+                        - generic [ref=f4e353]: 2026/12/8 20:29:30
+                    - cell "weather_code · 天气助手" [ref=f4e354]
+                    - cell "成功" [ref=f4e356]
+                    - cell "DEV 正式" [ref=f4e360]:
+                      - generic [ref=f4e361]:
+                        - generic [ref=f4e362]: DEV
+                        - generic [ref=f4e364]: 正式
+                    - cell "942ms" [ref=f4e366]
+                    - cell [ref=f4e368]:
+                      - button "详情" [ref=f4e370]
+                  - row [ref=f4e372] [cursor=pointer]:
+                    - cell "01a255a0…9a52 2026/12/8 20:29:04" [ref=f4e373]:
+                      - generic [ref=f4e374]:
+                        - text: 01a255a0…9a52
+                        - generic [ref=f4e375]: 2026/12/8 20:29:04
+                    - cell "weather_code · 天气助手" [ref=f4e376]
+                    - cell "成功" [ref=f4e378]
+                    - cell "DEV 正式" [ref=f4e382]:
+                      - generic [ref=f4e383]:
+                        - generic [ref=f4e384]: DEV
+                        - generic [ref=f4e386]: 正式
+                    - cell "821ms" [ref=f4e388]
+                    - cell [ref=f4e390]:
+                      - button "详情" [ref=f4e392]
+                  - row [ref=f4e394] [cursor=pointer]:
+                    - cell "01a255a0…b66a 2026/12/8 20:28:57" [ref=f4e395]:
+                      - generic [ref=f4e396]:
+                        - text: 01a255a0…b66a
+                        - generic [ref=f4e397]: 2026/12/8 20:28:57
+                    - cell "weather_code · 天气助手" [ref=f4e398]
+                    - cell "成功" [ref=f4e400]
+                    - cell "DEV 正式" [ref=f4e404]:
+                      - generic [ref=f4e405]:
+                        - generic [ref=f4e406]: DEV
+                        - generic [ref=f4e408]: 正式
+                    - cell "3.9s" [ref=f4e410]
+                    - cell [ref=f4e412]:
+                      - button "详情" [ref=f4e414]
+                  - row [ref=f4e416] [cursor=pointer]:
+                    - cell "01a21017…6a86 2026/11/25 08:24:45" [ref=f4e417]:
+                      - generic [ref=f4e418]:
+                        - text: 01a21017…6a86
+                        - generic [ref=f4e419]: 2026/11/25 08:24:45
+                    - cell "01a21017…9901" [ref=f4e420]
+                    - cell "成功" [ref=f4e422]
+                    - cell "DEV 正式" [ref=f4e426]:
+                      - generic [ref=f4e427]:
+                        - generic [ref=f4e428]: DEV
+                        - generic [ref=f4e430]: 正式
+                    - cell "1.4s" [ref=f4e432]
+                    - cell [ref=f4e434]:
+                      - button "详情" [ref=f4e436]
+                  - row [ref=f4e438] [cursor=pointer]:
+                    - cell "01a21016…60b1 2026/11/25 08:23:50" [ref=f4e439]:
+                      - generic [ref=f4e440]:
+                        - text: 01a21016…60b1
+                        - generic [ref=f4e441]: 2026/11/25 08:23:50
+                    - cell "weather_code · 天气助手" [ref=f4e442]
+                    - cell "失败" [ref=f4e444]
+                    - cell "DEV 正式" [ref=f4e448]:
+                      - generic [ref=f4e449]:
+                        - generic [ref=f4e450]: DEV
+                        - generic [ref=f4e452]: 正式
+                    - cell "8.7s" [ref=f4e454]
+                    - cell [ref=f4e456]:
+                      - button "详情" [ref=f4e458]
+                  - row [ref=f4e460] [cursor=pointer]:
+                    - cell "01a21014…5281 2026/11/25 08:21:25" [ref=f4e461]:
+                      - generic [ref=f4e462]:
+                        - text: 01a21014…5281
+                        - generic [ref=f4e463]: 2026/11/25 08:21:25
+                    - cell "01a21013…2259" [ref=f4e464]
+                    - cell "成功" [ref=f4e466]
+                    - cell "DEV 预览" [ref=f4e470]:
+                      - generic [ref=f4e471]:
+                        - generic [ref=f4e472]: DEV
+                        - generic [ref=f4e474]: 预览
+                    - cell "1.0s" [ref=f4e476]
+                    - cell [ref=f4e478]:
+                      - button "详情" [ref=f4e480]
+                  - row [ref=f4e482] [cursor=pointer]:
+                    - cell "01a20e29…efc2 2026/11/24 23:26:00" [ref=f4e483]:
+                      - generic [ref=f4e484]:
+                        - text: 01a20e29…efc2
+                        - generic [ref=f4e485]: 2026/11/24 23:26:00
+                    - cell "weather_code · 天气助手" [ref=f4e486]
+                    - cell "成功" [ref=f4e488]
+                    - cell "DEV 预览" [ref=f4e492]:
+                      - generic [ref=f4e493]:
+                        - generic [ref=f4e494]: DEV
+                        - generic [ref=f4e496]: 预览
+                    - cell "7.8s" [ref=f4e498]
+                    - cell [ref=f4e500]:
+                      - button "详情" [ref=f4e502]
+                  - row [ref=f4e504] [cursor=pointer]:
+                    - cell "01a20e23…5133 2026/11/24 23:19:17" [ref=f4e505]:
+                      - generic [ref=f4e506]:
+                        - text: 01a20e23…5133
+                        - generic [ref=f4e507]: 2026/11/24 23:19:17
+                    - cell "weather_code · 天气助手" [ref=f4e508]
+                    - cell "成功" [ref=f4e510]
+                    - cell "DEV 预览" [ref=f4e514]:
+                      - generic [ref=f4e515]:
+                        - generic [ref=f4e516]: DEV
+                        - generic [ref=f4e518]: 预览
+                    - cell "10.9s" [ref=f4e520]
+                    - cell [ref=f4e522]:
+                      - button "详情" [ref=f4e524]
+            - generic [ref=f4e527]:
+              - generic [ref=f4e528]: Total 17
+              - generic [ref=f4e531] [cursor=pointer]:
+                - generic:
+                  - combobox [ref=f4e533]
+                  - generic [ref=f4e534]: 20/page
+              - button "Go to previous page" [disabled] [ref=f4e539]
+              - list [ref=f4e540]:
+                - listitem "page 1" [ref=f4e541]: "1"
+              - button "Go to next page" [disabled] [ref=f4e542]
+              - generic [ref=f4e543]:
+                - generic [ref=f4e544]: Go to
+                - spinbutton "Page" [ref=f4e547]: "1"
+  - dialog "取消运行" [ref=f4e551]:
+    - generic [ref=f4e552]:
+      - generic [ref=f4e553]:
+        - generic [ref=f4e554]: 取消运行
+        - button "Close this dialog" [ref=f4e555] [cursor=pointer]
+      - paragraph [ref=f4e565]: 确认取消运行 01a255e8…7a2a？执行中的任务会在下一个协作点停止。
+      - generic [ref=f4e566]:
+        - button "返回" [ref=f4e567] [cursor=pointer]
+        - button "取消运行" [active] [ref=f4e569] [cursor=pointer]

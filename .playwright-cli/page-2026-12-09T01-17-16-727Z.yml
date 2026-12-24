@@ -1,0 +1,107 @@
+- generic [ref=f2e3]:
+  - complementary [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - generic [ref=f2e6]: AP
+      - generic [ref=f2e7]:
+        - generic [ref=f2e8]: Agent 中台
+        - generic [ref=f2e9]: Foundation Console
+    - menubar [ref=f2e10]:
+      - listitem [ref=f2e11]:
+        - generic [ref=f2e12]: 工作台
+        - list [ref=f2e13]:
+          - menuitem "工作台" [ref=f2e14] [cursor=pointer]
+      - listitem [ref=f2e21]:
+        - generic [ref=f2e22]: 能力目录
+        - list [ref=f2e23]:
+          - menuitem "Agent 列表" [ref=f2e24] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f2e29] [cursor=pointer]
+          - menuitem "工具管理" [ref=f2e36] [cursor=pointer]
+          - menuitem "模型配置" [ref=f2e41] [cursor=pointer]
+          - menuitem "凭据管理" [ref=f2e47] [cursor=pointer]
+      - listitem [ref=f2e52]:
+        - generic [ref=f2e53]: 运行
+        - list [ref=f2e54]:
+          - menuitem "运行管理" [ref=f2e55] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f2e60] [cursor=pointer]
+          - menuitem "调试台" [ref=f2e65] [cursor=pointer]
+      - listitem [ref=f2e70]:
+        - generic [ref=f2e71]: 可观测性
+        - list [ref=f2e72]:
+          - menuitem "监控中心" [ref=f2e73] [cursor=pointer]
+  - generic [ref=f2e78]:
+    - generic [ref=f2e79]:
+      - generic [ref=f2e80]: 监控中心
+      - generic [ref=f2e86]:
+        - generic [ref=f2e87]: admin
+        - button "退出" [ref=f2e88] [cursor=pointer]
+    - main [ref=f2e90]:
+      - generic [ref=f2e91]:
+        - generic [ref=f2e92]:
+          - generic [ref=f2e93]:
+            - heading "监控中心" [level=1] [ref=f2e94]
+            - paragraph [ref=f2e95]: 耗时、异常与单次运行的节点追踪
+          - generic [ref=f2e96]:
+            - radiogroup "radio-group" [ref=f2e97]:
+              - generic [ref=f2e98]:
+                - radio "最近 24 小时" [ref=f2e99]
+                - generic [ref=f2e100] [cursor=pointer]: 最近 24 小时
+              - generic [ref=f2e101]:
+                - radio "最近 7 天" [checked] [active] [ref=f2e102]
+                - generic [ref=f2e103] [cursor=pointer]: 最近 7 天
+            - button "刷新" [ref=f2e141] [cursor=pointer]
+        - generic [ref=f2e104]:
+          - article [ref=f2e105]:
+            - generic [ref=f2e106]: 平均耗时
+            - strong [ref=f2e107]: 3.38s
+            - generic [ref=f2e108]: P50 1.13s · P95 12.13s
+          - article [ref=f2e109]:
+            - generic [ref=f2e110]: 失败运行
+            - strong [ref=f2e111]: "0"
+            - generic [ref=f2e112]: 失败率 0.0% · 终态 14
+          - article [ref=f2e113]:
+            - generic [ref=f2e114]: 模型调用
+            - strong [ref=f2e115]: "10"
+            - generic [ref=f2e116]: 成功率 71.4%
+          - article [ref=f2e117]:
+            - generic [ref=f2e118]: Token 消耗
+            - strong [ref=f2e119]: 5,063
+            - generic [ref=f2e120]: 输入 3,910 · 输出 1,153
+        - generic [ref=f2e121]:
+          - article [ref=f2e122]:
+            - generic [ref=f2e124]:
+              - heading "耗时分布" [level=2] [ref=f2e125]
+              - paragraph [ref=f2e126]: 按天的 P50 / P95 耗时
+            - generic [ref=f2e127]:
+              - generic [ref=f2e152]:
+                - generic [ref=f2e153]: 12/3
+                - generic [ref=f2e154]: 12/4
+                - generic [ref=f2e155]: 12/5
+                - generic [ref=f2e156]: 12/6
+                - generic [ref=f2e157]: 12/7
+                - generic [ref=f2e158]: 12/8
+                - generic [ref=f2e159]: 12/9
+              - generic [ref=f2e160]:
+                - generic [ref=f2e161]: P50
+                - generic [ref=f2e163]: P95
+          - article [ref=f2e129]:
+            - generic [ref=f2e131]:
+              - heading "异常类型分布" [level=2] [ref=f2e132]
+              - paragraph [ref=f2e133]: 失败运行与失败工具调用的错误分类
+            - generic [ref=f2e134]: 窗口内无异常
+        - article [ref=f2e136]:
+          - generic [ref=f2e137]:
+            - generic [ref=f2e138]:
+              - heading "节点执行追踪" [level=2] [ref=f2e139]
+              - paragraph [ref=f2e140]: 最近一次结束的运行 · 2026/12/9 09:14:38
+            - button "打开运行详情" [ref=f2e165] [cursor=pointer]
+          - generic [ref=f2e167]:
+            - generic [ref=f2e168]:
+              - generic [ref=f2e169]: "1"
+              - generic [ref=f2e170]: render
+              - generic [ref=f2e173]: 20ms
+              - generic [ref=f2e174]: 成功
+            - generic [ref=f2e176]:
+              - generic [ref=f2e177]: "2"
+              - generic [ref=f2e178]: llm
+              - generic [ref=f2e181]: 1.22s
+              - generic [ref=f2e182]: 成功

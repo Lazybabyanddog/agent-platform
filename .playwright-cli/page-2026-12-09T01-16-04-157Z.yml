@@ -1,0 +1,145 @@
+- generic [ref=e34]:
+  - complementary [ref=e35]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: AP
+      - generic [ref=e38]:
+        - generic [ref=e39]: Agent 中台
+        - generic [ref=e40]: Foundation Console
+    - menubar [ref=e41]:
+      - listitem [ref=e42]:
+        - generic [ref=e43]: 工作台
+        - list [ref=e44]:
+          - menuitem "工作台" [ref=e45] [cursor=pointer]
+      - listitem [ref=e52]:
+        - generic [ref=e53]: 能力目录
+        - list [ref=e54]:
+          - menuitem "Agent 列表" [ref=e55] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=e60] [cursor=pointer]
+          - menuitem "工具管理" [ref=e67] [cursor=pointer]
+          - menuitem "模型配置" [ref=e72] [cursor=pointer]
+          - menuitem "凭据管理" [ref=e78] [cursor=pointer]
+      - listitem [ref=e83]:
+        - generic [ref=e84]: 运行
+        - list [ref=e85]:
+          - menuitem "运行管理" [ref=e86] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=e91] [cursor=pointer]
+          - menuitem "调试台" [ref=e96] [cursor=pointer]
+      - listitem [ref=e101]:
+        - generic [ref=e102]: 可观测性
+        - list [ref=e103]:
+          - menuitem "监控中心" [ref=e104] [cursor=pointer]
+  - generic [ref=e109]:
+    - generic [ref=e110]:
+      - generic [ref=e111]: 工作台
+      - generic [ref=e119]:
+        - generic [ref=e120]: admin
+        - button "退出" [ref=e121] [cursor=pointer]
+    - main [ref=e123]:
+      - generic [ref=e124]:
+        - generic [ref=e125]:
+          - generic [ref=e126]:
+            - heading "工作台" [level=1] [ref=e127]
+            - paragraph [ref=e128]: 今天的运行状况、调用趋势与最近任务
+          - button "刷新" [ref=e129] [cursor=pointer]
+        - generic [ref=e131]:
+          - article [ref=e132]:
+            - generic [ref=e133]: Agent 总数
+            - strong [ref=e134]: "1"
+            - generic [ref=e135]: 已注册且未归档
+          - article [ref=e136]:
+            - generic [ref=e137]: 今日运行
+            - strong [ref=e138]: "2"
+            - generic [ref=e139]: 终态 2 · 成功 2
+          - article [ref=e140]:
+            - generic [ref=e141]: 执行成功率
+            - strong [ref=e142]: 100.0%
+            - generic [ref=e143]: 失败 0 · 平均耗时 2.67s
+        - generic [ref=e144]:
+          - article [ref=e145]:
+            - generic [ref=e147]:
+              - heading "调用趋势" [level=2] [ref=e148]
+              - paragraph [ref=e149]: 近 7 天运行量与成功量
+            - generic [ref=e150]:
+              - generic [ref=e156]:
+                - generic [ref=e157]: 12/3
+                - generic [ref=e158]: 12/4
+                - generic [ref=e159]: 12/5
+                - generic [ref=e160]: 12/6
+                - generic [ref=e161]: 12/7
+                - generic [ref=e162]: 12/8
+                - generic [ref=e163]: 12/9
+              - generic [ref=e164]:
+                - generic [ref=e165]: 运行量
+                - generic [ref=e167]: 成功量
+          - article [ref=e169]:
+            - generic [ref=e171]:
+              - heading "运行状态分布" [level=2] [ref=e172]
+              - paragraph [ref=e173]: 今日各状态数量
+            - generic [ref=e174]:
+              - generic [ref=e180]:
+                - generic [ref=e181]: "2"
+                - generic [ref=e182]: 今日运行
+              - list [ref=e183]:
+                - listitem [ref=e184]:
+                  - generic [ref=e186]: 成功
+                  - generic [ref=e187]: "2"
+                  - generic [ref=e188]: 100.0%
+        - article [ref=e189]:
+          - generic [ref=e190]:
+            - generic [ref=e191]:
+              - heading "最近运行任务" [level=2] [ref=e192]
+              - paragraph [ref=e193]: 最近 5 条已结束的运行
+            - button "查看全部" [ref=e194] [cursor=pointer]
+          - generic [ref=e197]:
+            - table [ref=e199]:
+              - rowgroup [ref=e207]:
+                - row [ref=e208]:
+                  - columnheader "运行" [ref=e209]
+                  - columnheader "Agent" [ref=e211]
+                  - columnheader "状态" [ref=e213]
+                  - columnheader "耗时" [ref=e215]
+                  - columnheader "开始时间" [ref=e217]
+                  - columnheader [ref=e219]
+            - table [ref=e224]:
+              - rowgroup [ref=e232]:
+                - row [ref=e233]:
+                  - cell "01a2585b…58e9" [ref=e234]
+                  - cell "weather_code · 天气助手" [ref=e236]
+                  - cell "成功" [ref=e238]
+                  - cell "2.5s" [ref=e242]
+                  - cell "2026/12/9 09:14:38" [ref=e244]
+                  - cell [ref=e246]:
+                    - button "详情" [ref=e248] [cursor=pointer]
+                - row [ref=e250]:
+                  - cell "01a2585b…5736" [ref=e251]
+                  - cell "weather_code · 天气助手" [ref=e253]
+                  - cell "成功" [ref=e255]
+                  - cell "2.8s" [ref=e259]
+                  - cell "2026/12/9 09:14:38" [ref=e261]
+                  - cell [ref=e263]:
+                    - button "详情" [ref=e265] [cursor=pointer]
+                - row [ref=e267]:
+                  - cell "01a255e8…7a2a" [ref=e268]
+                  - cell "weather_code · 天气助手" [ref=e270]
+                  - cell "已取消" [ref=e272]
+                  - cell "27.4s" [ref=e276]
+                  - cell "2026/12/8 21:47:17" [ref=e278]
+                  - cell [ref=e280]:
+                    - button "详情" [ref=e282] [cursor=pointer]
+                - row [ref=e284]:
+                  - cell "01a255e8…6817" [ref=e285]
+                  - cell "weather_code · 天气助手" [ref=e287]
+                  - cell "成功" [ref=e289]
+                  - cell "1.3s" [ref=e293]
+                  - cell "2026/12/8 21:47:00" [ref=e295]
+                  - cell [ref=e297]:
+                    - button "详情" [ref=e299] [cursor=pointer]
+                - row [ref=e301]:
+                  - cell "01a255e5…8f8b" [ref=e302]
+                  - cell "weather_code · 天气助手" [ref=e304]
+                  - cell "成功" [ref=e306]
+                  - cell "2.8s" [ref=e310]
+                  - cell "2026/12/8 21:43:49" [ref=e312]
+                  - cell [ref=e314]:
+                    - button "详情" [ref=e316] [cursor=pointer]
+        - paragraph [ref=e318]: 今日 Token 消耗 1,068 · 成功率分母为终态运行量，在途运行不计入

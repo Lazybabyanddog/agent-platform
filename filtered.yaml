@@ -1,0 +1,123 @@
+- generic [ref=e34]:
+  - complementary [ref=e35]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: AP
+      - generic [ref=e38]:
+        - generic [ref=e39]: Agent 中台
+        - generic [ref=e40]: Foundation Console
+    - menubar [ref=e41]:
+      - listitem [ref=e42]:
+        - generic [ref=e43]: 能力目录
+        - list [ref=e44]:
+          - menuitem "Agent 列表" [ref=e45] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=e50] [cursor=pointer]
+          - menuitem "工具管理" [ref=e57] [cursor=pointer]
+          - menuitem "模型配置" [ref=e62] [cursor=pointer]
+          - menuitem "凭据管理" [ref=e68] [cursor=pointer]
+      - listitem [ref=e73]:
+        - generic [ref=e74]: 运行
+        - list [ref=e75]:
+          - menuitem "运行管理" [ref=e76] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=e81] [cursor=pointer]
+          - menuitem "调试台" [ref=e86] [cursor=pointer]
+  - generic [ref=e91]:
+    - generic [ref=e92]:
+      - generic [ref=e93]: 运行管理
+      - generic [ref=e99]:
+        - generic [ref=e100]: admin
+        - button "退出" [ref=e101] [cursor=pointer]
+    - main [ref=e103]:
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - heading "运行管理" [level=2] [ref=e106]
+          - generic [ref=e107]:
+            - generic [ref=e109]:
+              - generic [ref=e110]:
+                - combobox [ref=e112]
+                - generic [ref=e113]: 全部 Agent
+              - generic [ref=e115] [cursor=pointer]
+            - generic [ref=e119] [cursor=pointer]:
+              - generic:
+                - combobox [active] [ref=e121]
+                - generic [ref=e122]: 已取消
+            - generic [ref=e128] [cursor=pointer]:
+              - generic:
+                - combobox [ref=e130]
+                - generic [ref=e131]: 全部种类
+            - button "清空筛选" [ref=e584] [cursor=pointer]
+            - button "刷新" [ref=e136] [cursor=pointer]
+        - generic [ref=e139]:
+          - generic [ref=e140]:
+            - generic [ref=e141]: 运行任务
+            - generic [ref=e142]: 按开始时间倒序
+          - generic [ref=e144]:
+            - table [ref=e146]:
+              - rowgroup [ref=e155]:
+                - row [ref=e156]:
+                  - columnheader "运行" [ref=e157]
+                  - columnheader "Agent" [ref=e159]
+                  - columnheader "环境 / 种类" [ref=e161]
+                  - columnheader "状态" [ref=e163]
+                  - columnheader "耗时" [ref=e165]
+                  - columnheader "开始时间" [ref=e167]
+                  - columnheader "操作" [ref=e169]
+            - table [ref=e175]:
+              - rowgroup [ref=e184]:
+                - row [ref=e209] [cursor=pointer]:
+                  - cell "01a255a3…2a36 01a255a3-9bcd-7000-b2cc-555a84bf4031" [ref=e210]:
+                    - generic [ref=e211]:
+                      - text: 01a255a3…2a36
+                      - generic [ref=e212]: 01a255a3-9bcd-7000-b2cc-555a84bf4031
+                  - cell "weather_code · 天气助手" [ref=e213]
+                  - cell "DEV 正式" [ref=e215]:
+                    - generic [ref=e216]:
+                      - generic [ref=e217]: DEV
+                      - generic [ref=e219]: 正式
+                  - cell "已取消" [ref=e221]
+                  - cell "29ms" [ref=e225]
+                  - cell "2026/12/8 20:31:55" [ref=e227]
+                  - cell [ref=e229]:
+                    - button "详情" [ref=e231]
+                - row [ref=e257] [cursor=pointer]:
+                  - cell "01a255a3…9758 01a255a3-16e7-7000-8db1-6e3f497d24fb" [ref=e258]:
+                    - generic [ref=e259]:
+                      - text: 01a255a3…9758
+                      - generic [ref=e260]: 01a255a3-16e7-7000-8db1-6e3f497d24fb
+                  - cell "weather_code · 天气助手" [ref=e261]
+                  - cell "DEV 正式" [ref=e263]:
+                    - generic [ref=e264]:
+                      - generic [ref=e265]: DEV
+                      - generic [ref=e267]: 正式
+                  - cell "已取消" [ref=e269]
+                  - cell "28ms" [ref=e273]
+                  - cell "2026/12/8 20:31:21" [ref=e275]
+                  - cell [ref=e277]:
+                    - button "详情" [ref=e279]
+                - row [ref=e329] [cursor=pointer]:
+                  - cell "01a255a1…7e61 01a255a1-69e2-7000-8603-0e46019d94e1" [ref=e330]:
+                    - generic [ref=e331]:
+                      - text: 01a255a1…7e61
+                      - generic [ref=e332]: 01a255a1-69e2-7000-8603-0e46019d94e1
+                  - cell "weather_code · 天气助手" [ref=e333]
+                  - cell "DEV 正式" [ref=e335]:
+                    - generic [ref=e336]:
+                      - generic [ref=e337]: DEV
+                      - generic [ref=e339]: 正式
+                  - cell "已取消" [ref=e341]
+                  - cell "21ms" [ref=e345]
+                  - cell "2026/12/8 20:29:31" [ref=e347]
+                  - cell [ref=e349]:
+                    - button "详情" [ref=e351]
+          - generic [ref=e546]:
+            - generic [ref=e547]: Total 3
+            - generic [ref=e550] [cursor=pointer]:
+              - generic:
+                - combobox [ref=e552]
+                - generic [ref=e553]: 20/page
+            - button "Go to previous page" [disabled] [ref=e558]
+            - list [ref=e559]:
+              - listitem "page 1" [ref=e560]: "1"
+            - button "Go to next page" [disabled] [ref=e561]
+            - generic [ref=e562]:
+              - generic [ref=e563]: Go to
+              - spinbutton "Page" [ref=e566]: "1"

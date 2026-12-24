@@ -1,0 +1,41 @@
+- generic [ref=f2e3]:
+  - complementary [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - generic [ref=f2e6]: AP
+      - generic [ref=f2e7]:
+        - generic [ref=f2e8]: Agent 中台
+        - generic [ref=f2e9]: Foundation Console
+    - menubar [ref=f2e10]:
+      - listitem [ref=f2e11]:
+        - generic [ref=f2e12]: 能力目录
+        - list [ref=f2e13]:
+          - menuitem "Agent 列表" [ref=f2e14] [cursor=pointer]
+          - menuitem "Prompt 管理" [ref=f2e19] [cursor=pointer]
+          - menuitem "工具管理" [ref=f2e26] [cursor=pointer]
+          - menuitem "模型配置" [ref=f2e31] [cursor=pointer]
+          - menuitem "凭据管理" [ref=f2e37] [cursor=pointer]
+      - listitem [ref=f2e42]:
+        - generic [ref=f2e43]: 运行
+        - list [ref=f2e44]:
+          - menuitem "运行管理" [ref=f2e45] [cursor=pointer]
+          - menuitem "发布与回滚" [ref=f2e50] [cursor=pointer]
+          - menuitem "调试台" [ref=f2e55] [cursor=pointer]
+  - generic [ref=f2e60]:
+    - generic [ref=f2e61]:
+      - generic [ref=f2e62]: 运行详情
+      - generic [ref=f2e65]:
+        - generic [ref=f2e66]: admin
+        - button "退出" [ref=f2e67] [cursor=pointer]
+    - main [ref=f2e69]:
+      - generic [ref=f2e70]:
+        - generic [ref=f2e71]:
+          - generic [ref=f2e72]:
+            - button "← 运行列表" [ref=f2e73] [cursor=pointer]
+            - heading "运行详情" [level=2] [ref=f2e75]
+          - generic [ref=f2e76]:
+            - button "刷新" [disabled]
+        - generic [ref=f2e78]:
+          - generic [ref=f2e79]:
+            - generic [ref=f2e80]: 执行链路
+            - generic [ref=f2e81]: 按节点层级展示，展开节点可查看该节点下的模型与工具调用
+          - paragraph [ref=f2e102]: 选择一次运行查看执行链路
