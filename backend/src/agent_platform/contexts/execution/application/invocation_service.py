@@ -525,12 +525,17 @@ class InvocationService:
         *,
         actor: ActorContext,
         agent_id: uuid.UUID,
-        env: str,
+        env: Environment,
         values: dict[str, Any],
-        session_id: uuid.UUID | None = None,
+        session_id: str | None = None,
         timeout_s: float | None = None,
     ) -> InvocationResult:
         """异步受理：固定发布快照、校验入参、建 PENDING run 并投递，不等待执行。"""
+        snapshot: dict[str, Any]
+        release_id: uuid.UUID | None
+        version_id: uuid.UUID | None
+        digest: str | None
+        execution_session_id: uuid.UUID | None
         binding = await session_service.resolve_invoke(
             actor=actor, agent_id=agent_id, env=env, session_key=session_id
         )
@@ -542,7 +547,7 @@ class InvocationService:
             release_id = release.id
             version_id = version.id
             digest = version.config_hash
-            execution_session_id: uuid.UUID | None = None
+            execution_session_id = None
         else:
             problems = await self._reference_problems(
                 actor=actor, snapshot=binding.snapshot
@@ -623,7 +628,7 @@ class InvocationService:
                     session, version_id=run.agent_version_id
                 )
                 if version is None:
-                    error = {
+                    error: dict[str, Any] = {
                         "code": RunErrorCode.RESOURCE_UNAVAILABLE.value,
                         "message": "agent version not found",
                     }
@@ -726,7 +731,7 @@ class InvocationService:
                     await RunRepository().mark_waiting(
                         session,
                         run_id=run_id,
-                        worker_id=worker_id,
+                        worker_id=worker_id or "",
                         attempt_no=attempt_no,
                         now=datetime.now(UTC),
                         interrupt_payload=interrupt_payload,
@@ -885,9 +890,10 @@ class InvocationService:
                 )
             # bulk update 不改 identity map，强制刷新后再读，避免返回陈旧状态
             session.expire_all()
-            return await RunRepository().by_id(
-                session, run_id=run_id
-            )
+            refreshed = await RunRepository().by_id(session, run_id=run_id)
+            if refreshed is None:
+                raise NotFoundError("run not found")
+            return refreshed
 
     async def resume_run(
         self, *, actor: ActorContext, run_id: uuid.UUID, resume_value: dict[str, Any]

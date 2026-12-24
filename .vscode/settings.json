@@ -1,3 +1,9 @@
 {
-    "genie.editCode.defaultDiffViewMode": "side-by-side"
+    "genie.editCode.defaultDiffViewMode": "side-by-side",
+    "python.languageServer": "None",
+    "basedpyright.disableLanguageServices": true,
+    "basedpyright.analysis.typeCheckingMode": "off",
+    "python.analysis.typeCheckingMode": "off",
+    "python.linting.enabled": true,
+    "python.linting.mypyEnabled": true
 }
