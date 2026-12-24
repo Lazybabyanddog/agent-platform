@@ -111,10 +111,14 @@ const visibleNavGroups = computed(() =>
     .filter((group) => group.items.length > 0),
 )
 
-/** 只有精确命中一级入口的页面才在面包屑上展示图标；二级详情页无对应侧栏入口，保持纯文字。 */
+/** 只有命中一级入口（及广场对话页）才在面包屑上展示图标；其它二级详情页保持纯文字。 */
 const activeNavItem = computed<NavItem | undefined>(() => {
   for (const group of navGroups) {
-    const matched = group.items.find((item) => item.path === route.path)
+    const matched = group.items.find(
+      (item) =>
+        item.path === route.path ||
+        (item.path === '/plaza' && route.path.startsWith('/plaza/')),
+    )
     if (matched) return matched
   }
   return undefined

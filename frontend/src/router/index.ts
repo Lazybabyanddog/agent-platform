@@ -36,6 +36,12 @@ const router = createRouter({
       meta: { title: 'Agent 广场', permission: 'agent:read' },
     },
     {
+      path: '/plaza/:agentId',
+      name: 'plaza-chat',
+      component: () => import('@/views/PlazaChatView.vue'),
+      meta: { title: 'Agent 对话', permission: 'agent:invoke' },
+    },
+    {
       path: '/agents',
       name: 'agents',
       component: () => import('@/views/AgentListView.vue'),

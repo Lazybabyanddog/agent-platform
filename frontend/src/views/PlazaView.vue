@@ -42,7 +42,7 @@ function changePage(next: number): void {
 }
 
 function openAgent(agent: PlazaAgent): void {
-  void router.push({ path: '/playground', query: { agentId: agent.id, env: 'PROD' } })
+  void router.push(`/plaza/${agent.id}`)
 }
 
 function onCardClick(agent: PlazaAgent, event: MouseEvent): void {
@@ -62,7 +62,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2 class="page-title">Agent 广场</h2>
-        <p class="page-description">选择已发布的 Agent，进入调试台开始对话。</p>
+        <p class="page-description">选择已发布的 Agent，直接使用它提供的服务。</p>
       </div>
       <el-button :loading="loading" @click="load">刷新</el-button>
     </div>
@@ -100,7 +100,7 @@ onMounted(load)
             <p v-if="agent.description?.trim()" class="agent-description">{{ agent.description.trim() }}</p>
             <div class="card-footer">
               <span class="published-time" :title="formatTime(agent.prod_released_at)">{{ formatTime(agent.prod_released_at) }}</span>
-              <router-link :to="{ path: '/playground', query: { agentId: agent.id, env: 'PROD' } }" class="start-chat">
+              <router-link :to="`/plaza/${agent.id}`" class="start-chat">
                 开始对话<span aria-hidden="true"> →</span>
               </router-link>
             </div>
