@@ -106,7 +106,7 @@ async function submit(): Promise<void> {
     if (err instanceof ApiError) {
       if (err.code === 'CONFLICT') {
         // 后端编码冲突不带 details，按语义定位到 code 字段，其余输入保持不变。
-        codeError.value = '该编码在本租户已存在，请换一个'
+        codeError.value = '该编码已存在，请换一个'
         return
       }
       if (err.code === 'VALIDATION_FAILED') {

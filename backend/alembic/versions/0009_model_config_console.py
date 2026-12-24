@@ -11,7 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role, tenant_policies
+from _legacy_rls import grant_app_role, tenant_policies
+from _legacy_schema_ddl import create_legacy_tables
 
 revision = "0009_model_config_console"
 down_revision = "0008_console_backfill"
@@ -22,14 +23,10 @@ SCHEMA = "catalog"
 
 
 def upgrade() -> None:
-    op.add_column(
-        "model_provider",
-        sa.Column("region", sa.String(length=32), nullable=True),
-        schema=SCHEMA,
-    )
+    # 全新库重放时旧版 DDL 已含该列；已升级过的库走增量补齐。
+    op.execute(f"alter table {SCHEMA}.model_provider add column if not exists region varchar(32)")
 
-    bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.model_probe"]])
+    create_legacy_tables(op, SCHEMA, ["model_probe"])
 
     for statement in grant_app_role(SCHEMA):
         op.execute(statement)

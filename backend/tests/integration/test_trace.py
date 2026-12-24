@@ -31,7 +31,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class ScriptedModel:
@@ -123,7 +123,7 @@ async def _create_tool(api_client, headers: dict[str, str]) -> dict:
 
 async def test_trace_records_llm_and_tool_calls_with_one_trace_id(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -164,12 +164,12 @@ async def test_trace_records_llm_and_tool_calls_with_one_trace_id(
     # 管理员可见正文，不再依赖租户开关
     assert all(entry["content"] is not None for entry in body["entries"])
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         llm_calls = await LLMCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(invoked.json()["run_id"])
+            session, run_id=uuid.UUID(invoked.json()["run_id"])
         )
         tool_calls = await ToolCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(invoked.json()["run_id"])
+            session, run_id=uuid.UUID(invoked.json()["run_id"])
         )
     assert len(llm_calls) == 2
     assert len(tool_calls) == 1
@@ -181,7 +181,7 @@ async def test_trace_records_llm_and_tool_calls_with_one_trace_id(
 
 async def test_failed_llm_call_is_recorded_with_error_code(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -205,18 +205,16 @@ async def test_failed_llm_call_is_recorded_with_error_code(
     assert entries[0]["status"] == "FAILED"
     assert entries[0]["error_code"] == "RATE_LIMITED"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         total = await session.scalar(
-            select(func.count()).select_from(LLMCall).where(
-                LLMCall.tenant_id == tenant_env.tenant_id
-            )
+            select(func.count()).select_from(LLMCall)
         )
     assert total == 1
 
 
 async def test_failed_tool_call_is_recorded(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -243,9 +241,9 @@ async def test_failed_tool_call_is_recorded(
     assert entries[1]["status"] == "FAILED"
     assert entries[1]["error_code"] == "INPUT_INVALID"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         stored = await ToolCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(invoked.json()["run_id"])
+            session, run_id=uuid.UUID(invoked.json()["run_id"])
         )
     assert len(stored) == 1
     assert stored[0].error_message == "bad input"
@@ -266,7 +264,7 @@ async def test_trace_of_unknown_run_returns_404(
 
 async def _seed_tool_calls(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> dict:
@@ -286,7 +284,7 @@ async def _seed_tool_calls(
     run_id = uuid.UUID(invoked.json()["run_id"])
 
     now = datetime.now(UTC)
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         repo = ToolCallRepository()
         for index, (status, latency, error_code) in enumerate(
             [
@@ -297,7 +295,6 @@ async def _seed_tool_calls(
         ):
             await repo.create(
                 session,
-                tenant_id=tenant_env.tenant_id,
                 run_id=run_id,
                 trace_id="trace-tool-calls",
                 span_id=f"span-{index}",
@@ -321,11 +318,11 @@ async def _seed_tool_calls(
 
 async def test_tool_call_overview_aggregates_mixed_results(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tool = await _seed_tool_calls(api_client, tenant_env, admin_headers, monkeypatch)
+    tool = await _seed_tool_calls(api_client, org_env, admin_headers, monkeypatch)
 
     response = await api_client.get(
         "/api/v1/tool-calls",
@@ -366,7 +363,7 @@ async def test_tool_call_overview_aggregates_mixed_results(
 
 
 async def test_tool_call_overview_is_empty_for_unused_tool(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     tool = await create_tool_version(api_client, admin_headers)
 
@@ -379,42 +376,3 @@ async def test_tool_call_overview_is_empty_for_unused_tool(
     assert body["success_rate"] is None
     assert body["avg_latency_ms"] is None
     assert body["items"] == []
-
-
-async def test_tool_call_overview_is_tenant_scoped(
-    api_client,
-    tenant_env: TenantEnv,
-    admin_headers: dict[str, str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from agent_platform.bootstrap import bootstrap
-    from tests.integration.conftest import purge_tenant
-
-    tool = await _seed_tool_calls(api_client, tenant_env, admin_headers, monkeypatch)
-    other_suffix = uuid.uuid4().hex[:8]
-    other = await bootstrap(
-        tenant_code=f"o{other_suffix}",
-        tenant_name="Other Tenant",
-        admin_email=f"other-{other_suffix}@example.com",
-        admin_password="Passw0rd!456",
-    )
-    try:
-        login = await api_client.post(
-            "/api/v1/auth/login",
-            json={
-                "tenant_code": f"o{other_suffix}",
-                "email": f"other-{other_suffix}@example.com",
-                "password": "Passw0rd!456",
-            },
-        )
-        other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        response = await api_client.get(
-            "/api/v1/tool-calls",
-            headers=other_headers,
-            params={"tool_id": tool["tool_id"]},
-        )
-        assert response.status_code == 200, response.text
-        assert response.json()["total"] == 0
-        assert response.json()["items"] == []
-    finally:
-        await purge_tenant(tenant_id=other.tenant_id, user_id=other.user_id)

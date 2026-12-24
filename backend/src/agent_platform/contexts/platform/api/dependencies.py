@@ -4,8 +4,8 @@
 - ``Authorization: Bearer <jwt>``：人类用户；
 - ``Authorization: ApiKey <ap_...>`` 或 ``X-API-Key: ap_...``：服务身份。
 
-认证成功后把 ActorContext 写入 contextvars，后续 service 一律从上下文取租户，
-不信任请求体里的 tenant_id。
+认证成功后把 ActorContext 写入 contextvars，后续 service 一律从上下文取调用者，
+不信任请求体里的身份字段。
 """
 
 from __future__ import annotations

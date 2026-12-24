@@ -20,7 +20,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class StaticModel:
@@ -59,7 +59,7 @@ def _use_static_model(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_submit_creates_pending_run_and_outbox(
-    api_client, admin_headers, tenant_env: TenantEnv, monkeypatch
+    api_client, admin_headers, org_env: OrgEnv, monkeypatch
 ):
     _use_static_model(monkeypatch)
     agent, _version = await _published_agent(api_client, admin_headers)
@@ -74,24 +74,23 @@ async def test_submit_creates_pending_run_and_outbox(
     assert body["status"] == "PENDING"
     run_id = uuid.UUID(body["run_id"])
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await session.scalar(
-            select(Run).where(Run.tenant_id == tenant_env.tenant_id, Run.id == run_id)
+            select(Run).where(Run.id == run_id)
         )
         assert run is not None
         assert run.status == RunStatus.PENDING
         # Transactional Outbox：同事务写 run.dispatch
         outbox = await session.scalar(
             select(text("count(*)")).select_from(text("platform.outbox_event")).where(
-                text("tenant_id = :tid and event_type = 'run.dispatch'")
+                text("event_type = 'run.dispatch'")
             ),
-            {"tid": tenant_env.tenant_id},
         )
         assert outbox >= 1
 
 
 async def test_worker_claim_and_execute_reaches_success(
-    api_client, admin_headers, tenant_env: TenantEnv, monkeypatch
+    api_client, admin_headers, org_env: OrgEnv, monkeypatch
 ):
     _use_static_model(monkeypatch)
     agent, _version = await _published_agent(api_client, admin_headers)
@@ -105,10 +104,9 @@ async def test_worker_claim_and_execute_reaches_success(
 
     # 模拟 Worker：claim → 执行
     now = datetime.now(UTC)
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         claimed = await RunRepository().claim(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=run_id,
             worker_id="test-worker-01",
             now=now,
@@ -117,19 +115,19 @@ async def test_worker_claim_and_execute_reaches_success(
     assert claimed is True
 
     await invocation_service.execute_pending_run(
-        tenant_id=tenant_env.tenant_id, run_id=run_id
+        run_id=run_id
     )
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await session.scalar(
-            select(Run).where(Run.tenant_id == tenant_env.tenant_id, Run.id == run_id)
+            select(Run).where(Run.id == run_id)
         )
         assert run.status == RunStatus.SUCCESS
         assert run.finished_at is not None
         assert run.attempt_no == 1
 
 
-async def test_cancel_pending_run(api_client, admin_headers, tenant_env: TenantEnv, monkeypatch):
+async def test_cancel_pending_run(api_client, admin_headers, org_env: OrgEnv, monkeypatch):
     _use_static_model(monkeypatch)
     agent, _version = await _published_agent(api_client, admin_headers)
 
@@ -146,16 +144,16 @@ async def test_cancel_pending_run(api_client, admin_headers, tenant_env: TenantE
     assert cancel.status_code == 200, cancel.text
     assert cancel.json()["status"] == "CANCELLED"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await session.scalar(
-            select(Run).where(Run.tenant_id == tenant_env.tenant_id, Run.id == uuid.UUID(run_id))
+            select(Run).where(Run.id == uuid.UUID(run_id))
         )
         assert run.status == RunStatus.CANCELLED
         assert run.finished_at is not None
 
 
 async def test_resume_non_waiting_run_is_rejected(
-    api_client, admin_headers, tenant_env: TenantEnv, monkeypatch
+    api_client, admin_headers, org_env: OrgEnv, monkeypatch
 ):
     _use_static_model(monkeypatch)
     agent, _version = await _published_agent(api_client, admin_headers)
@@ -176,7 +174,7 @@ async def test_resume_non_waiting_run_is_rejected(
 
 
 async def test_list_runs_filters_by_status_and_agent(
-    api_client, admin_headers, tenant_env: TenantEnv, monkeypatch
+    api_client, admin_headers, org_env: OrgEnv, monkeypatch
 ):
     """运行列表支持状态筛选：筛选在服务端生效，分页总数与筛选条件一致。"""
     _use_static_model(monkeypatch)

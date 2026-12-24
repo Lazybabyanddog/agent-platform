@@ -12,8 +12,8 @@ from sqlalchemy import func, select, text
 from agent_platform.contexts.catalog.infrastructure.repositories import McpServerRepository
 from agent_platform.contexts.catalog.infrastructure.tables import Tool, ToolVersion
 from agent_platform.main import create_app
-from agent_platform.shared.db import session_scope, system_session_scope
-from tests.integration.conftest import TenantEnv
+from agent_platform.shared.db import session_scope
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_mcp_server
 
 REGISTRY_URL = "/api/v1/mcp-servers"
@@ -32,23 +32,23 @@ def _payload(*, code: str | None = None, **overrides: Any) -> dict[str, Any]:
     return body
 
 
-async def _counts(tenant_id: uuid.UUID) -> tuple[int, int]:
-    async with session_scope(tenant_id) as session:
+async def _counts() -> tuple[int, int]:
+    async with session_scope() as session:
         tools = await session.scalar(select(func.count()).select_from(Tool))
         versions = await session.scalar(select(func.count()).select_from(ToolVersion))
     return int(tools or 0), int(versions or 0)
 
 
 async def _member_headers(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str]
 ) -> tuple[dict[str, str], str]:
-    """注册一个只有 member 角色的账号：只读权限，不含 TOOL_MANAGE。"""
+    """创建一个只有默认 member 角色的账号：只读权限，不含 TOOL_MANAGE。"""
     email = f"member-{uuid.uuid4().hex[:8]}@example.com"
     password = "MemberPass123!"
     registered = await api_client.post(
-        "/api/v1/auth/register",
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": email,
             "password": password,
             "display_name": "Member",
@@ -57,17 +57,14 @@ async def _member_headers(
     assert registered.status_code == 201, registered.text
     login = await api_client.post(
         "/api/v1/auth/login",
-        json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
+        json={"email": email, "password": password},
     )
     assert login.status_code == 200, login.text
-    return {"Authorization": f"Bearer {login.json()['access_token']}"}, registered.json()["user_id"]
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}, registered.json()["id"]
 
 
 async def _purge_user(user_id: str) -> None:
-    async with system_session_scope() as session:
-        await session.execute(
-            text("delete from platform.membership where user_id = :uid"), {"uid": user_id}
-        )
+    async with session_scope() as session:
         await session.execute(
             text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
         )
@@ -79,14 +76,13 @@ async def _purge_user(user_id: str) -> None:
 # ------------------------------------------------------------------ 仓库层
 
 
-async def test_code_is_released_after_soft_delete(tenant_env: TenantEnv) -> None:
+async def test_code_is_released_after_soft_delete(org_env: OrgEnv) -> None:
     repo = McpServerRepository()
     code = f"demo-{uuid.uuid4().hex[:6]}"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         created = await repo.create(
             session,
-            tenant_id=tenant_env.tenant_id,
             code=code,
             name="Demo",
             transport="streamable_http",
@@ -97,17 +93,16 @@ async def test_code_is_released_after_soft_delete(tenant_env: TenantEnv) -> None
         )
         created_id = created.id
 
-    async with session_scope(tenant_env.tenant_id) as session:
-        existing = await repo.by_code(session, tenant_id=tenant_env.tenant_id, code=code)
+    async with session_scope() as session:
+        existing = await repo.by_code(session, code=code)
         assert existing is not None
         await repo.soft_delete(session, server=existing, now=datetime.now(UTC))
 
     # 墓碑行不再占用编码：同 code 可立即重建
-    async with session_scope(tenant_env.tenant_id) as session:
-        assert await repo.by_code(session, tenant_id=tenant_env.tenant_id, code=code) is None
+    async with session_scope() as session:
+        assert await repo.by_code(session, code=code) is None
         recreated = await repo.create(
             session,
-            tenant_id=tenant_env.tenant_id,
             code=code,
             name="Demo again",
             transport="streamable_http",
@@ -120,12 +115,11 @@ async def test_code_is_released_after_soft_delete(tenant_env: TenantEnv) -> None
     assert recreated.id != created_id
 
 
-async def test_by_id_is_tenant_scoped(tenant_env: TenantEnv) -> None:
+async def test_by_id_returns_server(org_env: OrgEnv) -> None:
     repo = McpServerRepository()
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         server = await repo.create(
             session,
-            tenant_id=tenant_env.tenant_id,
             code=f"scoped-{uuid.uuid4().hex[:6]}",
             name="Scoped",
             transport="streamable_http",
@@ -136,9 +130,9 @@ async def test_by_id_is_tenant_scoped(tenant_env: TenantEnv) -> None:
         )
         server_id = server.id
 
-    other_tenant = uuid.uuid4()
-    async with session_scope(other_tenant) as session:
-        assert await repo.by_id(session, tenant_id=other_tenant, server_id=server_id) is None
+    async with session_scope() as session:
+        assert await repo.by_id(session, server_id=server_id) is not None
+        assert await repo.by_id(session, server_id=uuid.uuid4()) is None
 
 
 # ------------------------------------------------------------------ 登记入口
@@ -217,13 +211,13 @@ async def test_stdio_and_relative_url_are_rejected(
 
 
 async def test_member_cannot_write(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client: httpx.AsyncClient, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(REGISTRY_URL, headers=admin_headers, json=_payload())
     assert created.status_code == 201, created.text
     server_id = created.json()["id"]
 
-    member_headers, user_id = await _member_headers(api_client, tenant_env)
+    member_headers, user_id = await _member_headers(api_client, admin_headers)
     try:
         forbidden_create = await api_client.post(
             REGISTRY_URL, headers=member_headers, json=_payload()
@@ -257,7 +251,7 @@ async def test_member_cannot_write(
 
 
 async def test_probe_records_conclusion_without_touching_tools(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client: httpx.AsyncClient, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     with local_mcp_server() as url:
         created = await api_client.post(
@@ -266,9 +260,9 @@ async def test_probe_records_conclusion_without_touching_tools(
         assert created.status_code == 201, created.text
         server_id = created.json()["id"]
 
-        before = await _counts(tenant_env.tenant_id)
+        before = await _counts()
         probe = await api_client.post(f"{REGISTRY_URL}/{server_id}/probe", headers=admin_headers)
-        after = await _counts(tenant_env.tenant_id)
+        after = await _counts()
 
     assert probe.status_code == 200, probe.text
     body = probe.json()

@@ -20,7 +20,7 @@ from agent_platform.contexts.platform.application.secret_service import secret_s
 from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ResourceUnavailableError, ValidationFailedError
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 SPEC = {
     "method": "POST",
@@ -39,14 +39,14 @@ SPEC = {
 }
 
 
-async def _actor(tenant_env: TenantEnv) -> ActorContext:
+async def _actor(org_env: OrgEnv) -> ActorContext:
     return await auth_service.build_actor(
-        tenant_id=tenant_env.tenant_id, user_id=tenant_env.user_id
+        user_id=org_env.user_id
     )
 
 
-async def test_successful_call_records_digests(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_successful_call_records_digests(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     seen: list[httpx.Request] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
@@ -75,8 +75,8 @@ async def test_successful_call_records_digests(tenant_env: TenantEnv) -> None:
     assert b'"text":"hi"' in seen[0].content.replace(b" ", b"")
 
 
-async def test_invalid_arguments_never_reach_upstream(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_invalid_arguments_never_reach_upstream(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     calls: list[httpx.Request] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
@@ -100,8 +100,8 @@ async def test_invalid_arguments_never_reach_upstream(tenant_env: TenantEnv) -> 
     assert excinfo.value.details[0]["field"].startswith("arguments")
 
 
-async def test_ungranted_tool_is_blocked(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_ungranted_tool_is_blocked(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"ok": True})
@@ -119,8 +119,8 @@ async def test_ungranted_tool_is_blocked(tenant_env: TenantEnv) -> None:
         await service.execute(actor=actor, tool_version_id=version.id, arguments={"text": "x"})
 
 
-async def test_output_contract_violation_and_http_error(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_output_contract_violation_and_http_error(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
 
     async def wrong_shape(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"ok": "yes"})
@@ -150,8 +150,8 @@ async def test_output_contract_violation_and_http_error(tenant_env: TenantEnv) -
     assert excinfo.value.details[0]["status"] == 503
 
 
-async def test_timeout_is_reported_as_tool_timeout(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_timeout_is_reported_as_tool_timeout(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
 
     async def ok(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"ok": True})
@@ -177,8 +177,8 @@ async def test_timeout_is_reported_as_tool_timeout(tenant_env: TenantEnv) -> Non
     assert excinfo.value.http_status == 504
 
 
-async def test_secret_is_injected_as_authorization_header(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_secret_is_injected_as_authorization_header(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     secret = await secret_service.create(
         actor=actor,
         code=f"tool-{uuid.uuid4().hex[:6]}",
@@ -212,10 +212,10 @@ async def test_secret_is_injected_as_authorization_header(tenant_env: TenantEnv)
     assert "token-abc" not in captured["body"]
 
 
-async def test_disabled_tool_is_blocked_and_recovers_after_enable(tenant_env: TenantEnv) -> None:
+async def test_disabled_tool_is_blocked_and_recovers_after_enable(org_env: OrgEnv) -> None:
     from agent_platform.contexts.catalog.domain.enums import ToolStatus
 
-    actor = await _actor(tenant_env)
+    actor = await _actor(org_env)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"ok": True})
@@ -242,8 +242,8 @@ async def test_disabled_tool_is_blocked_and_recovers_after_enable(tenant_env: Te
     assert result.status == "SUCCESS"
 
 
-async def test_high_risk_tool_requires_explicit_approval(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_high_risk_tool_requires_explicit_approval(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"ok": True})

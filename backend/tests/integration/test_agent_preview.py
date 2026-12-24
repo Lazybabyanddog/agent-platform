@@ -7,13 +7,13 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.test_agent_invoke import StaticModel, use_model
 
 
@@ -53,8 +53,8 @@ async def _qa_prompt_version(api_client, headers: dict[str, str]) -> dict:
     return versions.json()[0]
 
 
-async def _run_rows(tenant_id) -> list:
-    async with session_scope(tenant_id) as session:
+async def _run_rows() -> list:
+    async with session_scope() as session:
         return (
             await session.execute(
                 text(
@@ -66,7 +66,7 @@ async def _run_rows(tenant_id) -> list:
 
 
 async def test_preview_runs_without_creating_version_or_pointer(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="preview says hi"))
     model = await create_model(api_client, admin_headers)
@@ -86,7 +86,7 @@ async def test_preview_runs_without_creating_version_or_pointer(
     assert body["preview_snapshot"]["policy"]["session_ttl_h"] == 48
     assert response.headers["X-Trace-Id"] == body["trace_id"]
 
-    rows = await _run_rows(tenant_env.tenant_id)
+    rows = await _run_rows()
     assert len(rows) == 1
     row = rows[0]
     assert row.kind == "PREVIEW"
@@ -106,7 +106,7 @@ async def test_preview_runs_without_creating_version_or_pointer(
 
 
 async def test_preview_and_saved_version_share_config_hash(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     model = await create_model(api_client, admin_headers)
@@ -144,7 +144,7 @@ async def test_preview_and_saved_version_share_config_hash(
 
 
 async def test_preview_rejects_unavailable_reference_without_run(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -163,11 +163,11 @@ async def test_preview_rejects_unavailable_reference_without_run(
     )
     assert response.status_code == 409, response.text
     assert response.json()["error"]["code"] == "RESOURCE_UNAVAILABLE"
-    assert await _run_rows(tenant_env.tenant_id) == []
+    assert await _run_rows() == []
 
 
 async def test_preview_rejects_archived_agent(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -184,11 +184,11 @@ async def test_preview_rejects_archived_agent(
     )
     assert response.status_code == 409, response.text
     assert response.json()["error"]["code"] == "AGENT_ARCHIVED"
-    assert await _run_rows(tenant_env.tenant_id) == []
+    assert await _run_rows() == []
 
 
 async def test_preview_reuses_policy_validation(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -202,11 +202,11 @@ async def test_preview_reuses_policy_validation(
         ),
     )
     assert response.status_code == 422, response.text
-    assert await _run_rows(tenant_env.tenant_id) == []
+    assert await _run_rows() == []
 
 
 async def test_member_can_preview_but_cannot_save(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     model = await create_model(api_client, admin_headers)
@@ -215,54 +215,38 @@ async def test_member_can_preview_but_cannot_save(
 
     email = f"preview-member-{uuid.uuid4().hex[:8]}@example.com"
     password = "MemberPass123!"
-    registered = await api_client.post(
-        "/api/v1/auth/register",
-        json={
-            "tenant_code": tenant_env.tenant_code,
-            "email": email,
-            "password": password,
-            "display_name": "Preview Member",
-        },
+    created = await api_client.post(
+        "/api/v1/users",
+        headers=admin_headers,
+        json={"email": email, "password": password, "display_name": "Preview Member"},
     )
-    assert registered.status_code == 201, registered.text
-    try:
-        login = await api_client.post(
-            "/api/v1/auth/login",
-            json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
-        )
-        assert login.status_code == 200, login.text
-        member_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert created.status_code == 201, created.text
 
-        previewed = await api_client.post(
-            f"/api/v1/agents/{agent['id']}/preview",
-            headers=member_headers,
-            json=_preview_payload(model["id"], prompt_version["id"]),
-        )
-        assert previewed.status_code == 200, previewed.text
+    login = await api_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert login.status_code == 200, login.text
+    member_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-        blocked = await api_client.post(
-            f"/api/v1/agents/{agent['id']}/versions",
-            headers=member_headers,
-            json={"model_id": model["id"], "prompt_version_id": prompt_version["id"]},
-        )
-        assert blocked.status_code == 403, blocked.text
-    finally:
-        user_id = registered.json()["user_id"]
-        async with system_session_scope() as session:
-            await session.execute(
-                text("delete from platform.membership where user_id = :uid"), {"uid": user_id}
-            )
-            await session.execute(
-                text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
-            )
-            await session.execute(
-                text("delete from platform.user_account where id = :uid"), {"uid": user_id}
-            )
+    previewed = await api_client.post(
+        f"/api/v1/agents/{agent['id']}/preview",
+        headers=member_headers,
+        json=_preview_payload(model["id"], prompt_version["id"]),
+    )
+    assert previewed.status_code == 200, previewed.text
+
+    blocked = await api_client.post(
+        f"/api/v1/agents/{agent['id']}/versions",
+        headers=member_headers,
+        json={"model_id": model["id"], "prompt_version_id": prompt_version["id"]},
+    )
+    assert blocked.status_code == 403, blocked.text
 
 
 @pytest.mark.parametrize("timeout_s", [0, -1])
 async def test_preview_rejects_non_positive_timeout(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], timeout_s: float
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], timeout_s: float
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -279,7 +263,7 @@ async def test_preview_rejects_non_positive_timeout(
 
 
 async def test_preview_injects_declared_runtime_context(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     model_impl = StaticModel()
     use_model(monkeypatch, model_impl)
@@ -309,7 +293,7 @@ async def test_preview_injects_declared_runtime_context(
     assert "时区：" in messages[1].content
     assert messages[2].role == "user"
 
-    rows = await _run_rows(tenant_env.tenant_id)
+    rows = await _run_rows()
     assert rows[0].preview_snapshot["runtime_context"] == ["now", "timezone"]
 
     # 与保存版本共用同一套装配：同一组引用与声明得到相同 config_hash
@@ -340,7 +324,7 @@ async def test_preview_injects_declared_runtime_context(
 
 
 async def test_preview_rejects_unknown_runtime_context_item(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -357,11 +341,11 @@ async def test_preview_rejects_unknown_runtime_context_item(
     detail = response.json()["error"]["details"][0]
     assert detail["field"] == "runtime_context"
     assert "moon_phase" in detail["reason"]
-    assert await _run_rows(tenant_env.tenant_id) == []
+    assert await _run_rows() == []
 
 
 async def test_preview_runtime_context_not_accumulated_in_session(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     model_impl = StaticModel(content="ok")
     use_model(monkeypatch, model_impl)

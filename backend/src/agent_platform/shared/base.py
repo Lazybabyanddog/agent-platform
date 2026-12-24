@@ -44,9 +44,3 @@ class CreatedAtMixin:
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-
-
-class TenantScopedMixin:
-    """所有租户级表的统一前缀列；查询必须带 tenant_id。"""
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)

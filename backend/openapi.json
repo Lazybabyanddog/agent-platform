@@ -6,47 +6,6 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/api/v1/auth/register": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Register",
-        "operationId": "register_api_v1_auth_register_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserCreatedResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -109,53 +68,31 @@
         }
       }
     },
-    "/api/v1/tenants": {
-      "post": {
-        "tags": [
-          "tenants"
-        ],
-        "summary": "Create Tenant",
-        "operationId": "create_tenant_api_v1_tenants_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantCreateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/api/v1/users": {
       "get": {
         "tags": [
-          "tenants"
+          "users"
         ],
-        "summary": "List Tenants",
-        "operationId": "list_tenants_api_v1_tenants_get",
+        "summary": "List Users",
+        "operationId": "list_users_api_v1_users_get",
         "parameters": [
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department Id"
+            }
+          },
           {
             "name": "limit",
             "in": "query",
@@ -186,7 +123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_TenantResponse_"
+                  "$ref": "#/components/schemas/Page_UserResponse_"
                 }
               }
             }
@@ -202,34 +139,30 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/tenants/{tenant_id}": {
-      "get": {
+      },
+      "post": {
         "tags": [
-          "tenants"
+          "users"
         ],
-        "summary": "Get Tenant",
-        "operationId": "get_tenant_api_v1_tenants__tenant_id__get",
-        "parameters": [
-          {
-            "name": "tenant_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Tenant Id"
+        "summary": "Create User",
+        "operationId": "create_user_api_v1_users_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreateRequest"
+              }
             }
           }
-        ],
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantResponse"
+                  "$ref": "#/components/schemas/UserResponse"
                 }
               }
             }
@@ -247,22 +180,22 @@
         }
       }
     },
-    "/api/v1/tenants/{tenant_id}/status": {
+    "/api/v1/users/{user_id}": {
       "patch": {
         "tags": [
-          "tenants"
+          "users"
         ],
-        "summary": "Set Tenant Status",
-        "operationId": "set_tenant_status_api_v1_tenants__tenant_id__status_patch",
+        "summary": "Update User",
+        "operationId": "update_user_api_v1_users__user_id__patch",
         "parameters": [
           {
-            "name": "tenant_id",
+            "name": "user_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Tenant Id"
+              "title": "User Id"
             }
           }
         ],
@@ -271,7 +204,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenantStatusRequest"
+                "$ref": "#/components/schemas/UserUpdateRequest"
               }
             }
           }
@@ -282,11 +215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Set Tenant Status Api V1 Tenants  Tenant Id  Status Patch"
+                  "$ref": "#/components/schemas/UserResponse"
                 }
               }
             }
@@ -304,20 +233,119 @@
         }
       }
     },
-    "/api/v1/members": {
-      "get": {
+    "/api/v1/users/{user_id}/reset-password": {
+      "post": {
         "tags": [
-          "members"
+          "users"
         ],
-        "summary": "List Members",
-        "operationId": "list_members_api_v1_members_get",
+        "summary": "Reset User Password",
+        "operationId": "reset_user_password_api_v1_users__user_id__reset_password_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserResetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{user_id}/roles": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Set User Roles",
+        "operationId": "set_user_roles_api_v1_users__user_id__roles_put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRolesRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_MemberResponse_"
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/departments": {
+      "get": {
+        "tags": [
+          "departments"
+        ],
+        "summary": "List Departments",
+        "operationId": "list_departments_api_v1_departments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DepartmentResponse_"
                 }
               }
             }
@@ -326,15 +354,15 @@
       },
       "post": {
         "tags": [
-          "members"
+          "departments"
         ],
-        "summary": "Add Member",
-        "operationId": "add_member_api_v1_members_post",
+        "summary": "Create Department",
+        "operationId": "create_department_api_v1_departments_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MemberCreateRequest"
+                "$ref": "#/components/schemas/DepartmentCreateRequest"
               }
             }
           },
@@ -346,7 +374,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberResponse"
+                  "$ref": "#/components/schemas/DepartmentResponse"
                 }
               }
             }
@@ -364,28 +392,300 @@
         }
       }
     },
-    "/api/v1/members/{membership_id}": {
-      "delete": {
+    "/api/v1/departments/{department_id}": {
+      "patch": {
         "tags": [
-          "members"
+          "departments"
         ],
-        "summary": "Disable Member",
-        "operationId": "disable_member_api_v1_members__membership_id__delete",
+        "summary": "Update Department",
+        "operationId": "update_department_api_v1_departments__department_id__patch",
         "parameters": [
           {
-            "name": "membership_id",
+            "name": "department_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Membership Id"
+              "title": "Department Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "departments"
+        ],
+        "summary": "Delete Department",
+        "operationId": "delete_department_api_v1_departments__department_id__delete",
+        "parameters": [
+          {
+            "name": "department_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Department Id"
             }
           }
         ],
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "List Permissions",
+        "operationId": "list_permissions_api_v1_permissions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PermissionResponse_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "List Roles",
+        "operationId": "list_roles_api_v1_roles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoleResponse_"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Create Role",
+        "operationId": "create_role_api_v1_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{role_id}": {
+      "patch": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Update Role",
+        "operationId": "update_role_api_v1_roles__role_id__patch",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Delete Role",
+        "operationId": "delete_role_api_v1_roles__role_id__delete",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{role_id}/permissions": {
+      "put": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Set Role Permissions",
+        "operationId": "set_role_permissions_api_v1_roles__role_id__permissions_put",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePermissionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -763,130 +1063,6 @@
         }
       }
     },
-    "/api/v1/grants": {
-      "post": {
-        "tags": [
-          "grants"
-        ],
-        "summary": "Create Grant",
-        "operationId": "create_grant_api_v1_grants_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GrantCreateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GrantResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "grants"
-        ],
-        "summary": "List Grants",
-        "operationId": "list_grants_api_v1_grants_get",
-        "parameters": [
-          {
-            "name": "resource_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Resource Type"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page_GrantResponse_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/grants/{grant_id}": {
-      "delete": {
-        "tags": [
-          "grants"
-        ],
-        "summary": "Revoke Grant",
-        "operationId": "revoke_grant_api_v1_grants__grant_id__delete",
-        "parameters": [
-          {
-            "name": "grant_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Grant Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/audit-logs": {
       "get": {
         "tags": [
@@ -895,6 +1071,23 @@
         "summary": "List Audit Logs",
         "operationId": "list_audit_logs_api_v1_audit_logs_get",
         "parameters": [
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
           {
             "name": "resource_type",
             "in": "query",
@@ -942,6 +1135,40 @@
                 }
               ],
               "title": "Action"
+            }
+          },
+          {
+            "name": "start_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start At"
+            }
+          },
+          {
+            "name": "end_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End At"
             }
           },
           {
@@ -2810,6 +3037,587 @@
         }
       }
     },
+    "/api/v1/skills": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "List Skills",
+        "operationId": "list_skills_api_v1_skills_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Skills Api V1 Skills Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Create Skill",
+        "operationId": "create_skill_api_v1_skills_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Get Skill",
+        "operationId": "get_skill_api_v1_skills__skill_id__get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}/versions": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Add Skill Version",
+        "description": "保存 Skill 新版本（不可变）：校验正文、加载模式与工具引用（存在、启用、已授权、同工具单选、数量上限）；与最新版本配置摘要一致时返回 409 `SKILL_VERSION_UNCHANGED`。",
+        "operationId": "add_skill_version_api_v1_skills__skill_id__versions_post",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillVersionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "List Skill Versions",
+        "operationId": "list_skill_versions_api_v1_skills__skill_id__versions_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillVersionResponse"
+                  },
+                  "title": "Response List Skill Versions Api V1 Skills  Skill Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skill-versions/diff": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Diff Skill Versions",
+        "operationId": "diff_skill_versions_api_v1_skill_versions_diff_get",
+        "parameters": [
+          {
+            "name": "base",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Base"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionDiffResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skill-versions/{version_id}": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Get Skill Version",
+        "operationId": "get_skill_version_api_v1_skill_versions__version_id__get",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}/versions/{version_id}/preview": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Preview Skill Version",
+        "description": "注入预览：展示注入文本、字符数与展开后的工具清单；只读，不产生运行记录。",
+        "operationId": "preview_skill_version_api_v1_skills__skill_id__versions__version_id__preview_post",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}/grant": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Get Skill Grant",
+        "operationId": "get_skill_grant_api_v1_skills__skill_id__grant_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGrantResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Grant Skill",
+        "operationId": "grant_skill_api_v1_skills__skill_id__grant_post",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Revoke Skill",
+        "operationId": "revoke_skill_api_v1_skills__skill_id__grant_delete",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}/references": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "List Skill References",
+        "description": "引用该 Skill 的 Agent 版本及其处于发布状态的环境，用于变更或撤销授权前判断影响面。",
+        "operationId": "list_skill_references_api_v1_skills__skill_id__references_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillReferencesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/{skill_id}/status": {
+      "patch": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Set Skill Status",
+        "operationId": "set_skill_status_api_v1_skills__skill_id__status_patch",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Skill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents": {
       "post": {
         "tags": [
@@ -2947,6 +3755,24 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "listed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按广场上架状态筛选",
+              "title": "Listed"
+            },
+            "description": "按广场上架状态筛选"
           }
         ],
         "responses": {
@@ -3027,13 +3853,70 @@
         }
       }
     },
+    "/api/v1/plaza/agents": {
+      "get": {
+        "tags": [
+          "plaza"
+        ],
+        "summary": "List Plaza Agents",
+        "description": "Agent 广场：仅返回未删除、已上架、PROD 已发布且非停用/归档的 Agent，并按当前成员的可见范围配置过滤。卡片展示 PROD 当前生效版本与发布时间。",
+        "operationId": "list_plaza_agents_api_v1_plaza_agents_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlazaAgentListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/{agent_id}": {
       "get": {
         "tags": [
           "agents"
         ],
         "summary": "Get Agent",
-        "description": "Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本与发布时间。",
+        "description": "Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本、发布时间与广场上架状态。",
         "operationId": "get_agent_api_v1_agents__agent_id__get",
         "parameters": [
           {
@@ -3092,6 +3975,156 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/{agent_id}/listing": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Set Agent Listing",
+        "description": "上架/下架到 Agent 广场：与 AgentStatus 运行状态正交，不改发布记录、指针或调用门禁。上架要求 PROD 已发布，否则返回 409 `AGENT_NOT_PUBLISHED_IN_PROD`；下架保留可见范围配置。",
+        "operationId": "set_agent_listing_api_v1_agents__agent_id__listing_post",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentListingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentListingState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/{agent_id}/listing/access": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get Agent Listing Access",
+        "description": "读取广场可见范围配置；空列表表示默认对所有具备 agent:read 的成员可见。",
+        "operationId": "get_agent_listing_access_api_v1_agents__agent_id__listing_access_get",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentListingAccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Set Agent Listing Access",
+        "description": "整体替换广场可见范围：按用户/角色/部门主体配置；传空列表恢复默认对所有成员可见。",
+        "operationId": "set_agent_listing_access_api_v1_agents__agent_id__listing_access_post",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentListingAccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentListingAccessResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -3818,7 +4851,7 @@
           "runs"
         ],
         "summary": "List Sessions",
-        "description": "按 Agent 列出会话及其绑定版本（只含当前租户），按最近活动倒序分页。默认只返回本人创建的会话（`mine_only=true`），未记录创建者的存量会话在同租户内可见；过期会话默认仍返回并标记 `expired=true`。",
+        "description": "按 Agent 列出会话及其绑定版本，按最近活动倒序分页。默认只返回本人创建的会话（`mine_only=true`），传 `mine_only=false` 时可见未记录创建者的存量会话；过期会话默认仍返回并标记 `expired=true`。",
         "operationId": "list_sessions_api_v1_sessions_get",
         "parameters": [
           {
@@ -4266,7 +5299,7 @@
           "workers"
         ],
         "summary": "List Workers",
-        "description": "Worker 池实例清单与负载汇总（平台级资源，仅平台管理员可读）。",
+        "description": "Worker 池实例清单与负载汇总（平台级资源，需 worker:manage 权限）。",
         "operationId": "list_workers_api_v1_workers_get",
         "responses": {
           "200": {
@@ -4891,6 +5924,14 @@
             "title": "Tool Version Ids",
             "description": "工具版本 id 列表；按顺序绑定到版本"
           },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBinding"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "挂载的 Skill 版本列表，按顺序注入；带入工具自动并入工具集"
+          },
           "params": {
             "additionalProperties": true,
             "type": "object",
@@ -4912,6 +5953,7 @@
             "description": "运行时上下文依赖声明：now（当前日期时间）、timezone（时区）；由服务端生成并注入，未声明的不会出现在 Prompt 中"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "model_id",
@@ -4928,7 +5970,7 @@
             "minLength": 1,
             "pattern": "^[A-Za-z0-9_.-]+$",
             "title": "Code",
-            "description": "新 Agent 编码，必须在本租户内唯一"
+            "description": "新 Agent 编码，必须全局唯一"
           },
           "name": {
             "anyOf": [
@@ -5068,6 +6110,76 @@
           "page_size"
         ],
         "title": "AgentListResponse"
+      },
+      "AgentListingAccessRequest": {
+        "properties": {
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/ListingSubject"
+            },
+            "type": "array",
+            "title": "Subjects",
+            "description": "可见范围主体列表；空列表表示默认对所有具备 agent:read 的成员可见"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgentListingAccessRequest"
+      },
+      "AgentListingAccessResponse": {
+        "properties": {
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/ListingSubject"
+            },
+            "type": "array",
+            "title": "Subjects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subjects"
+        ],
+        "title": "AgentListingAccessResponse"
+      },
+      "AgentListingRequest": {
+        "properties": {
+          "listed": {
+            "type": "boolean",
+            "title": "Listed",
+            "description": "true 上架到 Agent 广场；false 下架。上架要求 PROD 已发布"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "listed"
+        ],
+        "title": "AgentListingRequest"
+      },
+      "AgentListingState": {
+        "properties": {
+          "listed": {
+            "type": "boolean",
+            "title": "Listed",
+            "default": false
+          },
+          "listed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed At"
+          }
+        },
+        "type": "object",
+        "title": "AgentListingState",
+        "description": "广场上架状态，与 AgentStatus 运行状态正交。"
       },
       "AgentPointerResponse": {
         "properties": {
@@ -5334,6 +6446,10 @@
             "type": "object",
             "title": "Environments",
             "description": "按 DEV/TEST/PROD 固定键给出当前生效版本，未发布为 null"
+          },
+          "listing": {
+            "$ref": "#/components/schemas/AgentListingState",
+            "description": "广场上架状态：listed 与 listed_at；从未上架为 listed=false"
           }
         },
         "type": "object",
@@ -5409,6 +6525,14 @@
             "title": "Tool Version Ids",
             "description": "工具版本 id 列表；按顺序绑定到版本"
           },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBinding"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "挂载的 Skill 版本列表，按顺序注入；带入工具自动并入工具集"
+          },
           "params": {
             "additionalProperties": true,
             "type": "object",
@@ -5455,6 +6579,7 @@
             "description": "编辑所依据的版本；不是最新版本时返回 409 AGENT_VERSION_CONFLICT 与差异摘要"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "model_id",
@@ -5488,6 +6613,9 @@
           },
           "tools": {
             "$ref": "#/components/schemas/ToolsDiff"
+          },
+          "skills": {
+            "$ref": "#/components/schemas/SkillsDiff"
           },
           "policy": {
             "additionalProperties": {
@@ -5755,11 +6883,6 @@
             "format": "uuid",
             "title": "Id"
           },
-          "tenant_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Tenant Id"
-          },
           "actor_type": {
             "type": "string",
             "title": "Actor Type"
@@ -5831,7 +6954,6 @@
         "type": "object",
         "required": [
           "id",
-          "tenant_id",
           "actor_type",
           "actor_id",
           "action",
@@ -5942,6 +7064,123 @@
         ],
         "title": "ComponentDiff"
       },
+      "DepartmentCreateRequest": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "sort": {
+            "type": "integer",
+            "title": "Sort",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DepartmentCreateRequest"
+      },
+      "DepartmentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sort": {
+            "type": "integer",
+            "title": "Sort"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "sort",
+          "created_at"
+        ],
+        "title": "DepartmentResponse"
+      },
+      "DepartmentUpdateRequest": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          }
+        },
+        "type": "object",
+        "title": "DepartmentUpdateRequest"
+      },
       "Environment": {
         "type": "string",
         "enum": [
@@ -5968,104 +7207,6 @@
           "count"
         ],
         "title": "ErrorCountItem"
-      },
-      "GrantCreateRequest": {
-        "properties": {
-          "resource_type": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 2,
-            "title": "Resource Type"
-          },
-          "resource_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Resource Id"
-          },
-          "subject_type": {
-            "$ref": "#/components/schemas/GrantSubjectType"
-          },
-          "subject_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subject Id"
-          },
-          "actions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Actions"
-          }
-        },
-        "type": "object",
-        "required": [
-          "resource_type",
-          "resource_id",
-          "subject_type",
-          "subject_id",
-          "actions"
-        ],
-        "title": "GrantCreateRequest"
-      },
-      "GrantResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "resource_type": {
-            "type": "string",
-            "title": "Resource Type"
-          },
-          "resource_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Resource Id"
-          },
-          "subject_type": {
-            "$ref": "#/components/schemas/GrantSubjectType"
-          },
-          "subject_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Subject Id"
-          },
-          "actions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Actions"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "resource_type",
-          "resource_id",
-          "subject_type",
-          "subject_id",
-          "actions",
-          "created_at"
-        ],
-        "title": "GrantResponse"
-      },
-      "GrantSubjectType": {
-        "type": "string",
-        "enum": [
-          "USER",
-          "ROLE",
-          "TENANT"
-        ],
-        "title": "GrantSubjectType"
       },
       "HTTPValidationError": {
         "properties": {
@@ -6171,12 +7312,38 @@
         ],
         "title": "InvokeResponse"
       },
+      "ListingSubject": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ListingSubjectType",
+            "description": "主体类型：USER / ROLE / DEPARTMENT"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "用户 id、角色 id 或部门 id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ListingSubject"
+      },
+      "ListingSubjectType": {
+        "type": "string",
+        "enum": [
+          "USER",
+          "ROLE",
+          "DEPARTMENT"
+        ],
+        "title": "ListingSubjectType"
+      },
       "LoginRequest": {
         "properties": {
-          "tenant_code": {
-            "type": "string",
-            "title": "Tenant Code"
-          },
           "email": {
             "type": "string",
             "format": "email",
@@ -6189,7 +7356,6 @@
         },
         "type": "object",
         "required": [
-          "tenant_code",
           "email",
           "password"
         ],
@@ -6213,11 +7379,6 @@
           "display_name": {
             "type": "string",
             "title": "Display Name"
-          },
-          "tenant_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Tenant Id"
           },
           "actor_id": {
             "type": "string",
@@ -6245,7 +7406,6 @@
           "access_token",
           "expires_in",
           "display_name",
-          "tenant_id",
           "actor_id",
           "permissions"
         ],
@@ -6903,15 +8063,10 @@
         },
         "type": "object",
         "title": "McpServerUpdateRequest",
-        "description": "部分更新：未出现的字段保持不变；`code` 变更同样要求租户内唯一。"
+        "description": "部分更新：未出现的字段保持不变；`code` 变更同样要求全局唯一。"
       },
       "MeResponse": {
         "properties": {
-          "tenant_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Tenant Id"
-          },
           "actor_id": {
             "type": "string",
             "format": "uuid",
@@ -6949,7 +8104,6 @@
         },
         "type": "object",
         "required": [
-          "tenant_id",
           "actor_id",
           "actor_type",
           "display_name",
@@ -6957,85 +8111,6 @@
           "roles"
         ],
         "title": "MeResponse"
-      },
-      "MemberCreateRequest": {
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
-          "role_code": {
-            "type": "string",
-            "title": "Role Code",
-            "default": "member"
-          },
-          "department": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Department"
-          }
-        },
-        "type": "object",
-        "required": [
-          "user_id"
-        ],
-        "title": "MemberCreateRequest"
-      },
-      "MemberResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "tenant_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Tenant Id"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "department": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Department"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "tenant_id",
-          "user_id",
-          "status",
-          "department",
-          "created_at"
-        ],
-        "title": "MemberResponse"
       },
       "ModelCreateRequest": {
         "properties": {
@@ -7340,11 +8415,11 @@
         ],
         "title": "Page[AuditLogResponse]"
       },
-      "Page_GrantResponse_": {
+      "Page_DepartmentResponse_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/GrantResponse"
+              "$ref": "#/components/schemas/DepartmentResponse"
             },
             "type": "array",
             "title": "Items"
@@ -7359,13 +8434,13 @@
           "items",
           "total"
         ],
-        "title": "Page[GrantResponse]"
+        "title": "Page[DepartmentResponse]"
       },
-      "Page_MemberResponse_": {
+      "Page_PermissionResponse_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/MemberResponse"
+              "$ref": "#/components/schemas/PermissionResponse"
             },
             "type": "array",
             "title": "Items"
@@ -7380,7 +8455,28 @@
           "items",
           "total"
         ],
-        "title": "Page[MemberResponse]"
+        "title": "Page[PermissionResponse]"
+      },
+      "Page_RoleResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoleResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[RoleResponse]"
       },
       "Page_SecretResponse_": {
         "properties": {
@@ -7403,11 +8499,11 @@
         ],
         "title": "Page[SecretResponse]"
       },
-      "Page_TenantResponse_": {
+      "Page_UserResponse_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/TenantResponse"
+              "$ref": "#/components/schemas/UserResponse"
             },
             "type": "array",
             "title": "Items"
@@ -7422,7 +8518,7 @@
           "items",
           "total"
         ],
-        "title": "Page[TenantResponse]"
+        "title": "Page[UserResponse]"
       },
       "ParamsValidateRequest": {
         "properties": {
@@ -7449,6 +8545,164 @@
         ],
         "title": "ParamsValidateResponse"
       },
+      "PermissionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "resource_type": {
+            "type": "string",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "resource_type",
+          "action"
+        ],
+        "title": "PermissionResponse"
+      },
+      "PlazaAgentItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "prod_version_no": {
+            "type": "integer",
+            "title": "Prod Version No"
+          },
+          "prod_released_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Prod Released At"
+          },
+          "listed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "tags",
+          "owner_id",
+          "owner_name",
+          "prod_version_no",
+          "prod_released_at",
+          "listed_at"
+        ],
+        "title": "PlazaAgentItem"
+      },
+      "PlazaAgentListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlazaAgentItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PlazaAgentListResponse"
+      },
       "PreviewRequest": {
         "properties": {
           "env": {
@@ -7472,6 +8726,14 @@
             },
             "type": "array",
             "title": "Tool Version Ids"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBinding"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "挂载的 Skill 版本列表，与保存版本共用同一装配管线"
           },
           "params": {
             "additionalProperties": true,
@@ -8415,41 +9677,6 @@
         "title": "ProviderUpdateRequest",
         "description": "供应商可变更字段；未出现的字段保持不变。\n\n``base_url`` 与凭据引用会立即影响全部已发布版本，接口响应通过\n``impact_notice`` 声明该影响范围。"
       },
-      "RegisterRequest": {
-        "properties": {
-          "tenant_code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 2,
-            "title": "Tenant Code"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 8,
-            "title": "Password"
-          },
-          "display_name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Display Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tenant_code",
-          "email",
-          "password",
-          "display_name"
-        ],
-        "title": "RegisterRequest"
-      },
       "ResumeRequest": {
         "properties": {
           "resume_value": {
@@ -8470,6 +9697,157 @@
           "HIGH"
         ],
         "title": "RiskLevel"
+      },
+      "RoleBriefResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "RoleBriefResponse"
+      },
+      "RoleCreateRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "permission_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "RoleCreateRequest"
+      },
+      "RolePermissionsRequest": {
+        "properties": {
+          "permission_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permission Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission_codes"
+        ],
+        "title": "RolePermissionsRequest"
+      },
+      "RoleResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "builtin": {
+            "type": "boolean",
+            "title": "Builtin"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "builtin",
+          "permissions",
+          "member_count",
+          "created_at"
+        ],
+        "title": "RoleResponse"
+      },
+      "RoleUpdateRequest": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "title": "RoleUpdateRequest"
       },
       "RunKind": {
         "type": "string",
@@ -8900,6 +10278,21 @@
               }
             ],
             "title": "Config Hash"
+          },
+          "applied_skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Skills"
           }
         },
         "type": "object",
@@ -9102,6 +10495,21 @@
               }
             ],
             "title": "Output Tokens"
+          },
+          "applied_skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Skills"
           }
         },
         "type": "object",
@@ -9805,7 +11213,7 @@
           "can_delete": {
             "type": "boolean",
             "title": "Can Delete",
-            "description": "当前调用者能否删除该会话；无归属的存量会话仅租户管理员可删，不能与 owned 混用",
+            "description": "当前调用者能否删除该会话；无归属的存量会话凭 run:delete 权限点可删，不能与 owned 混用",
             "default": false
           },
           "expired": {
@@ -9879,22 +11287,15 @@
         ],
         "title": "SessionStatus"
       },
-      "TenantCreateRequest": {
+      "SkillBinding": {
         "properties": {
-          "code": {
+          "skill_version_id": {
             "type": "string",
-            "maxLength": 64,
-            "minLength": 2,
-            "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "title": "Code"
+            "format": "uuid",
+            "title": "Skill Version Id",
+            "description": "Skill 版本 id"
           },
-          "name": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "description": {
+          "mode": {
             "anyOf": [
               {
                 "type": "string"
@@ -9903,17 +11304,252 @@
                 "type": "null"
               }
             ],
-            "title": "Description"
+            "title": "Mode",
+            "description": "加载模式覆盖；本期仅支持 always，缺省继承版本声明"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "skill_version_id"
+        ],
+        "title": "SkillBinding",
+        "description": "Agent 对 Skill 的挂载：按版本引用并保持提交顺序；mode 为可选的加载模式覆盖。"
+      },
+      "SkillCreateRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description",
+            "description": "面向模型的触发描述：模型只能依据它判断何时应当使用该 Skill"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           }
         },
         "type": "object",
         "required": [
           "code",
-          "name"
+          "name",
+          "description"
         ],
-        "title": "TenantCreateRequest"
+        "title": "SkillCreateRequest"
       },
-      "TenantResponse": {
+      "SkillGrantResponse": {
+        "properties": {
+          "granted": {
+            "type": "boolean",
+            "title": "Granted"
+          },
+          "granted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted At"
+          },
+          "granted_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "granted",
+          "granted_at",
+          "granted_by"
+        ],
+        "title": "SkillGrantResponse"
+      },
+      "SkillPreviewResponse": {
+        "properties": {
+          "skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Id"
+          },
+          "skill_code": {
+            "type": "string",
+            "title": "Skill Code"
+          },
+          "skill_name": {
+            "type": "string",
+            "title": "Skill Name"
+          },
+          "skill_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Version Id"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "char_count": {
+            "type": "integer",
+            "title": "Char Count"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "problems": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_id",
+          "skill_code",
+          "skill_name",
+          "skill_version_id",
+          "version_no",
+          "available",
+          "char_count",
+          "tools",
+          "problems"
+        ],
+        "title": "SkillPreviewResponse"
+      },
+      "SkillReferenceItemResponse": {
+        "properties": {
+          "skill_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Version Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "agent_code": {
+            "type": "string",
+            "title": "Agent Code"
+          },
+          "agent_name": {
+            "type": "string",
+            "title": "Agent Name"
+          },
+          "agent_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Version Id"
+          },
+          "agent_version_no": {
+            "type": "integer",
+            "title": "Agent Version No"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_version_id",
+          "agent_id",
+          "agent_code",
+          "agent_name",
+          "agent_version_id",
+          "agent_version_no"
+        ],
+        "title": "SkillReferenceItemResponse"
+      },
+      "SkillReferencesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SkillReferenceItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "affected_environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affected Environments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SkillReferencesResponse"
+      },
+      "SkillResponse": {
         "properties": {
           "id": {
             "type": "string",
@@ -9928,8 +11564,296 @@
             "type": "string",
             "title": "Name"
           },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
           "status": {
-            "$ref": "#/components/schemas/TenantStatus"
+            "$ref": "#/components/schemas/SkillStatus"
+          },
+          "risk_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version No"
+          },
+          "granted": {
+            "type": "boolean",
+            "title": "Granted"
+          },
+          "reference_count": {
+            "type": "integer",
+            "title": "Reference Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "owner_id",
+          "tags",
+          "status",
+          "risk_level",
+          "latest_version_no",
+          "granted",
+          "reference_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SkillResponse"
+      },
+      "SkillStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "ACTIVE",
+          "DISABLED"
+        ],
+        "title": "SkillStatus",
+        "description": "Skill 逻辑身份状态：新建为草稿，首次保存版本后启用，可停用。"
+      },
+      "SkillStatusRequest": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/SkillStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SkillStatusRequest"
+      },
+      "SkillVersionCreateRequest": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "tool_version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tool Version Ids"
+          },
+          "load_mode": {
+            "type": "string",
+            "title": "Load Mode",
+            "default": "always"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "scripts": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripts"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "SkillVersionCreateRequest",
+        "description": "保存 Skill 新版本；正文为纯文本，平台不托管脚本或附件类资源。"
+      },
+      "SkillVersionDiffResponse": {
+        "properties": {
+          "base_version_no": {
+            "type": "integer",
+            "title": "Base Version No"
+          },
+          "target_version_no": {
+            "type": "integer",
+            "title": "Target Version No"
+          },
+          "identical": {
+            "type": "boolean",
+            "title": "Identical"
+          },
+          "body_changed": {
+            "type": "boolean",
+            "title": "Body Changed"
+          },
+          "body_base": {
+            "type": "string",
+            "title": "Body Base"
+          },
+          "body_target": {
+            "type": "string",
+            "title": "Body Target"
+          },
+          "tools_added": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools Added"
+          },
+          "tools_removed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools Removed"
+          },
+          "tools_changed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools Changed"
+          },
+          "risk_level": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Risk Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_version_no",
+          "target_version_no",
+          "identical",
+          "body_changed",
+          "body_base",
+          "body_target",
+          "tools_added",
+          "tools_removed",
+          "tools_changed",
+          "risk_level"
+        ],
+        "title": "SkillVersionDiffResponse"
+      },
+      "SkillVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Id"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "tool_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tool Refs"
+          },
+          "load_mode": {
+            "type": "string",
+            "title": "Load Mode"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "config_hash": {
+            "type": "string",
+            "title": "Config Hash"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "created_at": {
             "type": "string",
@@ -9940,32 +11864,47 @@
         "type": "object",
         "required": [
           "id",
-          "code",
-          "name",
-          "status",
+          "skill_id",
+          "version_no",
+          "body",
+          "tool_refs",
+          "load_mode",
+          "risk_level",
+          "config_hash",
+          "note",
           "created_at"
         ],
-        "title": "TenantResponse"
+        "title": "SkillVersionResponse"
       },
-      "TenantStatus": {
-        "type": "string",
-        "enum": [
-          "ACTIVE",
-          "SUSPENDED"
-        ],
-        "title": "TenantStatus"
-      },
-      "TenantStatusRequest": {
+      "SkillsDiff": {
         "properties": {
-          "status": {
-            "$ref": "#/components/schemas/TenantStatus"
+          "added": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "removed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Removed"
+          },
+          "changed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Changed"
           }
         },
         "type": "object",
-        "required": [
-          "status"
-        ],
-        "title": "TenantStatusRequest"
+        "title": "SkillsDiff"
       },
       "ToolCallErrorCount": {
         "properties": {
@@ -10823,6 +12762,21 @@
               }
             ],
             "title": "Error"
+          },
+          "applied_skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Skills"
           }
         },
         "type": "object",
@@ -10940,19 +12894,195 @@
         ],
         "title": "UsageResponse"
       },
-      "UserCreatedResponse": {
+      "UserCreateRequest": {
         "properties": {
-          "user_id": {
+          "email": {
             "type": "string",
-            "format": "uuid",
-            "title": "User Id"
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "role_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Codes"
           }
         },
         "type": "object",
         "required": [
-          "user_id"
+          "email",
+          "password",
+          "display_name"
         ],
-        "title": "UserCreatedResponse"
+        "title": "UserCreateRequest"
+      },
+      "UserResetPasswordRequest": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "UserResetPasswordRequest"
+      },
+      "UserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleBriefResponse"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "department_id",
+          "status",
+          "roles",
+          "created_at"
+        ],
+        "title": "UserResponse"
+      },
+      "UserRolesRequest": {
+        "properties": {
+          "role_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Role Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_ids"
+        ],
+        "title": "UserRolesRequest"
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "DISABLED"
+        ],
+        "title": "UserStatus"
+      },
+      "UserUpdateRequest": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "UserUpdateRequest"
       },
       "ValidationError": {
         "properties": {

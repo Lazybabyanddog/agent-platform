@@ -235,7 +235,7 @@ export function useAgentConfigEditor(agentId: Ref<string>) {
         problems.push({
           skillVersionId: id,
           label: option.label,
-          reason: `Skill ${option.skillCode} 未授权给本租户`,
+          reason: `Skill ${option.skillCode} 未授权`,
         })
       }
       seen.set(option.skillId, (seen.get(option.skillId) ?? 0) + 1)

@@ -55,7 +55,6 @@ class ToolCallService:
     async def overview(
         self,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         tool_version_id: uuid.UUID | None = None,
         start: datetime | None = None,
@@ -72,10 +71,9 @@ class ToolCallService:
             raise ValidationFailedError.for_field("start", "must be before end")
         effective_limit = min(max(limit, 1), MAX_LIMIT)
 
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             summary = await self._repository.summary_for_tool(
                 session,
-                tenant_id=tenant_id,
                 tool_id=tool_id,
                 tool_version_id=tool_version_id,
                 start=window_start,
@@ -83,7 +81,6 @@ class ToolCallService:
             )
             errors = await self._repository.error_counts_for_tool(
                 session,
-                tenant_id=tenant_id,
                 tool_id=tool_id,
                 tool_version_id=tool_version_id,
                 start=window_start,
@@ -91,7 +88,6 @@ class ToolCallService:
             )
             calls = await self._repository.list_for_tool(
                 session,
-                tenant_id=tenant_id,
                 tool_id=tool_id,
                 tool_version_id=tool_version_id,
                 start=window_start,

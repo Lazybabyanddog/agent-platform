@@ -23,7 +23,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 SENSITIVE_TOOL_SPEC = {
     "method": "POST",
@@ -144,7 +144,7 @@ def _tool_entry(trace: dict) -> dict:
 
 async def test_tool_call_stores_masked_body_by_default(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -164,10 +164,10 @@ async def test_tool_call_stores_masked_body_by_default(
     assert entry["content"]["response"]["content"]["echo"] == "hi"
     assert entry["summary"]["keys"] == ["password", "text"]
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         stored = (
             await session.scalars(
-                select(ToolCallRow).where(ToolCallRow.tenant_id == tenant_env.tenant_id)
+                select(ToolCallRow)
             )
         ).one()
     assert stored.request_body == {"text": "hi", "password": "***"}
@@ -178,7 +178,7 @@ async def test_tool_call_stores_masked_body_by_default(
 
 async def test_member_only_sees_summary(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -190,20 +190,19 @@ async def test_member_only_sees_summary(
 
     member_email = f"member-{suffix()}@example.com"
     member_password = "Passw0rd!456"
-    registered = await api_client.post(
-        "/api/v1/auth/register",
+    created = await api_client.post(
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": member_email,
             "password": member_password,
             "display_name": "Member",
         },
     )
-    assert registered.status_code == 201, registered.text
+    assert created.status_code == 201, created.text
     login = await api_client.post(
         "/api/v1/auth/login",
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": member_email,
             "password": member_password,
         },
@@ -221,7 +220,7 @@ async def test_member_only_sees_summary(
 
     # 留存开关端点已移除，旧路径不再存在
     legacy = await api_client.patch(
-        f"/api/v1/tenants/{tenant_env.tenant_id}/insight-retention",
+        "/api/v1/insight-retention",
         headers=admin_headers,
         json={"enabled": True},
     )

@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register */
-        post: operations["register_api_v1_auth_register_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -55,42 +38,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tenants": {
+    "/api/v1/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Tenants */
-        get: operations["list_tenants_api_v1_tenants_get"];
+        /** List Users */
+        get: operations["list_users_api_v1_users_get"];
         put?: never;
-        /** Create Tenant */
-        post: operations["create_tenant_api_v1_tenants_post"];
+        /** Create User */
+        post: operations["create_user_api_v1_users_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tenants/{tenant_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Tenant */
-        get: operations["get_tenant_api_v1_tenants__tenant_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tenants/{tenant_id}/status": {
+    "/api/v1/users/{user_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -103,29 +69,63 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Set Tenant Status */
-        patch: operations["set_tenant_status_api_v1_tenants__tenant_id__status_patch"];
+        /** Update User */
+        patch: operations["update_user_api_v1_users__user_id__patch"];
         trace?: never;
     };
-    "/api/v1/members": {
+    "/api/v1/users/{user_id}/reset-password": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Members */
-        get: operations["list_members_api_v1_members_get"];
+        get?: never;
         put?: never;
-        /** Add Member */
-        post: operations["add_member_api_v1_members_post"];
+        /** Reset User Password */
+        post: operations["reset_user_password_api_v1_users__user_id__reset_password_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/members/{membership_id}": {
+    "/api/v1/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set User Roles */
+        put: operations["set_user_roles_api_v1_users__user_id__roles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Departments */
+        get: operations["list_departments_api_v1_departments_get"];
+        put?: never;
+        /** Create Department */
+        post: operations["create_department_api_v1_departments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments/{department_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -135,8 +135,79 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Disable Member */
-        delete: operations["disable_member_api_v1_members__membership_id__delete"];
+        /** Delete Department */
+        delete: operations["delete_department_api_v1_departments__department_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Department */
+        patch: operations["update_department_api_v1_departments__department_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Permissions */
+        get: operations["list_permissions_api_v1_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Roles */
+        get: operations["list_roles_api_v1_roles_get"];
+        put?: never;
+        /** Create Role */
+        post: operations["create_role_api_v1_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Role */
+        delete: operations["delete_role_api_v1_roles__role_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Role */
+        patch: operations["update_role_api_v1_roles__role_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/roles/{role_id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Role Permissions */
+        put: operations["set_role_permissions_api_v1_roles__role_id__permissions_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -242,41 +313,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/grants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Grants */
-        get: operations["list_grants_api_v1_grants_get"];
-        put?: never;
-        /** Create Grant */
-        post: operations["create_grant_api_v1_grants_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/grants/{grant_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Revoke Grant */
-        delete: operations["revoke_grant_api_v1_grants__grant_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1033,6 +1069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plaza/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plaza Agents
+         * @description Agent 广场：仅返回未删除、已上架、PROD 已发布且非停用/归档的 Agent，并按当前成员的可见范围配置过滤。卡片展示名称、描述、发布时间与内置头像键。
+         */
+        get: operations["list_plaza_agents_api_v1_plaza_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -1042,7 +1098,7 @@ export interface paths {
         };
         /**
          * Get Agent
-         * @description Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本与发布时间。
+         * @description Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本、发布时间与广场上架状态。
          */
         get: operations["get_agent_api_v1_agents__agent_id__get"];
         put?: never;
@@ -1052,6 +1108,70 @@ export interface paths {
          * @description 软删除 Agent：立即从列表与详情消失、编码随之释放，版本、发布与运行记录保留；对已删除 Agent 的调用返回 409 `AGENT_DELETED`，再次删除返回 404。
          */
         delete: operations["delete_agent_api_v1_agents__agent_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Agent Avatar
+         * @description 幂等替换 Agent 的内置头像；仅传 avatar_key，null 清除，不发布或改变其它资料。
+         */
+        put: operations["set_agent_avatar_api_v1_agents__agent_id__avatar_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Agent Listing
+         * @description 上架/下架到 Agent 广场：与 AgentStatus 运行状态正交，不改发布记录、指针或调用门禁。上架要求 PROD 已发布，否则返回 409 `AGENT_NOT_PUBLISHED_IN_PROD`；下架保留可见范围配置。
+         */
+        post: operations["set_agent_listing_api_v1_agents__agent_id__listing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/listing/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Listing Access
+         * @description 读取广场可见范围配置；空列表表示默认对所有具备 agent:read 的成员可见。
+         */
+        get: operations["get_agent_listing_access_api_v1_agents__agent_id__listing_access_get"];
+        put?: never;
+        /**
+         * Set Agent Listing Access
+         * @description 整体替换广场可见范围：按用户/角色/部门主体配置；传空列表恢复默认对所有成员可见。
+         */
+        post: operations["set_agent_listing_access_api_v1_agents__agent_id__listing_access_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1290,7 +1410,7 @@ export interface paths {
         };
         /**
          * List Sessions
-         * @description 按 Agent 列出会话及其绑定版本（只含当前租户），按最近活动倒序分页。默认只返回本人创建的会话（`mine_only=true`），未记录创建者的存量会话在同租户内可见；过期会话默认仍返回并标记 `expired=true`。
+         * @description 按 Agent 列出会话及其绑定版本，按最近活动倒序分页。默认只返回本人创建的会话（`mine_only=true`），传 `mine_only=false` 时可见未记录创建者的存量会话；过期会话默认仍返回并标记 `expired=true`。
          */
         get: operations["list_sessions_api_v1_sessions_get"];
         put?: never;
@@ -1430,7 +1550,7 @@ export interface paths {
         };
         /**
          * List Workers
-         * @description Worker 池实例清单与负载汇总（平台级资源，仅平台管理员可读）。
+         * @description Worker 池实例清单与负载汇总（平台级资源，需 worker:manage 权限）。
          */
         get: operations["list_workers_api_v1_workers_get"];
         put?: never;
@@ -1567,6 +1687,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentAvatarRequest */
+        AgentAvatarRequest: {
+            /**
+             * Avatar Key
+             * @description 内置头像键；null 清除头像。仅替换展示资料，不生成版本或触发发布。
+             */
+            avatar_key: (string | null) & (("spark" | "assistant" | "guide" | "compass" | "insight" | "support" | "code" | "tools" | "data" | "document" | "translate" | "idea") | null);
+        };
         /**
          * AgentConfigRequest
          * @description 只提交引用，资源内容由服务端装配时解析。
@@ -1618,7 +1746,7 @@ export interface components {
         AgentCopyRequest: {
             /**
              * Code
-             * @description 新 Agent 编码，必须在本租户内唯一
+             * @description 新 Agent 编码，必须全局唯一
              */
             code: string;
             /**
@@ -1675,6 +1803,40 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+        };
+        /** AgentListingAccessRequest */
+        AgentListingAccessRequest: {
+            /**
+             * Subjects
+             * @description 可见范围主体列表；空列表表示默认对所有具备 agent:read 的成员可见
+             */
+            subjects?: components["schemas"]["ListingSubject"][];
+        };
+        /** AgentListingAccessResponse */
+        AgentListingAccessResponse: {
+            /** Subjects */
+            subjects: components["schemas"]["ListingSubject"][];
+        };
+        /** AgentListingRequest */
+        AgentListingRequest: {
+            /**
+             * Listed
+             * @description true 上架到 Agent 广场；false 下架。上架要求 PROD 已发布
+             */
+            listed: boolean;
+        };
+        /**
+         * AgentListingState
+         * @description 广场上架状态，与 AgentStatus 运行状态正交。
+         */
+        AgentListingState: {
+            /**
+             * Listed
+             * @default false
+             */
+            listed: boolean;
+            /** Listed At */
+            listed_at?: string | null;
         };
         /** AgentPointerResponse */
         AgentPointerResponse: {
@@ -1783,6 +1945,8 @@ export interface components {
             name: string;
             /** Description */
             description: string | null;
+            /** Avatar Key */
+            avatar_key?: string | null;
             /** Type */
             type: string;
             status: components["schemas"]["AgentStatus"];
@@ -1807,6 +1971,8 @@ export interface components {
             environments?: {
                 [key: string]: components["schemas"]["AgentEnvironmentState"] | null;
             };
+            /** @description 广场上架状态：listed 与 listed_at；从未上架为 listed=false */
+            listing?: components["schemas"]["AgentListingState"];
         };
         /** AgentRollbackRequest */
         AgentRollbackRequest: {
@@ -1995,11 +2161,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
             /** Actor Type */
             actor_type: string;
             /** Actor Id */
@@ -2059,6 +2220,46 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** DepartmentCreateRequest */
+        DepartmentCreateRequest: {
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Sort
+             * @default 0
+             */
+            sort: number;
+        };
+        /** DepartmentResponse */
+        DepartmentResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Name */
+            name: string;
+            /** Sort */
+            sort: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** DepartmentUpdateRequest */
+        DepartmentUpdateRequest: {
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Sort */
+            sort?: number | null;
+        };
         /**
          * Environment
          * @enum {string}
@@ -2071,57 +2272,6 @@ export interface components {
             /** Count */
             count: number;
         };
-        /** GrantCreateRequest */
-        GrantCreateRequest: {
-            /** Resource Type */
-            resource_type: string;
-            /**
-             * Resource Id
-             * Format: uuid
-             */
-            resource_id: string;
-            subject_type: components["schemas"]["GrantSubjectType"];
-            /**
-             * Subject Id
-             * Format: uuid
-             */
-            subject_id: string;
-            /** Actions */
-            actions: string[];
-        };
-        /** GrantResponse */
-        GrantResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Resource Type */
-            resource_type: string;
-            /**
-             * Resource Id
-             * Format: uuid
-             */
-            resource_id: string;
-            subject_type: components["schemas"]["GrantSubjectType"];
-            /**
-             * Subject Id
-             * Format: uuid
-             */
-            subject_id: string;
-            /** Actions */
-            actions: string[];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * GrantSubjectType
-         * @enum {string}
-         */
-        GrantSubjectType: "USER" | "ROLE" | "TENANT";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2157,10 +2307,24 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** ListingSubject */
+        ListingSubject: {
+            /** @description 主体类型：USER / ROLE / DEPARTMENT */
+            type: components["schemas"]["ListingSubjectType"];
+            /**
+             * Id
+             * Format: uuid
+             * @description 用户 id、角色 id 或部门 id
+             */
+            id: string;
+        };
+        /**
+         * ListingSubjectType
+         * @enum {string}
+         */
+        ListingSubjectType: "USER" | "ROLE" | "DEPARTMENT";
         /** LoginRequest */
         LoginRequest: {
-            /** Tenant Code */
-            tenant_code: string;
             /**
              * Email
              * Format: email
@@ -2182,11 +2346,6 @@ export interface components {
             expires_in: number;
             /** Display Name */
             display_name: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
             /**
              * Actor Id
              * Format: uuid
@@ -2428,7 +2587,7 @@ export interface components {
         };
         /**
          * McpServerUpdateRequest
-         * @description 部分更新：未出现的字段保持不变；`code` 变更同样要求租户内唯一。
+         * @description 部分更新：未出现的字段保持不变；`code` 变更同样要求全局唯一。
          */
         McpServerUpdateRequest: {
             /** Code */
@@ -2456,11 +2615,6 @@ export interface components {
         /** MeResponse */
         MeResponse: {
             /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /**
              * Actor Id
              * Format: uuid
              */
@@ -2473,48 +2627,6 @@ export interface components {
             permissions: string[];
             /** Roles */
             roles: string[];
-        };
-        /** MemberCreateRequest */
-        MemberCreateRequest: {
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /**
-             * Role Code
-             * @default member
-             */
-            role_code: string;
-            /** Department */
-            department?: string | null;
-        };
-        /** MemberResponse */
-        MemberResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /** Status */
-            status: string;
-            /** Department */
-            department: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** ModelCreateRequest */
         ModelCreateRequest: {
@@ -2630,17 +2742,24 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** Page[GrantResponse] */
-        Page_GrantResponse_: {
+        /** Page[DepartmentResponse] */
+        Page_DepartmentResponse_: {
             /** Items */
-            items: components["schemas"]["GrantResponse"][];
+            items: components["schemas"]["DepartmentResponse"][];
             /** Total */
             total: number;
         };
-        /** Page[MemberResponse] */
-        Page_MemberResponse_: {
+        /** Page[PermissionResponse] */
+        Page_PermissionResponse_: {
             /** Items */
-            items: components["schemas"]["MemberResponse"][];
+            items: components["schemas"]["PermissionResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[RoleResponse] */
+        Page_RoleResponse_: {
+            /** Items */
+            items: components["schemas"]["RoleResponse"][];
             /** Total */
             total: number;
         };
@@ -2651,10 +2770,10 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** Page[TenantResponse] */
-        Page_TenantResponse_: {
+        /** Page[UserResponse] */
+        Page_UserResponse_: {
             /** Items */
-            items: components["schemas"]["TenantResponse"][];
+            items: components["schemas"]["UserResponse"][];
             /** Total */
             total: number;
         };
@@ -2671,6 +2790,64 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** PermissionResponse */
+        PermissionResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Resource Type */
+            resource_type: string;
+            /** Action */
+            action: string;
+        };
+        /** PlazaAgentItem */
+        PlazaAgentItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Avatar Key */
+            avatar_key?: string | null;
+            /** Tags */
+            tags: string[];
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Prod Version No */
+            prod_version_no: number;
+            /**
+             * Prod Released At
+             * Format: date-time
+             */
+            prod_released_at: string;
+            /** Listed At */
+            listed_at: string | null;
+        };
+        /** PlazaAgentListResponse */
+        PlazaAgentListResponse: {
+            /** Items */
+            items: components["schemas"]["PlazaAgentItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
         };
         /**
          * PreviewRequest
@@ -3024,20 +3201,6 @@ export interface components {
             secret_id?: string | null;
             status?: components["schemas"]["ProviderStatus"] | null;
         };
-        /** RegisterRequest */
-        RegisterRequest: {
-            /** Tenant Code */
-            tenant_code: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
-            /** Display Name */
-            display_name: string;
-        };
         /** ResumeRequest */
         ResumeRequest: {
             /**
@@ -3053,6 +3216,62 @@ export interface components {
          * @enum {string}
          */
         RiskLevel: "READ_ONLY" | "WRITE" | "HIGH";
+        /** RoleBriefResponse */
+        RoleBriefResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** RoleCreateRequest */
+        RoleCreateRequest: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Permission Codes */
+            permission_codes?: string[];
+        };
+        /** RolePermissionsRequest */
+        RolePermissionsRequest: {
+            /** Permission Codes */
+            permission_codes: string[];
+        };
+        /** RoleResponse */
+        RoleResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Builtin */
+            builtin: boolean;
+            /** Permissions */
+            permissions: string[];
+            /** Member Count */
+            member_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** RoleUpdateRequest */
+        RoleUpdateRequest: {
+            /** Code */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
+        };
         /**
          * RunKind
          * @description 运行种类：正式调用与预览执行分开统计、分开解释。
@@ -3561,7 +3780,7 @@ export interface components {
             owned: boolean;
             /**
              * Can Delete
-             * @description 当前调用者能否删除该会话；无归属的存量会话仅租户管理员可删，不能与 owned 混用
+             * @description 当前调用者能否删除该会话；无归属的存量会话凭 run:delete 权限点可删，不能与 owned 混用
              * @default false
              */
             can_delete: boolean;
@@ -3843,42 +4062,6 @@ export interface components {
             changed?: {
                 [key: string]: unknown;
             }[];
-        };
-        /** TenantCreateRequest */
-        TenantCreateRequest: {
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /** Description */
-            description?: string | null;
-        };
-        /** TenantResponse */
-        TenantResponse: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            status: components["schemas"]["TenantStatus"];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * TenantStatus
-         * @enum {string}
-         */
-        TenantStatus: "ACTIVE" | "SUSPENDED";
-        /** TenantStatusRequest */
-        TenantStatusRequest: {
-            status: components["schemas"]["TenantStatus"];
         };
         /** ToolCallErrorCount */
         ToolCallErrorCount: {
@@ -4264,13 +4447,66 @@ export interface components {
             /** Tokens */
             tokens: number;
         };
-        /** UserCreatedResponse */
-        UserCreatedResponse: {
+        /** UserCreateRequest */
+        UserCreateRequest: {
             /**
-             * User Id
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** Display Name */
+            display_name: string;
+            /** Department Id */
+            department_id?: string | null;
+            /** Role Codes */
+            role_codes?: string[] | null;
+        };
+        /** UserResetPasswordRequest */
+        UserResetPasswordRequest: {
+            /** Password */
+            password: string;
+        };
+        /** UserResponse */
+        UserResponse: {
+            /**
+             * Id
              * Format: uuid
              */
-            user_id: string;
+            id: string;
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string;
+            /** Department Id */
+            department_id: string | null;
+            status: components["schemas"]["UserStatus"];
+            /** Roles */
+            roles: components["schemas"]["RoleBriefResponse"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** UserRolesRequest */
+        UserRolesRequest: {
+            /** Role Ids */
+            role_ids: string[];
+        };
+        /**
+         * UserStatus
+         * @enum {string}
+         */
+        UserStatus: "ACTIVE" | "DISABLED";
+        /** UserUpdateRequest */
+        UserUpdateRequest: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Department Id */
+            department_id?: string | null;
+            status?: components["schemas"]["UserStatus"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4339,39 +4575,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    register_api_v1_auth_register_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserCreatedResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -4425,9 +4628,10 @@ export interface operations {
             };
         };
     };
-    list_tenants_api_v1_tenants_get: {
+    list_users_api_v1_users_get: {
         parameters: {
             query?: {
+                department_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -4443,7 +4647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_TenantResponse_"];
+                    "application/json": components["schemas"]["Page_UserResponse_"];
                 };
             };
             /** @description Validation Error */
@@ -4457,7 +4661,7 @@ export interface operations {
             };
         };
     };
-    create_tenant_api_v1_tenants_post: {
+    create_user_api_v1_users_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4466,7 +4670,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TenantCreateRequest"];
+                "application/json": components["schemas"]["UserCreateRequest"];
             };
         };
         responses: {
@@ -4476,7 +4680,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantResponse"];
+                    "application/json": components["schemas"]["UserResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4490,13 +4694,114 @@ export interface operations {
             };
         };
     };
-    get_tenant_api_v1_tenants__tenant_id__get: {
+    update_user_api_v1_users__user_id__patch: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                tenant_id: string;
+                user_id: string;
             };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_user_password_api_v1_users__user_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_user_roles_api_v1_users__user_id__roles_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRolesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_departments_api_v1_departments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -4507,78 +4812,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Page_DepartmentResponse_"];
                 };
             };
         };
     };
-    set_tenant_status_api_v1_tenants__tenant_id__status_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TenantStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_members_api_v1_members_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_MemberResponse_"];
-                };
-            };
-        };
-    };
-    add_member_api_v1_members_post: {
+    create_department_api_v1_departments_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4587,7 +4826,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MemberCreateRequest"];
+                "application/json": components["schemas"]["DepartmentCreateRequest"];
             };
         };
         responses: {
@@ -4597,7 +4836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberResponse"];
+                    "application/json": components["schemas"]["DepartmentResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4611,12 +4850,12 @@ export interface operations {
             };
         };
     };
-    disable_member_api_v1_members__membership_id__delete: {
+    delete_department_api_v1_departments__department_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                membership_id: string;
+                department_id: string;
             };
             cookie?: never;
         };
@@ -4628,6 +4867,213 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_department_api_v1_departments__department_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                department_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_permissions_api_v1_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PermissionResponse_"];
+                };
+            };
+        };
+    };
+    list_roles_api_v1_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RoleResponse_"];
+                };
+            };
+        };
+    };
+    create_role_api_v1_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_role_api_v1_roles__role_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_role_api_v1_roles__role_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_role_permissions_api_v1_roles__role_id__permissions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolePermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4916,105 +5362,15 @@ export interface operations {
             };
         };
     };
-    list_grants_api_v1_grants_get: {
-        parameters: {
-            query?: {
-                resource_type?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_GrantResponse_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_grant_api_v1_grants_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GrantCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GrantResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    revoke_grant_api_v1_grants__grant_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_audit_logs_api_v1_audit_logs_get: {
         parameters: {
             query?: {
+                actor_id?: string | null;
                 resource_type?: string | null;
                 resource_id?: string | null;
                 action?: string | null;
+                start_at?: string | null;
+                end_at?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -6753,6 +7109,8 @@ export interface operations {
                 type?: components["schemas"]["AgentType"] | null;
                 tag?: string | null;
                 q?: string | null;
+                /** @description 按广场上架状态筛选 */
+                listed?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -6848,6 +7206,38 @@ export interface operations {
             };
         };
     };
+    list_plaza_agents_api_v1_plaza_agents_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlazaAgentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_agent_api_v1_agents__agent_id__get: {
         parameters: {
             query?: never;
@@ -6896,6 +7286,142 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_agent_avatar_api_v1_agents__agent_id__avatar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_agent_listing_api_v1_agents__agent_id__listing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentListingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentListingState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_listing_access_api_v1_agents__agent_id__listing_access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentListingAccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_agent_listing_access_api_v1_agents__agent_id__listing_access_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentListingAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentListingAccessResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

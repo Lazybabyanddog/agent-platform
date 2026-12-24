@@ -73,7 +73,6 @@ class TraceService:
     async def list_runs(
         self,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         kind: RunKind | None,
         status: RunStatus | None = None,
@@ -84,10 +83,9 @@ class TraceService:
         page_size: int,
     ) -> tuple[list[Run], int, dict[uuid.UUID, tuple[int, int]]]:
         """返回当前页运行、总数与该页各运行的 Token 汇总（一次查询覆盖整页）。"""
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             rows, total = await RunRepository().list_runs(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 kind=kind,
                 status=status,
@@ -98,25 +96,25 @@ class TraceService:
                 page_size=page_size,
             )
             usage = await LLMCallRepository().sum_tokens_by_run(
-                session, tenant_id=tenant_id, run_ids=[row.id for row in rows]
+                session, run_ids=[row.id for row in rows]
             )
         return rows, total, usage
 
     async def get(
-        self, *, tenant_id: uuid.UUID, run_id: uuid.UUID, actor_can_read_content: bool
+        self, *, run_id: uuid.UUID, actor_can_read_content: bool
     ) -> TraceView:
-        async with session_scope(tenant_id) as session:
-            run = await RunRepository().by_id(session, tenant_id=tenant_id, run_id=run_id)
+        async with session_scope() as session:
+            run = await RunRepository().by_id(session, run_id=run_id)
             if run is None:
                 raise NotFoundError("run not found")
             llm_calls = await LLMCallRepository().list_for_run(
-                session, tenant_id=tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             tool_calls = await ToolCallRepository().list_for_run(
-                session, tenant_id=tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             node_spans = await NodeSpanRepository().list_for_run(
-                session, tenant_id=tenant_id, run_id=run_id
+                session, run_id=run_id
             )
 
         include_content = actor_can_read_content

@@ -90,7 +90,6 @@ class MetricsService:
     async def run_metrics(
         self,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime | None,
         end: datetime | None,
@@ -100,10 +99,9 @@ class MetricsService:
         if start is not None and end is not None and start >= end:
             raise ValidationFailedError.for_field("start", "must be before end")
 
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             summary = await self._repository.run_summary(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 start=start,
                 end=end,
@@ -136,7 +134,6 @@ class MetricsService:
     async def overview(
         self,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime,
         end: datetime,
@@ -147,11 +144,10 @@ class MetricsService:
         if start >= end:
             raise ValidationFailedError.for_field("start", "must be before end")
 
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             repository = self._repository
             summary = await repository.run_summary(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 start=start,
                 end=end,
@@ -160,7 +156,6 @@ class MetricsService:
             )
             status_counts = await repository.status_distribution(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 start=start,
                 end=end,
@@ -169,7 +164,6 @@ class MetricsService:
             )
             llm = await repository.llm_summary(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 start=start,
                 end=end,
@@ -178,7 +172,6 @@ class MetricsService:
             )
             errors = await repository.error_distribution(
                 session,
-                tenant_id=tenant_id,
                 agent_id=agent_id,
                 start=start,
                 end=end,
@@ -212,7 +205,6 @@ class MetricsService:
     async def run_trend(
         self,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime,
         end: datetime,
@@ -221,9 +213,9 @@ class MetricsService:
         if start >= end:
             raise ValidationFailedError.for_field("start", "must be before end")
 
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             buckets = await RunMetricBucketRepository().list_buckets(
-                session, tenant_id=tenant_id, agent_id=agent_id, start=start, end=end
+                session, agent_id=agent_id, start=start, end=end
             )
 
         return RunTrend(

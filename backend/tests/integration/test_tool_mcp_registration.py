@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 MCP_SPEC = {
     "transport": "streamable_http",
@@ -40,7 +40,7 @@ def _payload(*, spec: dict, type: str | None = None) -> dict:
 
 
 async def test_mcp_tool_is_created_and_read_back_as_mcp(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(
         "/api/v1/tools", headers=admin_headers, json=_payload(spec=MCP_SPEC, type="MCP")
@@ -67,7 +67,7 @@ async def test_mcp_tool_is_created_and_read_back_as_mcp(
 
 
 async def test_tool_without_type_stays_http(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(
         "/api/v1/tools", headers=admin_headers, json=_payload(spec=HTTP_SPEC)
@@ -77,7 +77,7 @@ async def test_tool_without_type_stays_http(
 
 
 async def test_unknown_type_is_rejected(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     response = await api_client.post(
         "/api/v1/tools", headers=admin_headers, json=_payload(spec=HTTP_SPEC, type="GRPC")
@@ -95,7 +95,7 @@ async def test_unknown_type_is_rejected(
 )
 async def test_invalid_mcp_spec_is_rejected_on_create(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     spec: dict,
     field: str,
@@ -108,7 +108,7 @@ async def test_invalid_mcp_spec_is_rejected_on_create(
 
 
 async def test_http_tool_version_validation_is_unchanged(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(
         "/api/v1/tools", headers=admin_headers, json=_payload(spec=HTTP_SPEC)
@@ -134,7 +134,7 @@ async def test_http_tool_version_validation_is_unchanged(
 
 
 async def test_mcp_tool_version_is_validated_against_mcp_contract(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(
         "/api/v1/tools", headers=admin_headers, json=_payload(spec=MCP_SPEC, type="MCP")

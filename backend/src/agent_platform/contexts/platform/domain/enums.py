@@ -3,17 +3,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 
-class TenantStatus(StrEnum):
-    ACTIVE = "ACTIVE"
-    SUSPENDED = "SUSPENDED"
-
-
 class UserStatus(StrEnum):
-    ACTIVE = "ACTIVE"
-    DISABLED = "DISABLED"
-
-
-class MembershipStatus(StrEnum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
 
@@ -51,12 +41,6 @@ SECRET_USE_CATEGORY: dict[SecretUse, SecretCategory] = {
 class AuditResult(StrEnum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
-
-
-class GrantSubjectType(StrEnum):
-    USER = "USER"
-    ROLE = "ROLE"
-    TENANT = "TENANT"
 
 
 class ActorType(StrEnum):

@@ -16,7 +16,7 @@ from tests.integration.agent_helpers import (
     create_tool_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 async def _create_agent_with_config(
@@ -34,7 +34,7 @@ async def _create_agent_with_config(
 
 
 async def test_create_agent_with_config_generates_version_one(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -70,7 +70,7 @@ async def test_create_agent_with_config_generates_version_one(
 
 
 async def test_create_agent_rolls_back_when_reference_unavailable(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -97,7 +97,7 @@ async def test_create_agent_rolls_back_when_reference_unavailable(
 
 
 async def test_create_version_rejects_stale_base_version(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -154,7 +154,7 @@ async def test_create_version_rejects_stale_base_version(
 
 
 async def test_create_version_rejects_base_from_other_agent(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -182,7 +182,7 @@ async def test_create_version_rejects_base_from_other_agent(
 
 
 async def test_copy_agent_reuses_latest_snapshot(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -243,7 +243,7 @@ async def test_copy_agent_reuses_latest_snapshot(
 
 
 async def test_copy_empty_agent_only_creates_identity(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     agent = await create_agent(api_client, admin_headers)
     copied = await api_client.post(
@@ -260,7 +260,7 @@ async def test_copy_empty_agent_only_creates_identity(
 
 
 async def test_copy_rejects_existing_code(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -283,7 +283,7 @@ async def test_copy_rejects_existing_code(
 
 
 async def test_archived_agent_cannot_create_version(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -296,7 +296,7 @@ async def test_archived_agent_cannot_create_version(
         prompt_version_id=prompt_version["id"],
     )
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         await session.execute(
             text("update agent.agent set status = 'ARCHIVED' where id = :aid"),
             {"aid": agent["id"]},

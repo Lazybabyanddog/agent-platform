@@ -24,7 +24,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 PROD = "PROD"
 
@@ -89,7 +89,7 @@ async def _publish(
 
 async def test_tool_console_flow(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -148,7 +148,7 @@ async def test_tool_console_flow(
     ).status_code == 204
     grant = await api_client.get(f"/api/v1/tools/{tool['id']}/grant", headers=admin_headers)
     assert grant.json()["granted"] is True
-    assert grant.json()["granted_by"] == str(tenant_env.user_id)
+    assert grant.json()["granted_by"] == str(org_env.user_id)
 
     executed = await api_client.post(
         f"/api/v1/tool-versions/{version_id}/execute",

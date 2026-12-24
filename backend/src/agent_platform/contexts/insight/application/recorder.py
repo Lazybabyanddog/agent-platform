@@ -36,9 +36,6 @@ _MAX_ERROR_MESSAGE = 1000
 
 
 class InsightCallRecorder:
-    def __init__(self, tenant_id: uuid.UUID) -> None:
-        self._tenant_id = tenant_id
-
     async def record_llm_call(self, record: LLMCallRecord) -> None:
         request_summary = summarize_messages(record.messages)
         request_summary.update({"model_name": record.model_name, "tool_count": record.tool_count})
@@ -51,7 +48,6 @@ class InsightCallRecorder:
             }
         )
         values: dict[str, Any] = {
-            "tenant_id": self._tenant_id,
             "run_id": record.run_id,
             "trace_id": record.trace_id,
             "span_id": record.span_id,
@@ -78,7 +74,7 @@ class InsightCallRecorder:
             },
             "response_body": record.response_content,
         }
-        async with session_scope(self._tenant_id) as session:
+        async with session_scope() as session:
             await LLMCallRepository().create(session, **values)
 
     async def record_tool_call(self, record: ToolCallRecord) -> None:
@@ -90,7 +86,6 @@ class InsightCallRecorder:
         if record.remote_tool_name:
             response_summary["remote_tool_name"] = record.remote_tool_name
         values: dict[str, Any] = {
-            "tenant_id": self._tenant_id,
             "run_id": record.run_id,
             "trace_id": record.trace_id,
             "span_id": record.span_id,
@@ -113,12 +108,11 @@ class InsightCallRecorder:
             "request_body": masked_arguments,
             "response_body": {"content": masked_response},
         }
-        async with session_scope(self._tenant_id) as session:
+        async with session_scope() as session:
             await ToolCallRepository().create(session, **values)
 
     async def record_node_span_start(self, record: NodeSpanRecord) -> None:
         values: dict[str, Any] = {
-            "tenant_id": self._tenant_id,
             "run_id": record.run_id,
             "trace_id": record.trace_id,
             "span_id": record.span_id,
@@ -130,14 +124,13 @@ class InsightCallRecorder:
             "io_summary": summarize_node_io(inputs=record.inputs),
             "started_at": record.started_at,
         }
-        async with session_scope(self._tenant_id) as session:
+        async with session_scope() as session:
             await NodeSpanRepository().create(session, **values)
 
     async def record_node_span_finish(self, finish: NodeSpanFinish) -> None:
-        async with session_scope(self._tenant_id) as session:
+        async with session_scope() as session:
             await NodeSpanRepository().finish(
                 session,
-                tenant_id=self._tenant_id,
                 span_id=finish.span_id,
                 status=NodeSpanStatus(finish.status),
                 io_summary=summarize_node_io(inputs=finish.inputs, outputs=finish.outputs),

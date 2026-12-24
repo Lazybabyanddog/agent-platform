@@ -25,6 +25,12 @@ class ReleaseStatus(StrEnum):
     ROLLED_BACK = "ROLLED_BACK"
 
 
+class ListingSubjectType(StrEnum):
+    USER = "USER"
+    ROLE = "ROLE"
+    DEPARTMENT = "DEPARTMENT"
+
+
 class BindingRole(StrEnum):
     MODEL = "model"
     PROMPT = "prompt"

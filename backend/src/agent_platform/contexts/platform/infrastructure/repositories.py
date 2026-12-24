@@ -1,60 +1,78 @@
-"""platform 上下文的仓储。
-
-所有方法都显式接收 tenant_id 或依赖调用方已注入的事务级租户上下文，
-不存在"跨租户顺手查一下"的路径。
-"""
+"""platform 上下文的仓储。"""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.platform.domain.enums import (
     ApiKeyStatus,
-    GrantSubjectType,
-    MembershipStatus,
     SecretCategory,
     SecretStatus,
-    TenantStatus,
     UserStatus,
 )
 from agent_platform.contexts.platform.infrastructure.tables import (
     ApiKey,
-    Membership,
+    Department,
     Permission,
-    ResourceGrant,
     Role,
     RolePermission,
     SecretRef,
-    Tenant,
     UserAccount,
     UserRole,
 )
 
 
-class TenantRepository:
-    async def by_code(self, session: AsyncSession, code: str) -> Tenant | None:
-        return await session.scalar(select(Tenant).where(Tenant.code == code))
+class DepartmentRepository:
+    async def by_id(self, session: AsyncSession, department_id: uuid.UUID) -> Department | None:
+        return await session.get(Department, department_id)
 
-    async def by_id(self, session: AsyncSession, tenant_id: uuid.UUID) -> Tenant | None:
-        return await session.get(Tenant, tenant_id)
-
-    async def list(self, session: AsyncSession, *, limit: int, offset: int) -> list[Tenant]:
+    async def list_all(self, session: AsyncSession) -> list[Department]:
         result = await session.scalars(
-            select(Tenant).order_by(Tenant.created_at.desc()).limit(limit).offset(offset)
+            select(Department).order_by(Department.sort.asc(), Department.name.asc())
         )
         return list(result)
 
+    async def by_parent_name(
+        self,
+        session: AsyncSession,
+        *,
+        parent_id: uuid.UUID | None,
+        name: str,
+        exclude_id: uuid.UUID | None = None,
+    ) -> Department | None:
+        stmt = select(Department).where(Department.name == name)
+        if parent_id is None:
+            stmt = stmt.where(Department.parent_id.is_(None))
+        else:
+            stmt = stmt.where(Department.parent_id == parent_id)
+        if exclude_id is not None:
+            stmt = stmt.where(Department.id != exclude_id)
+        return await session.scalar(stmt)
+
+    async def has_children(self, session: AsyncSession, department_id: uuid.UUID) -> bool:
+        stmt = select(Department.id).where(Department.parent_id == department_id).limit(1)
+        return await session.scalar(stmt) is not None
+
+    async def has_members(self, session: AsyncSession, department_id: uuid.UUID) -> bool:
+        stmt = select(UserAccount.id).where(UserAccount.department_id == department_id).limit(1)
+        return await session.scalar(stmt) is not None
+
     async def create(
-        self, session: AsyncSession, *, code: str, name: str, description: str | None = None
-    ) -> Tenant:
-        tenant = Tenant(code=code, name=name, description=description, status=TenantStatus.ACTIVE)
-        session.add(tenant)
+        self,
+        session: AsyncSession,
+        *,
+        parent_id: uuid.UUID | None,
+        name: str,
+        sort: int = 0,
+    ) -> Department:
+        department = Department(parent_id=parent_id, name=name, sort=sort)
+        session.add(department)
         await session.flush()
-        return tenant
+        return department
 
 
 class UserRepository:
@@ -64,6 +82,15 @@ class UserRepository:
     async def by_id(self, session: AsyncSession, user_id: uuid.UUID) -> UserAccount | None:
         return await session.get(UserAccount, user_id)
 
+    async def list_all(
+        self, session: AsyncSession, *, department_id: uuid.UUID | None = None
+    ) -> list[UserAccount]:
+        stmt = select(UserAccount)
+        if department_id is not None:
+            stmt = stmt.where(UserAccount.department_id == department_id)
+        result = await session.scalars(stmt.order_by(UserAccount.created_at.asc()))
+        return list(result)
+
     async def create(
         self,
         session: AsyncSession,
@@ -71,11 +98,13 @@ class UserRepository:
         email: str,
         password_hash: str,
         display_name: str,
+        department_id: uuid.UUID | None = None,
     ) -> UserAccount:
         user = UserAccount(
             email=email.lower(),
             password_hash=password_hash,
             display_name=display_name,
+            department_id=department_id,
             status=UserStatus.ACTIVE,
         )
         session.add(user)
@@ -83,189 +112,136 @@ class UserRepository:
         return user
 
 
-class MembershipRepository:
-    async def get(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID
-    ) -> Membership | None:
-        return await session.scalar(
-            select(Membership).where(
-                Membership.tenant_id == tenant_id, Membership.user_id == user_id
-            )
-        )
-
-    async def create(
-        self,
-        session: AsyncSession,
-        *,
-        tenant_id: uuid.UUID,
-        user_id: uuid.UUID,
-        department: str | None = None,
-    ) -> Membership:
-        membership = Membership(
-            tenant_id=tenant_id,
-            user_id=user_id,
-            department=department,
-            status=MembershipStatus.ACTIVE,
-        )
-        session.add(membership)
-        await session.flush()
-        return membership
-
-    async def list_for_tenant(self, session: AsyncSession, tenant_id: uuid.UUID) -> list[Membership]:
-        result = await session.scalars(
-            select(Membership).where(Membership.tenant_id == tenant_id).order_by(Membership.created_at)
-        )
-        return list(result)
-
-    async def disable(self, session: AsyncSession, membership_id: uuid.UUID) -> None:
-        membership = await session.get(Membership, membership_id)
-        if membership is not None:
-            membership.status = MembershipStatus.DISABLED
-
-
 class AuthorizationRepository:
-    async def role_ids_for_user(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID
-    ) -> list[uuid.UUID]:
+    async def role_ids_for_user(self, session: AsyncSession, *, user_id: uuid.UUID) -> list[uuid.UUID]:
         result = await session.scalars(
-            select(UserRole.role_id).where(
-                UserRole.tenant_id == tenant_id, UserRole.user_id == user_id
-            )
+            select(UserRole.role_id).where(UserRole.user_id == user_id)
         )
         return list(result)
 
-    async def role_codes_for_user(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID
-    ) -> list[str]:
+    async def role_codes_for_user(self, session: AsyncSession, *, user_id: uuid.UUID) -> list[str]:
         stmt = (
             select(Role.code)
             .join(UserRole, UserRole.role_id == Role.id)
-            .where(UserRole.tenant_id == tenant_id, UserRole.user_id == user_id)
+            .where(UserRole.user_id == user_id)
         )
         result = await session.scalars(stmt)
         return list(result)
 
-    async def permissions_for_user(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID
-    ) -> set[str]:
+    async def permissions_for_user(self, session: AsyncSession, *, user_id: uuid.UUID) -> set[str]:
         stmt = (
             select(Permission.code)
             .join(RolePermission, RolePermission.permission_id == Permission.id)
             .join(Role, Role.id == RolePermission.role_id)
             .join(UserRole, UserRole.role_id == Role.id)
-            .where(UserRole.tenant_id == tenant_id, UserRole.user_id == user_id)
+            .where(UserRole.user_id == user_id)
         )
         result = await session.scalars(stmt)
         return set(result)
 
     async def assign_role(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID, role_id: uuid.UUID
+        self, session: AsyncSession, *, user_id: uuid.UUID, role_id: uuid.UUID
     ) -> None:
         existing = await session.scalar(
-            select(UserRole).where(
-                UserRole.tenant_id == tenant_id,
-                UserRole.user_id == user_id,
-                UserRole.role_id == role_id,
-            )
+            select(UserRole).where(UserRole.user_id == user_id, UserRole.role_id == role_id)
         )
         if existing is None:
-            session.add(UserRole(tenant_id=tenant_id, user_id=user_id, role_id=role_id))
+            session.add(UserRole(user_id=user_id, role_id=role_id))
             await session.flush()
 
-    async def role_by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
-    ) -> Role | None:
-        return await session.scalar(
-            select(Role).where(
-                Role.code == code, (Role.tenant_id == tenant_id) | (Role.tenant_id.is_(None))
-            )
-        )
-
-    async def has_grant(
-        self,
-        session: AsyncSession,
-        *,
-        tenant_id: uuid.UUID,
-        resource_type: str,
-        resource_id: uuid.UUID | None,
-        user_id: uuid.UUID,
-        role_ids: list[uuid.UUID],
-        action: str,
-    ) -> bool:
-        stmt = select(ResourceGrant.id).where(
-            ResourceGrant.tenant_id == tenant_id,
-            ResourceGrant.resource_type == resource_type,
-            ResourceGrant.actions.op("?")(action),
-        )
-        if resource_id is not None:
-            stmt = stmt.where(ResourceGrant.resource_id == resource_id)
-
-        subject_clauses = [
-            (ResourceGrant.subject_type == GrantSubjectType.USER) & (ResourceGrant.subject_id == user_id),
-            (ResourceGrant.subject_type == GrantSubjectType.TENANT) & (ResourceGrant.subject_id == tenant_id),
-        ]
-        if role_ids:
-            subject_clauses.append(
-                (ResourceGrant.subject_type == GrantSubjectType.ROLE)
-                & (ResourceGrant.subject_id.in_(role_ids))
-            )
-        from sqlalchemy import or_
-
-        stmt = stmt.where(or_(*subject_clauses)).limit(1)
-        return await session.scalar(stmt) is not None
-
-    async def create_grant(
-        self,
-        session: AsyncSession,
-        *,
-        tenant_id: uuid.UUID,
-        resource_type: str,
-        resource_id: uuid.UUID,
-        subject_type: GrantSubjectType,
-        subject_id: uuid.UUID,
-        actions: list[str],
-        granted_by: uuid.UUID | None,
-    ) -> ResourceGrant:
-        grant = ResourceGrant(
-            tenant_id=tenant_id,
-            resource_type=resource_type,
-            resource_id=resource_id,
-            subject_type=subject_type,
-            subject_id=subject_id,
-            actions=actions,
-            granted_by=granted_by,
-        )
-        session.add(grant)
+    async def replace_roles(
+        self, session: AsyncSession, *, user_id: uuid.UUID, role_ids: list[uuid.UUID]
+    ) -> None:
+        await session.execute(delete(UserRole).where(UserRole.user_id == user_id))
+        for role_id in dict.fromkeys(role_ids):
+            session.add(UserRole(user_id=user_id, role_id=role_id))
         await session.flush()
-        return grant
 
-    async def delete_grant(self, session: AsyncSession, *, tenant_id: uuid.UUID, grant_id: uuid.UUID) -> int:
-        result = await session.execute(
-            delete(ResourceGrant).where(
-                ResourceGrant.tenant_id == tenant_id, ResourceGrant.id == grant_id
-            )
-        )
-        return int(result.rowcount or 0)
+    async def role_by_code(self, session: AsyncSession, code: str) -> Role | None:
+        return await session.scalar(select(Role).where(Role.code == code))
 
-    async def list_grants(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, resource_type: str | None = None
-    ) -> list[ResourceGrant]:
-        stmt = select(ResourceGrant).where(ResourceGrant.tenant_id == tenant_id)
-        if resource_type:
-            stmt = stmt.where(ResourceGrant.resource_type == resource_type)
-        result = await session.scalars(stmt.order_by(ResourceGrant.created_at.desc()))
+    async def roles_by_codes(self, session: AsyncSession, codes: list[str]) -> list[Role]:
+        if not codes:
+            return []
+        result = await session.scalars(select(Role).where(Role.code.in_(list(dict.fromkeys(codes)))))
         return list(result)
+
+
+class RoleRepository:
+    async def list_all(self, session: AsyncSession) -> list[Role]:
+        result = await session.scalars(
+            select(Role).order_by(Role.builtin.desc(), Role.code.asc())
+        )
+        return list(result)
+
+    async def by_id(self, session: AsyncSession, role_id: uuid.UUID) -> Role | None:
+        return await session.get(Role, role_id)
+
+    async def by_code(self, session: AsyncSession, code: str) -> Role | None:
+        return await session.scalar(select(Role).where(Role.code == code))
+
+    async def permission_codes_for_role(self, session: AsyncSession, role_id: uuid.UUID) -> set[str]:
+        stmt = (
+            select(Permission.code)
+            .join(RolePermission, RolePermission.permission_id == Permission.id)
+            .where(RolePermission.role_id == role_id)
+        )
+        return set(await session.scalars(stmt))
+
+    async def permission_codes_by_role(self, session: AsyncSession) -> dict[uuid.UUID, set[str]]:
+        rows = await session.execute(
+            select(RolePermission.role_id, Permission.code)
+            .join(Permission, Permission.id == RolePermission.permission_id)
+        )
+        result: dict[uuid.UUID, set[str]] = {}
+        for role_id, code in rows.all():
+            result.setdefault(role_id, set()).add(code)
+        return result
+
+    async def member_counts(self, session: AsyncSession) -> dict[uuid.UUID, int]:
+        rows = await session.execute(
+            select(UserRole.role_id, func.count()).group_by(UserRole.role_id)
+        )
+        return {role_id: int(count) for role_id, count in rows.all()}
+
+    async def all_permissions(self, session: AsyncSession) -> list[Permission]:
+        result = await session.scalars(
+            select(Permission).order_by(Permission.resource_type.asc(), Permission.action.asc())
+        )
+        return list(result)
+
+    async def permissions_by_codes(self, session: AsyncSession, codes: list[str]) -> list[Permission]:
+        if not codes:
+            return []
+        result = await session.scalars(
+            select(Permission).where(Permission.code.in_(list(dict.fromkeys(codes))))
+        )
+        return list(result)
+
+    async def set_permissions(
+        self, session: AsyncSession, *, role_id: uuid.UUID, permission_ids: list[uuid.UUID]
+    ) -> None:
+        await session.execute(delete(RolePermission).where(RolePermission.role_id == role_id))
+        for permission_id in dict.fromkeys(permission_ids):
+            session.add(RolePermission(role_id=role_id, permission_id=permission_id))
+        await session.flush()
+
+    async def delete_role(self, session: AsyncSession, role: Role) -> None:
+        await session.delete(role)
+        await session.flush()
 
 
 class ApiKeyRepository:
     async def by_key_id(self, session: AsyncSession, key_id: str) -> ApiKey | None:
         return await session.scalar(select(ApiKey).where(ApiKey.key_id == key_id))
 
+    async def by_id(self, session: AsyncSession, key_id: uuid.UUID) -> ApiKey | None:
+        return await session.get(ApiKey, key_id)
+
     async def create(
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         key_id: str,
         secret_hash: str,
         name: str,
@@ -273,7 +249,6 @@ class ApiKeyRepository:
         expires_at: datetime | None = None,
     ) -> ApiKey:
         key = ApiKey(
-            tenant_id=tenant_id,
             key_id=key_id,
             secret_hash=secret_hash,
             name=name,
@@ -285,13 +260,11 @@ class ApiKeyRepository:
         await session.flush()
         return key
 
-    async def list_for_tenant(self, session: AsyncSession, tenant_id: uuid.UUID) -> list[ApiKey]:
-        result = await session.scalars(
-            select(ApiKey).where(ApiKey.tenant_id == tenant_id).order_by(ApiKey.created_at.desc())
-        )
+    async def list_all(self, session: AsyncSession) -> list[ApiKey]:
+        result = await session.scalars(select(ApiKey).order_by(ApiKey.created_at.desc()))
         return list(result)
 
-    async def disable(self, session: AsyncSession, *, tenant_id: uuid.UUID, key: ApiKey) -> None:
+    async def disable(self, session: AsyncSession, *, key: ApiKey) -> None:
         key.status = ApiKeyStatus.DISABLED
 
     async def touch(self, session: AsyncSession, key: ApiKey) -> None:
@@ -300,45 +273,36 @@ class ApiKeyRepository:
 
 class SecretRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, secret_id: uuid.UUID
+        self, session: AsyncSession, *, secret_id: uuid.UUID
     ) -> SecretRef | None:
-        return await session.scalar(
-            select(SecretRef).where(SecretRef.tenant_id == tenant_id, SecretRef.id == secret_id)
-        )
+        return await session.get(SecretRef, secret_id)
 
-    async def by_name(self, session: AsyncSession, *, tenant_id: uuid.UUID, name: str) -> SecretRef | None:
-        return await session.scalar(
-            select(SecretRef).where(SecretRef.tenant_id == tenant_id, SecretRef.name == name)
-        )
+    async def by_name(self, session: AsyncSession, *, name: str) -> SecretRef | None:
+        return await session.scalar(select(SecretRef).where(SecretRef.name == name))
 
-    async def by_code(self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str) -> SecretRef | None:
-        return await session.scalar(
-            select(SecretRef).where(SecretRef.tenant_id == tenant_id, SecretRef.code == code)
-        )
+    async def by_code(self, session: AsyncSession, *, code: str) -> SecretRef | None:
+        return await session.scalar(select(SecretRef).where(SecretRef.code == code))
 
-    async def list_for_tenant(
+    async def list_all(
         self,
         session: AsyncSession,
-        tenant_id: uuid.UUID,
         *,
         category: SecretCategory | None = None,
     ) -> list[SecretRef]:
-        statement = select(SecretRef).where(SecretRef.tenant_id == tenant_id)
+        statement = select(SecretRef)
         if category is not None:
             statement = statement.where(SecretRef.category == category)
         result = await session.scalars(statement.order_by(SecretRef.code))
         return list(result)
 
     async def codes_for(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, secret_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, secret_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, str]:
         """批量解析凭据编码，供响应填充 secret_code 时避免逐行查询。"""
         if not secret_ids:
             return {}
         rows = await session.execute(
-            select(SecretRef.id, SecretRef.code).where(
-                SecretRef.tenant_id == tenant_id, SecretRef.id.in_(secret_ids)
-            )
+            select(SecretRef.id, SecretRef.code).where(SecretRef.id.in_(secret_ids))
         )
         return {row[0]: row[1] for row in rows}
 
@@ -361,7 +325,6 @@ class SecretRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         code: str,
         name: str,
         category: SecretCategory | None,
@@ -369,7 +332,6 @@ class SecretRepository:
         backend: str = "local-aes-gcm",
     ) -> SecretRef:
         ref = SecretRef(
-            tenant_id=tenant_id,
             code=code,
             name=name,
             category=category,

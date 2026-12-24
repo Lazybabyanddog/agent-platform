@@ -51,13 +51,12 @@ class PromptService:
         variables: list[dict[str, Any]] | None = None,
         note: str | None = None,
     ) -> tuple[Prompt, PromptVersion | None]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = PromptRepository()
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await repo.by_code(session, code=code):
                 raise ConflictError(f"prompt code {code!r} already exists")
             prompt = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 code=code,
                 name=name,
                 description=description,
@@ -67,7 +66,6 @@ class PromptService:
                 validate_messages_variables(messages, variables or [])
                 version = await self._create_version_row(
                     session,
-                    tenant_id=actor.tenant_id,
                     prompt_id=prompt.id,
                     messages=messages,
                     variables=variables or [],
@@ -77,13 +75,13 @@ class PromptService:
             return prompt, version
 
     async def list(self, *, actor: ActorContext) -> list[Prompt]:
-        async with session_scope(actor.tenant_id) as session:
-            return await PromptRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            return await PromptRepository().list(session)
 
     async def get(self, *, actor: ActorContext, prompt_id: uuid.UUID) -> Prompt:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             prompt = await PromptRepository().by_id(
-                session, tenant_id=actor.tenant_id, prompt_id=prompt_id
+                session, prompt_id=prompt_id
             )
             if prompt is None:
                 raise NotFoundError("prompt not found")
@@ -91,15 +89,15 @@ class PromptService:
 
     async def delete(self, *, actor: ActorContext, prompt_id: uuid.UUID) -> None:
         """删除 Prompt 与其全部版本；已被 Agent 版本引用时拒绝，先解引用再删。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = PromptRepository()
             prompt = await repo.by_id(
-                session, tenant_id=actor.tenant_id, prompt_id=prompt_id
+                session, prompt_id=prompt_id
             )
             if prompt is None:
                 raise NotFoundError("prompt not found")
             references = await repo.count_agent_version_references(
-                session, tenant_id=actor.tenant_id, prompt_id=prompt_id
+                session, prompt_id=prompt_id
             )
             if references:
                 raise ConflictError(
@@ -115,7 +113,6 @@ class PromptService:
                 )
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="prompt.deleted",
                 resource_type="prompt",
                 resource_id=prompt.id,
@@ -134,15 +131,14 @@ class PromptService:
         note: str | None = None,
     ) -> PromptVersion:
         validate_messages_variables(messages, variables)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             prompt = await PromptRepository().by_id(
-                session, tenant_id=actor.tenant_id, prompt_id=prompt_id
+                session, prompt_id=prompt_id
             )
             if prompt is None:
                 raise NotFoundError("prompt not found")
             return await self._create_version_row(
                 session,
-                tenant_id=actor.tenant_id,
                 prompt_id=prompt_id,
                 messages=messages,
                 variables=variables,
@@ -153,15 +149,15 @@ class PromptService:
     async def list_versions(
         self, *, actor: ActorContext, prompt_id: uuid.UUID
     ) -> list[PromptVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             return await PromptVersionRepository().list_for_prompt(session, prompt_id=prompt_id)
 
     async def get_version(
         self, *, actor: ActorContext, version_id: uuid.UUID
     ) -> PromptVersion:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             version = await PromptVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=version_id
+                session, version_id=version_id
             )
             if version is None:
                 raise NotFoundError("prompt version not found")
@@ -170,11 +166,11 @@ class PromptService:
     async def diff(
         self, *, actor: ActorContext, base_version_id: uuid.UUID, target_version_id: uuid.UUID
     ) -> VersionDiff:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = PromptVersionRepository()
-            base = await repo.by_id(session, tenant_id=actor.tenant_id, version_id=base_version_id)
+            base = await repo.by_id(session, version_id=base_version_id)
             target = await repo.by_id(
-                session, tenant_id=actor.tenant_id, version_id=target_version_id
+                session, version_id=target_version_id
             )
             if base is None or target is None:
                 raise NotFoundError("prompt version not found")
@@ -196,7 +192,6 @@ class PromptService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         prompt_id: uuid.UUID,
         messages: list[dict[str, Any]],
         variables: list[dict[str, Any]],
@@ -209,7 +204,6 @@ class PromptService:
             async with session.begin_nested():
                 return await repo.create(
                     session,
-                    tenant_id=tenant_id,
                     prompt_id=prompt_id,
                     version_no=version_no,
                     messages=messages,

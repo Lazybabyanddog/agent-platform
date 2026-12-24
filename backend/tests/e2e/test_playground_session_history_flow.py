@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import create_agent, create_model, suffix
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.test_agent_invoke import StaticModel, use_model
 
 CONTENT = "固定回答"
@@ -86,13 +86,13 @@ async def _sessions(api_client, headers, agent_id: str) -> dict:
     return response.json()
 
 
-async def _run_count(tenant_id: uuid.UUID) -> int:
-    async with session_scope(tenant_id) as session:
+async def _run_count() -> int:
+    async with session_scope() as session:
         return int(await session.scalar(text("select count(*) from execution.run")) or 0)
 
 
 async def test_playground_replay_then_continue_keeps_binding(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     model = StaticModel(content=CONTENT)
     use_model(monkeypatch, model)
@@ -121,14 +121,14 @@ async def test_playground_replay_then_continue_keeps_binding(
     assert first_item["preview_config_hash"] == first["config_hash"]
 
     # 切回第一条回放：不产生运行、绑定与轮数不变
-    before_replay = await _run_count(tenant_env.tenant_id)
+    before_replay = await _run_count()
     history = await api_client.get(f"/api/v1/sessions/{first_item['id']}/history", headers=admin_headers)
     assert history.status_code == 200, history.text
     body = history.json()
     assert [turn["user"]["content"] for turn in body["turns"]] == ["Q: 第一条"]
     assert body["turns"][0]["assistant"]["content"] == CONTENT
     assert body["session"]["turn_count"] == 1
-    assert await _run_count(tenant_env.tenant_id) == before_replay
+    assert await _run_count() == before_replay
 
     # 续聊：沿用首轮快照，即使本次请求带了不同的编辑态参数
     calls_before = len(model.requests)
@@ -141,7 +141,7 @@ async def test_playground_replay_then_continue_keeps_binding(
     assert continued["config_hash"] == first["config_hash"]
     assert len(model.requests) == calls_before + 1
     assert CONTENT in [message.content for message in model.requests[calls_before].messages]
-    assert await _run_count(tenant_env.tenant_id) == before_replay + 1
+    assert await _run_count() == before_replay + 1
 
     replayed = (
         await api_client.get(f"/api/v1/sessions/{first_item['id']}/history", headers=admin_headers)

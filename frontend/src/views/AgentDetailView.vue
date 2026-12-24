@@ -588,7 +588,7 @@ onMounted(() => {
   <div>
     <div class="page-head">
       <div>
-        <el-button link type="primary" @click="router.push('/agents')">← 返回列表</el-button>
+        <el-button link type="primary" @click="router.push('/agents')">← 返回 Agent 管理</el-button>
         <h2 class="page-title">
           Agent 详情
           <span v-if="agent" class="agent-chip">{{ agent.code }} · {{ agent.name }}</span>
@@ -1449,7 +1449,7 @@ onMounted(() => {
       />
       <el-form label-width="80px">
         <el-form-item label="新编码">
-          <el-input v-model="copyCode" placeholder="租户内唯一" />
+          <el-input v-model="copyCode" placeholder="全局唯一" />
         </el-form-item>
         <el-form-item label="名称">
           <el-input v-model="copyName" placeholder="留空则使用来源名称 (copy)" />

@@ -14,8 +14,6 @@ from agent_platform.contexts.catalog.infrastructure.mcp_client import McpToolDes
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ValidationFailedError
 
-TENANT_ID = uuid.uuid4()
-
 ENDPOINT_SPEC: dict[str, Any] = {
     "transport": "streamable_http",
     "url": "https://knowledge.example.com/mcp",
@@ -26,7 +24,7 @@ ENDPOINT_SPEC: dict[str, Any] = {
 
 
 def _actor() -> ActorContext:
-    return ActorContext(tenant_id=TENANT_ID, actor_type="USER", actor_id=uuid.uuid4())
+    return ActorContext(actor_type="USER", actor_id=uuid.uuid4())
 
 
 class _FakeSession:

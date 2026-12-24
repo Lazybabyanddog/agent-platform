@@ -24,7 +24,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_mcp_server
 
 ENV = "PROD"
@@ -99,7 +99,7 @@ async def _register_from_probe(
 
 async def test_mcp_console_flow_registers_version_and_traces_remote_tool(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -184,7 +184,7 @@ async def test_mcp_console_flow_registers_version_and_traces_remote_tool(
     assert entry["latency_ms"] >= 0
     assert entry["summary"]["response"]["remote_tool_name"] == "search_documents"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         rows = list(
             (
                 await session.scalars(

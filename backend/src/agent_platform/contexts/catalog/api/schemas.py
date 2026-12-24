@@ -318,7 +318,7 @@ class McpServerCreateRequest(BaseModel):
 
 
 class McpServerUpdateRequest(BaseModel):
-    """部分更新：未出现的字段保持不变；`code` 变更同样要求租户内唯一。"""
+    """部分更新：未出现的字段保持不变；`code` 变更同样要求全局唯一。"""
 
     code: str | None = Field(default=None, min_length=1, max_length=64)
     name: str | None = Field(default=None, min_length=1, max_length=160)

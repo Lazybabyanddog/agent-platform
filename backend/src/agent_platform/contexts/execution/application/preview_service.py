@@ -54,14 +54,13 @@ class PreviewService:
     ) -> PreviewResult:
         async def assemble(session) -> tuple[dict[str, Any], str]:
             agent = await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
             gate_agent(agent)
             assembled = await agent_service.assemble_snapshot(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_code=agent.code,
                 model_id=model_id,
                 prompt_version_id=prompt_version_id,
@@ -87,7 +86,7 @@ class PreviewService:
         )
 
         if binding is None:
-            async with session_scope(actor.tenant_id) as session:
+            async with session_scope() as session:
                 snapshot, digest = await assemble(session)
             thread_id = None
             execution_session_id = None

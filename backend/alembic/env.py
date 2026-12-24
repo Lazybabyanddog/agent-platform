@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from alembic import context
 from sqlalchemy import pool
@@ -11,6 +13,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from agent_platform.settings import get_settings
 from agent_platform.shared.metadata import metadata
+
+# 历史迁移共用的旧版 RLS/授权与旧结构 DDL 助手放在 alembic/ 目录下，仅在迁移期可用
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 config = context.config
 if config.config_file_name is not None:

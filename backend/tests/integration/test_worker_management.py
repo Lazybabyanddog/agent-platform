@@ -15,14 +15,14 @@ from sqlalchemy import text
 from agent_platform.contexts.execution.application.invocation_service import invocation_service
 from agent_platform.contexts.execution.domain.enums import WorkerStatus
 from agent_platform.contexts.execution.domain.ports import ModelRequest, ModelResponse
-from agent_platform.shared.db import system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_agent_version,
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class OkModel:
@@ -62,7 +62,7 @@ async def _insert_worker(
     *, worker_id: str, status: WorkerStatus, running_count: int, cpu: float | None
 ) -> None:
     now = datetime.now(UTC)
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text(
                 "insert into execution.worker_instance "
@@ -83,25 +83,24 @@ async def _insert_worker(
 
 
 async def _delete_workers(worker_ids: list[str]) -> None:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text("delete from execution.worker_instance where worker_id = any(:ids)"),
             {"ids": worker_ids},
         )
 
 
-async def test_login_returns_roles(api_client, tenant_env: TenantEnv) -> None:
+async def test_login_returns_roles(api_client, org_env: OrgEnv) -> None:
     response = await api_client.post(
         "/api/v1/auth/login",
         json={
-            "tenant_code": tenant_env.tenant_code,
-            "email": tenant_env.email,
-            "password": tenant_env.password,
+            "email": org_env.email,
+            "password": org_env.password,
         },
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["roles"] == ["tenant_admin"]
+    assert body["roles"] == ["admin"]
     me = await api_client.get(
         "/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"}
     )
@@ -109,19 +108,8 @@ async def test_login_returns_roles(api_client, tenant_env: TenantEnv) -> None:
     assert me.json()["roles"] == body["roles"]
 
 
-async def test_worker_list_requires_platform_admin(
-    api_client, admin_headers: dict[str, str], platform_admin_headers: dict[str, str]
-) -> None:
-    denied = await api_client.get("/api/v1/workers", headers=admin_headers)
-    assert denied.status_code == 403, denied.text
-    assert "worker" not in denied.text.lower() or denied.json()["error"]["code"] == "FORBIDDEN"
-
-    allowed = await api_client.get("/api/v1/workers", headers=platform_admin_headers)
-    assert allowed.status_code == 200, allowed.text
-
-
 async def test_worker_summary_matches_instances(
-    api_client, platform_admin_headers: dict[str, str]
+    api_client, admin_headers: dict[str, str]
 ) -> None:
     suffix = uuid.uuid4().hex[:6]
     busy_id = f"test-busy-{suffix}"
@@ -131,7 +119,7 @@ async def test_worker_summary_matches_instances(
         worker_id=idle_id, status=WorkerStatus.OFFLINE, running_count=0, cpu=None
     )
     try:
-        response = await api_client.get("/api/v1/workers", headers=platform_admin_headers)
+        response = await api_client.get("/api/v1/workers", headers=admin_headers)
         assert response.status_code == 200, response.text
         body = response.json()
         instances = {item["worker_id"]: item for item in body["instances"]}

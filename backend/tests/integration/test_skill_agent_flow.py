@@ -25,7 +25,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.skill_helpers import add_skill_version, create_skill
 
 
@@ -96,7 +96,7 @@ async def _publish(
 
 async def test_mount_skill_expands_tools_and_freezes_snapshot(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
 ) -> None:
     model = await create_model(api_client, admin_headers)
@@ -334,7 +334,7 @@ async def test_preview_with_unsaved_skill_matches_saved_version_readiness(
 
 async def test_publish_and_invoke_fail_closed_on_skill_or_inner_tool_problems(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -421,7 +421,7 @@ async def test_publish_and_invoke_fail_closed_on_skill_or_inner_tool_problems(
 
 async def test_invoke_records_skill_injection_tools_applied_skills_and_trace(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -493,9 +493,9 @@ async def test_invoke_records_skill_injection_tools_applied_skills_and_trace(
     assert listed.status_code == 200, listed.text
     assert listed.json()["items"][0]["applied_skills"] == applied
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         calls = await ToolCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(run_id)
+            session, run_id=uuid.UUID(run_id)
         )
     assert len(calls) == 1
     assert str(calls[0].tool_version_id) == tool["id"]
@@ -503,7 +503,7 @@ async def test_invoke_records_skill_injection_tools_applied_skills_and_trace(
 
 async def test_run_without_skill_has_null_applied_skills(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

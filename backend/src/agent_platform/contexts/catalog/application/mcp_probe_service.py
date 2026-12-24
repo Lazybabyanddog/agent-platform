@@ -50,10 +50,10 @@ class McpProbeService:
         """
         # 先按保存期语义解析凭据：编码不存在或分类不匹配时，返回能定位到字段的
         # 错误，而不是让探测落到一个笼统的失败结论上。
-        spec = await normalize_auth_reference(tenant_id=actor.tenant_id, spec=spec)
+        spec = await normalize_auth_reference(spec=spec)
         endpoint = validate_mcp_endpoint(spec)
         # 鉴权解析与执行走同一条路径，避免探测与真正调用各自演化成两套
-        headers = await build_auth_headers(tenant_id=actor.tenant_id, spec={**spec, **endpoint})
+        headers = await build_auth_headers(spec={**spec, **endpoint})
 
         started = perf_counter()
         try:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.catalog.infrastructure.tables import (
@@ -71,19 +71,11 @@ class SecretUsage:
         return conflicts
 
 
-async def collect(
-    session: AsyncSession, *, tenant_id: uuid.UUID, secret_id: uuid.UUID
-) -> SecretUsage:
+async def collect(session: AsyncSession, *, secret_id: uuid.UUID) -> SecretUsage:
     provider_rows = (
         await session.execute(
             select(ModelProvider.id, ModelProvider.name)
-            .where(
-                or_(
-                    ModelProvider.tenant_id == tenant_id,
-                    ModelProvider.tenant_id.is_(None),
-                ),
-                ModelProvider.secret_ref_id == secret_id,
-            )
+            .where(ModelProvider.secret_ref_id == secret_id)
             .order_by(ModelProvider.name)
         )
     ).all()
@@ -93,7 +85,6 @@ async def collect(
             select(ToolVersion.tool_id, Tool.code, Tool.name, ToolVersion.version_no)
             .join(Tool, Tool.id == ToolVersion.tool_id)
             .where(
-                ToolVersion.tenant_id == tenant_id,
                 ToolVersion.spec["auth"]["secret_ref_id"].astext == str(secret_id),
             )
             .order_by(Tool.code, ToolVersion.version_no)

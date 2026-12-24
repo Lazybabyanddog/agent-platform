@@ -113,14 +113,14 @@ def session_title(values: dict[str, Any]) -> str | None:
 
 
 def can_delete_session(row: ExecutionSession, actor: ActorContext) -> bool:
-    """会话删除归属：创建者本人；无归属的存量会话仅管理员。
+    """会话删除归属：具备 ``run:delete`` 且为创建者本人；无归属的存量会话只检查权限点。
 
     列表项的 `owned` 对无归属会话恒为真，不能直接拿来做删除判断。
     """
     if not actor.has_permission(Permission.RUN_DELETE):
         return False
     if row.created_by is None:
-        return actor.is_admin
+        return True
     return row.created_by == actor.actor_id
 
 
@@ -143,9 +143,9 @@ class SessionService:
             return None
         key = self._validate_key(session_key)
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             agent = await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
@@ -155,7 +155,6 @@ class SessionService:
             now = datetime.now(UTC)
             existing = await repo.by_scope(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 kind=RunKind.INVOKE,
@@ -170,7 +169,6 @@ class SessionService:
             if existing is not None:
                 version = await AgentVersionRepository().by_id(
                     session,
-                    tenant_id=actor.tenant_id,
                     version_id=existing.agent_version_id,
                 )
                 if version is None:
@@ -196,20 +194,19 @@ class SessionService:
                 )
 
             found = await PointerRepository().get_with_release(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id, env=env
+                session, agent_id=agent_id, env=env
             )
             if found is None:
                 raise NotFoundError("agent is not published in this environment")
             _, release, _ = found
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=release.agent_version_id
+                session, version_id=release.agent_version_id
             )
             if version is None:
                 raise NotFoundError("agent version not found")
 
             row = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 kind=RunKind.INVOKE,
@@ -245,12 +242,11 @@ class SessionService:
             return None
         key = self._validate_key(session_key)
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = self._repository
             now = datetime.now(UTC)
             existing = await repo.by_scope(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 kind=RunKind.PREVIEW,
@@ -278,7 +274,6 @@ class SessionService:
             snapshot, digest = await assemble(session)
             row = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 kind=RunKind.PREVIEW,
@@ -300,11 +295,10 @@ class SessionService:
             )
 
     async def acquire(self, *, actor: ActorContext, binding: SessionBinding) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             now = datetime.now(UTC)
             acquired = await self._repository.acquire(
                 session,
-                tenant_id=actor.tenant_id,
                 session_id=binding.session_id,
                 now=now,
                 stale_before=now - timedelta(seconds=STALE_BUSY_SECONDS),
@@ -324,10 +318,9 @@ class SessionService:
 
     async def release(self, *, actor: ActorContext, binding: SessionBinding) -> None:
         now = datetime.now(UTC)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             await self._repository.release(
                 session,
-                tenant_id=actor.tenant_id,
                 session_id=binding.session_id,
                 now=now,
                 expires_at=_ttl(binding.snapshot, now),
@@ -345,10 +338,9 @@ class SessionService:
         标题是首轮输入的截断，用于会话列表辨识。
         """
         title = session_title(values)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             await self._repository.record_turn(
                 session,
-                tenant_id=actor.tenant_id,
                 session_id=binding.session_id,
                 title=title,
                 now=datetime.now(UTC),
@@ -359,9 +351,9 @@ class SessionService:
 
         存在性、他人会话与无权删除统一按不存在处理，避免用响应区分资源归属。
         """
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             row = await self._repository.by_id(
-                session, tenant_id=actor.tenant_id, session_id=session_id
+                session, session_id=session_id
             )
             if row is None or not can_delete_session(row, actor):
                 raise NotFoundError("session not found")
@@ -386,7 +378,6 @@ class SessionService:
             await self._repository.mark_deleted(session, row, now=now)
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="session.deleted",
                 resource_type="session",
                 resource_id=row.id,

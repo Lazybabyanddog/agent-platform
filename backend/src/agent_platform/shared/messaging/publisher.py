@@ -13,7 +13,7 @@ from typing import Protocol
 import aio_pika
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agent_platform.shared.db import system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.logging import get_logger
 from agent_platform.shared.messaging.envelope import EXCHANGE_NAME
 from agent_platform.shared.messaging.outbox import (
@@ -87,7 +87,7 @@ class OutboxPublisher:
     async def publish_once(self, *, session: AsyncSession | None = None) -> int:
         if session is not None:
             return await self._publish_batch(session)
-        async with system_session_scope() as own_session:
+        async with session_scope() as own_session:
             return await self._publish_batch(own_session)
 
     async def _publish_batch(self, session: AsyncSession) -> int:

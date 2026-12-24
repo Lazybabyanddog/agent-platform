@@ -25,26 +25,20 @@ from agent_platform.contexts.catalog.infrastructure.tables import (
 
 class ProviderRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, provider_id: uuid.UUID
+        self, session: AsyncSession, *, provider_id: uuid.UUID
     ) -> ModelProvider | None:
-        stmt = select(ModelProvider).where(ModelProvider.id == provider_id)
-        stmt = stmt.where(
-            (ModelProvider.tenant_id == tenant_id) | (ModelProvider.tenant_id.is_(None))
-        )
-        return await session.scalar(stmt)
+        return await session.scalar(select(ModelProvider).where(ModelProvider.id == provider_id))
 
     async def list(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID
+        self, session: AsyncSession
     ) -> list[ModelProvider]:
-        stmt = select(ModelProvider).where(
-            (ModelProvider.tenant_id == tenant_id) | (ModelProvider.tenant_id.is_(None))
-        )
+        stmt = select(ModelProvider)
         return list(await session.scalars(stmt.order_by(ModelProvider.name)))
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> ModelProvider:
-        provider = ModelProvider(tenant_id=tenant_id, **values)
+        provider = ModelProvider(**values)
         session.add(provider)
         await session.flush()
         return provider
@@ -52,28 +46,28 @@ class ProviderRepository:
 
 class ModelRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, model_id: uuid.UUID
+        self, session: AsyncSession, *, model_id: uuid.UUID
     ) -> Model | None:
         return await session.scalar(
-            select(Model).where(Model.tenant_id == tenant_id, Model.id == model_id)
+            select(Model).where(Model.id == model_id)
         )
 
     async def by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+        self, session: AsyncSession, *, code: str
     ) -> Model | None:
         return await session.scalar(
-            select(Model).where(Model.tenant_id == tenant_id, Model.code == code)
+            select(Model).where(Model.code == code)
         )
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Model]:
+    async def list(self, session: AsyncSession) -> list[Model]:
         return list(
             await session.scalars(
-                select(Model).where(Model.tenant_id == tenant_id).order_by(Model.code)
+                select(Model).order_by(Model.code)
             )
         )
 
-    async def create(self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any) -> Model:
-        model = Model(tenant_id=tenant_id, **values)
+    async def create(self, session: AsyncSession, **values: Any) -> Model:
+        model = Model(**values)
         session.add(model)
         await session.flush()
         return model
@@ -83,9 +77,9 @@ class ProbeRepository:
     """探测历史：供应商级与模型级共用一张表，按 model_id 是否为空区分。"""
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> ModelProbe:
-        probe = ModelProbe(tenant_id=tenant_id, **values)
+        probe = ModelProbe(**values)
         session.add(probe)
         await session.flush()
         return probe
@@ -94,7 +88,6 @@ class ProbeRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         provider_ids: list[uuid.UUID],
     ) -> dict[uuid.UUID, ModelProbe]:
         """供应商级探测的最新一条（model_id 为空）。"""
@@ -103,7 +96,6 @@ class ProbeRepository:
         rows = await session.scalars(
             select(ModelProbe)
             .where(
-                ModelProbe.tenant_id == tenant_id,
                 ModelProbe.provider_id.in_(provider_ids),
                 ModelProbe.model_id.is_(None),
             )
@@ -115,11 +107,11 @@ class ProbeRepository:
         return latest
 
     async def latest_for_model(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, model_id: uuid.UUID
+        self, session: AsyncSession, *, model_id: uuid.UUID
     ) -> ModelProbe | None:
         return await session.scalar(
             select(ModelProbe)
-            .where(ModelProbe.tenant_id == tenant_id, ModelProbe.model_id == model_id)
+            .where(ModelProbe.model_id == model_id)
             .order_by(ModelProbe.created_at.desc())
             .limit(1)
         )
@@ -128,14 +120,13 @@ class ProbeRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         provider_id: uuid.UUID,
         limit: int = 20,
     ) -> list[ModelProbe]:
         return list(
             await session.scalars(
                 select(ModelProbe)
-                .where(ModelProbe.tenant_id == tenant_id, ModelProbe.provider_id == provider_id)
+                .where(ModelProbe.provider_id == provider_id)
                 .order_by(ModelProbe.created_at.desc())
                 .limit(limit)
             )
@@ -145,14 +136,13 @@ class ProbeRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         model_id: uuid.UUID,
         limit: int = 20,
     ) -> list[ModelProbe]:
         return list(
             await session.scalars(
                 select(ModelProbe)
-                .where(ModelProbe.tenant_id == tenant_id, ModelProbe.model_id == model_id)
+                .where(ModelProbe.model_id == model_id)
                 .order_by(ModelProbe.created_at.desc())
                 .limit(limit)
             )
@@ -161,34 +151,34 @@ class ProbeRepository:
 
 class PromptRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, prompt_id: uuid.UUID
+        self, session: AsyncSession, *, prompt_id: uuid.UUID
     ) -> Prompt | None:
         return await session.scalar(
-            select(Prompt).where(Prompt.tenant_id == tenant_id, Prompt.id == prompt_id)
+            select(Prompt).where(Prompt.id == prompt_id)
         )
 
     async def by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+        self, session: AsyncSession, *, code: str
     ) -> Prompt | None:
         return await session.scalar(
-            select(Prompt).where(Prompt.tenant_id == tenant_id, Prompt.code == code)
+            select(Prompt).where(Prompt.code == code)
         )
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Prompt]:
+    async def list(self, session: AsyncSession) -> list[Prompt]:
         return list(
             await session.scalars(
-                select(Prompt).where(Prompt.tenant_id == tenant_id).order_by(Prompt.code)
+                select(Prompt).order_by(Prompt.code)
             )
         )
 
-    async def create(self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any) -> Prompt:
-        prompt = Prompt(tenant_id=tenant_id, **values)
+    async def create(self, session: AsyncSession, **values: Any) -> Prompt:
+        prompt = Prompt(**values)
         session.add(prompt)
         await session.flush()
         return prompt
 
     async def count_agent_version_references(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, prompt_id: uuid.UUID
+        self, session: AsyncSession, *, prompt_id: uuid.UUID
     ) -> int:
         """引用关系记在 agent 上下文的绑定表里，这里只读计数。
 
@@ -209,7 +199,6 @@ class PromptRepository:
             .join(AgentVersion, AgentVersion.id == AgentVersionBinding.agent_version_id)
             .join(Agent, Agent.id == AgentVersion.agent_id)
             .where(
-                AgentVersionBinding.tenant_id == tenant_id,
                 AgentVersionBinding.resource_type == BindingResourceType.PROMPT_VERSION,
                 AgentVersionBinding.resource_id == prompt_id,
                 Agent.deleted_at.is_(None),
@@ -224,11 +213,11 @@ class PromptRepository:
 
 class PromptVersionRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, version_id: uuid.UUID
+        self, session: AsyncSession, *, version_id: uuid.UUID
     ) -> PromptVersion | None:
         return await session.scalar(
             select(PromptVersion).where(
-                PromptVersion.tenant_id == tenant_id, PromptVersion.id == version_id
+                PromptVersion.id == version_id
             )
         )
 
@@ -267,9 +256,9 @@ class PromptVersionRepository:
         return int(current or 0) + 1
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> PromptVersion:
-        version = PromptVersion(tenant_id=tenant_id, **values)
+        version = PromptVersion(**values)
         session.add(version)
         await session.flush()
         return version
@@ -282,39 +271,37 @@ class McpServerRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         server_id: uuid.UUID,
         include_deleted: bool = False,
     ) -> McpServer | None:
-        conditions = [McpServer.tenant_id == tenant_id, McpServer.id == server_id]
+        conditions = [McpServer.id == server_id]
         if not include_deleted:
             conditions.append(McpServer.deleted_at.is_(None))
         return await session.scalar(select(McpServer).where(*conditions))
 
     async def by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+        self, session: AsyncSession, *, code: str
     ) -> McpServer | None:
         return await session.scalar(
             select(McpServer).where(
-                McpServer.tenant_id == tenant_id,
                 McpServer.code == code,
                 McpServer.deleted_at.is_(None),
             )
         )
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[McpServer]:
+    async def list(self, session: AsyncSession) -> list[McpServer]:
         return list(
             await session.scalars(
                 select(McpServer)
-                .where(McpServer.tenant_id == tenant_id, McpServer.deleted_at.is_(None))
+                .where(McpServer.deleted_at.is_(None))
                 .order_by(McpServer.code)
             )
         )
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> McpServer:
-        server = McpServer(tenant_id=tenant_id, **values)
+        server = McpServer(**values)
         session.add(server)
         await session.flush()
         return server
@@ -334,15 +321,15 @@ class McpServerProbeRepository:
     """探活历史：只追加；列表与详情取最近一条。"""
 
     async def append(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> McpServerProbe:
-        probe = McpServerProbe(tenant_id=tenant_id, **values)
+        probe = McpServerProbe(**values)
         session.add(probe)
         await session.flush()
         return probe
 
     async def latest_by_server(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, server_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, McpServerProbe]:
         """批量取每个接入点的最近一条结论，一次查询完成。"""
         if not server_ids:
@@ -350,7 +337,6 @@ class McpServerProbeRepository:
         rows = await session.scalars(
             select(McpServerProbe)
             .where(
-                McpServerProbe.tenant_id == tenant_id,
                 McpServerProbe.server_id.in_(server_ids),
             )
             .order_by(McpServerProbe.created_at.desc())
@@ -361,12 +347,12 @@ class McpServerProbeRepository:
         return latest
 
     async def latest_for_server(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_id: uuid.UUID
+        self, session: AsyncSession, *, server_id: uuid.UUID
     ) -> McpServerProbe | None:
         return await session.scalar(
             select(McpServerProbe)
             .where(
-                McpServerProbe.tenant_id == tenant_id, McpServerProbe.server_id == server_id
+                McpServerProbe.server_id == server_id
             )
             .order_by(McpServerProbe.created_at.desc())
             .limit(1)
@@ -376,7 +362,6 @@ class McpServerProbeRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         server_id: uuid.UUID,
         limit: int = 20,
     ) -> list[McpServerProbe]:
@@ -384,7 +369,7 @@ class McpServerProbeRepository:
             await session.scalars(
                 select(McpServerProbe)
                 .where(
-                    McpServerProbe.tenant_id == tenant_id, McpServerProbe.server_id == server_id
+                    McpServerProbe.server_id == server_id
                 )
                 .order_by(McpServerProbe.created_at.desc())
                 .limit(limit)
@@ -403,50 +388,47 @@ class ToolRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         include_deleted: bool = False,
     ) -> Tool | None:
-        conditions = [Tool.tenant_id == tenant_id, Tool.id == tool_id]
+        conditions = [Tool.id == tool_id]
         if not include_deleted:
             conditions.append(Tool.deleted_at.is_(None))
         return await session.scalar(select(Tool).where(*conditions))
 
     async def by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+        self, session: AsyncSession, *, code: str
     ) -> Tool | None:
         return await session.scalar(
             select(Tool).where(
-                Tool.tenant_id == tenant_id,
                 Tool.code == code,
                 Tool.deleted_at.is_(None),
             )
         )
 
-    async def list(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Tool]:
+    async def list(self, session: AsyncSession) -> list[Tool]:
         return list(
             await session.scalars(
                 select(Tool)
-                .where(Tool.tenant_id == tenant_id, Tool.deleted_at.is_(None))
+                .where(Tool.deleted_at.is_(None))
                 .order_by(Tool.code)
             )
         )
 
-    async def create(self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any) -> Tool:
-        tool = Tool(tenant_id=tenant_id, **values)
+    async def create(self, session: AsyncSession, **values: Any) -> Tool:
+        tool = Tool(**values)
         session.add(tool)
         await session.flush()
         return tool
 
     async def existing_codes(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, codes: list[str]
+        self, session: AsyncSession, *, codes: list[str]
     ) -> set[str]:
         """导入前的幂等判定：一次查出本租户已占用的编码集合。"""
         if not codes:
             return set()
         rows = await session.scalars(
             select(Tool.code).where(
-                Tool.tenant_id == tenant_id,
                 Tool.code.in_(codes),
                 Tool.deleted_at.is_(None),
             )
@@ -454,13 +436,12 @@ class ToolRepository:
         return set(rows)
 
     async def list_by_mcp_server(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_id: uuid.UUID
+        self, session: AsyncSession, *, server_id: uuid.UUID
     ) -> list[Tool]:
         return list(
             await session.scalars(
                 select(Tool)
                 .where(
-                    Tool.tenant_id == tenant_id,
                     Tool.mcp_server_id == server_id,
                     Tool.deleted_at.is_(None),
                 )
@@ -469,7 +450,7 @@ class ToolRepository:
         )
 
     async def count_by_mcp_server(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, server_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, server_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, int]:
         """每个接入点的关联工具数；一次分组查询，避免逐接入点计数。"""
         if not server_ids:
@@ -477,7 +458,6 @@ class ToolRepository:
         rows = await session.execute(
             select(Tool.mcp_server_id, func.count())
             .where(
-                Tool.tenant_id == tenant_id,
                 Tool.mcp_server_id.in_(server_ids),
                 Tool.deleted_at.is_(None),
             )
@@ -492,11 +472,11 @@ class ToolRepository:
 
 class ToolVersionRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, version_id: uuid.UUID
+        self, session: AsyncSession, *, version_id: uuid.UUID
     ) -> ToolVersion | None:
         return await session.scalar(
             select(ToolVersion).where(
-                ToolVersion.tenant_id == tenant_id, ToolVersion.id == version_id
+                ToolVersion.id == version_id
             )
         )
 
@@ -550,9 +530,9 @@ class ToolVersionRepository:
         return int(current or 0) + 1
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> ToolVersion:
-        version = ToolVersion(tenant_id=tenant_id, **values)
+        version = ToolVersion(**values)
         session.add(version)
         await session.flush()
         return version
@@ -560,31 +540,31 @@ class ToolVersionRepository:
 
 class ToolGrantRepository:
     async def get(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, tool_id: uuid.UUID
+        self, session: AsyncSession, *, tool_id: uuid.UUID
     ) -> ToolGrant | None:
         return await session.scalar(
-            select(ToolGrant).where(ToolGrant.tenant_id == tenant_id, ToolGrant.tool_id == tool_id)
+            select(ToolGrant).where(ToolGrant.tool_id == tool_id)
         )
 
     async def list(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID
+        self, session: AsyncSession
     ) -> list[ToolGrant]:
         return list(
             await session.scalars(
-                select(ToolGrant).where(ToolGrant.tenant_id == tenant_id).order_by(ToolGrant.created_at)
+                select(ToolGrant).order_by(ToolGrant.created_at)
             )
         )
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, tool_id: uuid.UUID, granted_by: uuid.UUID | None
+        self, session: AsyncSession, *, tool_id: uuid.UUID, granted_by: uuid.UUID | None
     ) -> ToolGrant:
-        grant = ToolGrant(tenant_id=tenant_id, tool_id=tool_id, granted_by=granted_by)
+        grant = ToolGrant(tool_id=tool_id, granted_by=granted_by)
         session.add(grant)
         await session.flush()
         return grant
 
-    async def delete(self, session: AsyncSession, *, tenant_id: uuid.UUID, tool_id: uuid.UUID) -> int:
-        grant = await self.get(session, tenant_id=tenant_id, tool_id=tool_id)
+    async def delete(self, session: AsyncSession, *, tool_id: uuid.UUID) -> int:
+        grant = await self.get(session, tool_id=tool_id)
         if grant is None:
             return 0
         await session.delete(grant)
@@ -598,43 +578,41 @@ class SkillRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         skill_id: uuid.UUID,
         include_deleted: bool = False,
     ) -> Skill | None:
-        conditions = [Skill.tenant_id == tenant_id, Skill.id == skill_id]
+        conditions = [Skill.id == skill_id]
         if not include_deleted:
             conditions.append(Skill.deleted_at.is_(None))
         return await session.scalar(select(Skill).where(*conditions))
 
     async def by_code(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, code: str
+        self, session: AsyncSession, *, code: str
     ) -> Skill | None:
         return await session.scalar(
             select(Skill).where(
-                Skill.tenant_id == tenant_id,
                 Skill.code == code,
                 Skill.deleted_at.is_(None),
             )
         )
 
-    async def list_skills(self, session: AsyncSession, *, tenant_id: uuid.UUID) -> list[Skill]:
+    async def list_skills(self, session: AsyncSession) -> list[Skill]:
         return list(
             await session.scalars(
                 select(Skill)
-                .where(Skill.tenant_id == tenant_id, Skill.deleted_at.is_(None))
+                .where(Skill.deleted_at.is_(None))
                 .order_by(Skill.code)
             )
         )
 
-    async def create(self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any) -> Skill:
-        skill = Skill(tenant_id=tenant_id, **values)
+    async def create(self, session: AsyncSession, **values: Any) -> Skill:
+        skill = Skill(**values)
         session.add(skill)
         await session.flush()
         return skill
 
     async def count_agent_version_references(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID
+        self, session: AsyncSession, *, skill_id: uuid.UUID
     ) -> int:
         """引用关系记在 agent 上下文的绑定表里，这里只读计数。"""
         from agent_platform.contexts.agent.domain.enums import BindingResourceType
@@ -650,7 +628,6 @@ class SkillRepository:
             .join(AgentVersion, AgentVersion.id == AgentVersionBinding.agent_version_id)
             .join(Agent, Agent.id == AgentVersion.agent_id)
             .where(
-                AgentVersionBinding.tenant_id == tenant_id,
                 AgentVersionBinding.resource_type == BindingResourceType.SKILL_VERSION,
                 AgentVersionBinding.resource_id == skill_id,
                 Agent.deleted_at.is_(None),
@@ -662,7 +639,6 @@ class SkillRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         skill_id: uuid.UUID,
         version_id: uuid.UUID | None = None,
     ) -> list[dict[str, Any]]:
@@ -677,7 +653,6 @@ class SkillRepository:
         )
 
         conditions = [
-            AgentVersionBinding.tenant_id == tenant_id,
             AgentVersionBinding.resource_type == BindingResourceType.SKILL_VERSION,
             AgentVersionBinding.resource_id == skill_id,
             Agent.deleted_at.is_(None),
@@ -714,7 +689,6 @@ class SkillRepository:
                 .select_from(AgentReleasePointer)
                 .join(AgentRelease, AgentRelease.id == AgentReleasePointer.release_id)
                 .where(
-                    AgentReleasePointer.tenant_id == tenant_id,
                     AgentRelease.agent_version_id.in_(version_ids),
                 )
             )
@@ -750,11 +724,11 @@ class SkillRepository:
 
 class SkillVersionRepository:
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, version_id: uuid.UUID
+        self, session: AsyncSession, *, version_id: uuid.UUID
     ) -> SkillVersion | None:
         return await session.scalar(
             select(SkillVersion).where(
-                SkillVersion.tenant_id == tenant_id, SkillVersion.id == version_id
+                SkillVersion.id == version_id
             )
         )
 
@@ -798,9 +772,9 @@ class SkillVersionRepository:
         return int(current or 0) + 1
 
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> SkillVersion:
-        version = SkillVersion(tenant_id=tenant_id, **values)
+        version = SkillVersion(**values)
         session.add(version)
         await session.flush()
         return version
@@ -808,21 +782,20 @@ class SkillVersionRepository:
 
 class SkillGrantRepository:
     async def get(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID
+        self, session: AsyncSession, *, skill_id: uuid.UUID
     ) -> SkillGrant | None:
         return await session.scalar(
             select(SkillGrant).where(
-                SkillGrant.tenant_id == tenant_id, SkillGrant.skill_id == skill_id
+                SkillGrant.skill_id == skill_id
             )
         )
 
     async def list_grants(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID
+        self, session: AsyncSession
     ) -> list[SkillGrant]:
         return list(
             await session.scalars(
                 select(SkillGrant)
-                .where(SkillGrant.tenant_id == tenant_id)
                 .order_by(SkillGrant.created_at)
             )
         )
@@ -831,17 +804,16 @@ class SkillGrantRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         skill_id: uuid.UUID,
         granted_by: uuid.UUID | None,
     ) -> SkillGrant:
-        grant = SkillGrant(tenant_id=tenant_id, skill_id=skill_id, granted_by=granted_by)
+        grant = SkillGrant(skill_id=skill_id, granted_by=granted_by)
         session.add(grant)
         await session.flush()
         return grant
 
-    async def delete(self, session: AsyncSession, *, tenant_id: uuid.UUID, skill_id: uuid.UUID) -> int:
-        grant = await self.get(session, tenant_id=tenant_id, skill_id=skill_id)
+    async def delete(self, session: AsyncSession, *, skill_id: uuid.UUID) -> int:
+        grant = await self.get(session, skill_id=skill_id)
         if grant is None:
             return 0
         await session.delete(grant)

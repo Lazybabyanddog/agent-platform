@@ -1,4 +1,4 @@
-"""按租户 + 模型维度的限流。
+"""按模型维度的平台级限流。
 
 两个维度：
 - RPM：每分钟请求数，用 Redis 计数器 + 60s 过期窗口；
@@ -10,7 +10,6 @@ Redis 不可用时直接抛出 UNAVAILABLE，不做"限流失效即放行"的静
 from __future__ import annotations
 
 import time
-import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
@@ -36,13 +35,12 @@ class ModelRateLimiter:
     async def limit(
         self,
         *,
-        tenant_id: uuid.UUID,
         model_code: str,
         rpm: int | None,
         max_concurrency: int | None,
     ) -> AsyncIterator[None]:
         client = self.redis
-        scope = f"{tenant_id}:{model_code}"
+        scope = model_code
         try:
             if rpm:
                 window = int(self._clock() // 60)

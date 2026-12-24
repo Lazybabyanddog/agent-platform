@@ -21,7 +21,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_mcp_server
 
 PROD = "PROD"
@@ -63,8 +63,8 @@ async def _publish(
     return response.json()
 
 
-async def _tool_call_rows(tenant_id: uuid.UUID, run_id: uuid.UUID) -> list[ToolCallRow]:
-    async with session_scope(tenant_id) as session:
+async def _tool_call_rows(run_id: uuid.UUID) -> list[ToolCallRow]:
+    async with session_scope() as session:
         return list(
             (
                 await session.scalars(
@@ -76,7 +76,7 @@ async def _tool_call_rows(tenant_id: uuid.UUID, run_id: uuid.UUID) -> list[ToolC
 
 async def test_live_mcp_call_returns_server_payload_and_is_traceable(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -118,7 +118,7 @@ async def test_live_mcp_call_returns_server_payload_and_is_traceable(
         "documents": [{"id": "doc-1", "title": "退款政策", "score": 0.93}],
     }
 
-    rows = await _tool_call_rows(tenant_env.tenant_id, uuid.UUID(body["run_id"]))
+    rows = await _tool_call_rows(uuid.UUID(body["run_id"]))
     assert len(rows) == 1
     record = rows[0]
     assert record.tool_code == tool_version["tool_code"]

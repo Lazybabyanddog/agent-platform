@@ -24,12 +24,9 @@ from agent_platform.contexts.platform.domain.enums import (
     ActorType,
     ApiKeyStatus,
     AuditResult,
-    GrantSubjectType,
-    MembershipStatus,
     OutboxStatus,
     SecretCategory,
     SecretStatus,
-    TenantStatus,
     UserStatus,
 )
 from agent_platform.shared.base import Base, CreatedAtMixin, IdMixin, TimestampMixin
@@ -37,16 +34,35 @@ from agent_platform.shared.base import Base, CreatedAtMixin, IdMixin, TimestampM
 SCHEMA = "platform"
 
 
-class Tenant(Base, IdMixin, TimestampMixin):
-    __tablename__ = "tenant"
-    __table_args__ = {"schema": SCHEMA}
+class Department(Base, IdMixin, TimestampMixin):
+    """树形部门：仅用于组织归属与筛选，不限制业务数据可见范围。"""
 
-    code: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
-    status: Mapped[TenantStatus] = mapped_column(
-        Enum(TenantStatus, native_enum=False, length=32), nullable=False, default=TenantStatus.ACTIVE
+    __tablename__ = "department"
+    __table_args__ = (
+        Index(
+            "uq_department_root_name",
+            "name",
+            unique=True,
+            postgresql_where=text("parent_id IS NULL"),
+        ),
+        Index(
+            "uq_department_parent_name",
+            "parent_id",
+            "name",
+            unique=True,
+            postgresql_where=text("parent_id IS NOT NULL"),
+        ),
+        {"schema": SCHEMA},
     )
-    description: Mapped[str | None] = mapped_column(Text)
+
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.department.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sort: Mapped[int] = mapped_column(nullable=False, default=0)
 
 
 class UserAccount(Base, IdMixin, TimestampMixin):
@@ -56,55 +72,24 @@ class UserAccount(Base, IdMixin, TimestampMixin):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    status: Mapped[UserStatus] = mapped_column(
-        Enum(UserStatus, native_enum=False, length=32), nullable=False, default=UserStatus.ACTIVE
-    )
-
-
-class Membership(Base, IdMixin, TimestampMixin):
-    __tablename__ = "membership"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "user_id", name="uq_membership_tenant_id_user_id"),
-        {"schema": SCHEMA},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.tenant.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    user_id: Mapped[uuid.UUID] = mapped_column(
+    department_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey(f"{SCHEMA}.user_account.id", ondelete="CASCADE"),
-        nullable=False,
+        ForeignKey(f"{SCHEMA}.department.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
-    department: Mapped[str | None] = mapped_column(String(120))
-    status: Mapped[MembershipStatus] = mapped_column(
-        Enum(MembershipStatus, native_enum=False, length=32),
-        nullable=False,
-        default=MembershipStatus.ACTIVE,
+    status: Mapped[UserStatus] = mapped_column(
+        Enum(UserStatus, native_enum=False, length=32), nullable=False, default=UserStatus.ACTIVE
     )
 
 
 class Role(Base, IdMixin, TimestampMixin):
     __tablename__ = "role"
     __table_args__ = (
-        Index(
-            "uq_role_tenant_code",
-            "tenant_id",
-            "code",
-            unique=True,
-            postgresql_where=text("tenant_id IS NOT NULL"),
-        ),
-        Index(
-            "uq_role_platform_code",
-            "code",
-            unique=True,
-            postgresql_where=text("tenant_id IS NULL"),
-        ),
+        UniqueConstraint("code", name="uq_role_code"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     builtin: Mapped[bool] = mapped_column(nullable=False, default=False)
@@ -137,40 +122,14 @@ class RolePermission(Base):
 class UserRole(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "user_role"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "user_id", "role_id", name="uq_user_role_tenant_id_user_id_role_id"),
+        UniqueConstraint("user_id", "role_id", name="uq_user_role_user_id_role_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     role_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.role.id", ondelete="CASCADE"), nullable=False
     )
-
-
-class ResourceGrant(Base, IdMixin, TimestampMixin):
-    __tablename__ = "resource_grant"
-    __table_args__ = (
-        UniqueConstraint(
-            "tenant_id",
-            "resource_type",
-            "resource_id",
-            "subject_type",
-            "subject_id",
-            name="uq_resource_grant_tenant_resource_subject",
-        ),
-        {"schema": SCHEMA},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    resource_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    subject_type: Mapped[GrantSubjectType] = mapped_column(
-        Enum(GrantSubjectType, native_enum=False, length=32), nullable=False
-    )
-    subject_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
-    granted_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
 
 
 class ApiKey(Base, IdMixin, TimestampMixin):
@@ -181,9 +140,6 @@ class ApiKey(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.tenant.id", ondelete="CASCADE"), nullable=False, index=True
-    )
     key_id: Mapped[str] = mapped_column(String(64), nullable=False)
     secret_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -198,12 +154,11 @@ class ApiKey(Base, IdMixin, TimestampMixin):
 class SecretRef(Base, IdMixin, TimestampMixin):
     __tablename__ = "secret_ref"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_secret_ref_tenant_id_name"),
-        UniqueConstraint("tenant_id", "code", name="uq_secret_ref_tenant_code"),
+        UniqueConstraint("code", name="uq_secret_ref_code"),
+        UniqueConstraint("name", name="uq_secret_ref_name"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     category: Mapped[SecretCategory | None] = mapped_column(
@@ -226,12 +181,11 @@ class SecretRef(Base, IdMixin, TimestampMixin):
 class AuditLog(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "audit_log"
     __table_args__ = (
-        Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),
-        Index("ix_audit_log_resource", "tenant_id", "resource_type", "resource_id"),
+        Index("ix_audit_log_created", "created_at"),
+        Index("ix_audit_log_resource", "resource_type", "resource_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     actor_type: Mapped[ActorType] = mapped_column(
         Enum(ActorType, native_enum=False, length=32), nullable=False
     )
@@ -253,7 +207,6 @@ class OutboxEvent(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     event_type: Mapped[str] = mapped_column(String(96), nullable=False)
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
     status: Mapped[OutboxStatus] = mapped_column(

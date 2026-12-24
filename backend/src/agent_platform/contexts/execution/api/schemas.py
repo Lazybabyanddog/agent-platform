@@ -92,7 +92,7 @@ class SessionItemResponse(BaseModel):
     owned: bool = Field(default=True, description="是否由当前调用者创建；false 为历史遗留会话")
     can_delete: bool = Field(
         default=False,
-        description="当前调用者能否删除该会话；无归属的存量会话仅租户管理员可删，不能与 owned 混用",
+        description="当前调用者能否删除该会话；无归属的存量会话凭 run:delete 权限点可删，不能与 owned 混用",
     )
     expired: bool = Field(default=False, description="是否已过期；过期会话历史只读")
     preview_config_hash: str | None = None

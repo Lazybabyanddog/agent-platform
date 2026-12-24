@@ -178,7 +178,7 @@ async function execute(): Promise<void> {
 
     <el-alert
       v-else-if="!granted"
-      title="该工具尚未授权给本租户，无法测试调用。"
+      title="该工具尚未授权，无法测试调用。"
       type="warning"
       show-icon
       :closable="false"

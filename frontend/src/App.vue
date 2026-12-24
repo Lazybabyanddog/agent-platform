@@ -6,10 +6,13 @@ import {
   Cpu,
   Grid,
   Key,
+  Lock,
   Memo,
   Monitor,
   Odometer,
+  OfficeBuilding,
   Promotion,
+  Shop,
   Tickets,
   Tools,
   TrendCharts,
@@ -19,15 +22,12 @@ import { useRoute } from 'vue-router'
 
 import LoginCard from '@/components/LoginCard.vue'
 import { useSessionStore } from '@/stores/session'
-import { ROLE_PLATFORM_ADMIN } from '@/utils/roles'
 
 interface NavItem {
   path: string
   label: string
   icon: Component
   permission?: string
-  /** 仅限特定角色可见（例如平台级运维面）；权限点对内置管理员是短路放行的，只能判角色。 */
-  role?: string
 }
 
 interface NavGroup {
@@ -41,6 +41,7 @@ const session = useSessionStore()
 const activeMenu = computed(() => {
   if (route.path.startsWith('/dashboard')) return '/dashboard'
   if (route.path.startsWith('/monitoring')) return '/monitoring'
+  if (route.path.startsWith('/plaza')) return '/plaza'
   if (route.path.startsWith('/agents')) return '/agents'
   if (route.path.startsWith('/prompts')) return '/prompts'
   if (route.path.startsWith('/runs')) return '/runs'
@@ -50,18 +51,22 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/skills')) return '/skills'
   if (route.path.startsWith('/models')) return '/models'
   if (route.path.startsWith('/workers')) return '/workers'
+  if (route.path.startsWith('/system/')) return route.path
   return route.path
 })
 
 const navGroups: NavGroup[] = [
   {
     title: '工作台',
-    items: [{ path: '/dashboard', label: '工作台', icon: Odometer, permission: 'run:read' }],
+    items: [
+      { path: '/dashboard', label: '工作台', icon: Odometer, permission: 'run:read' },
+      { path: '/plaza', label: 'Agent 广场', icon: Shop, permission: 'agent:read' },
+    ],
   },
   {
     title: '能力目录',
     items: [
-      { path: '/agents', label: 'Agent 列表', icon: User, permission: 'agent:read' },
+      { path: '/agents', label: 'Agent 管理', icon: User, permission: 'agent:read' },
       { path: '/prompts', label: 'Prompt 管理', icon: Memo },
       { path: '/tools', label: '工具管理', icon: Tools },
       { path: '/skills', label: 'Skill 管理', icon: Collection, permission: 'skill:read' },
@@ -73,8 +78,7 @@ const navGroups: NavGroup[] = [
     title: '运行',
     items: [
       { path: '/runs', label: '运行管理', icon: Tickets, permission: 'run:read' },
-      // 跨租户资源，只对平台管理员开放；隐藏后其余入口顺序不变
-      { path: '/workers', label: 'Worker 管理', icon: Grid, role: ROLE_PLATFORM_ADMIN },
+      { path: '/workers', label: 'Worker 管理', icon: Grid, permission: 'worker:manage' },
       { path: '/releases', label: '发布与回滚', icon: Promotion, permission: 'run:read' },
       { path: '/playground', label: '调试台', icon: Monitor, permission: 'agent:invoke' },
     ],
@@ -83,17 +87,26 @@ const navGroups: NavGroup[] = [
     title: '可观测性',
     items: [{ path: '/monitoring', label: '监控中心', icon: TrendCharts, permission: 'run:read' }],
   },
+  {
+    title: '系统管理',
+    items: [
+      { path: '/system/users', label: '用户管理', icon: User, permission: 'user:manage' },
+      {
+        path: '/system/departments',
+        label: '部门管理',
+        icon: OfficeBuilding,
+        permission: 'department:manage',
+      },
+      { path: '/system/roles', label: '角色管理', icon: Lock, permission: 'role:manage' },
+    ],
+  },
 ]
 
 const visibleNavGroups = computed(() =>
   navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) =>
-          (!item.permission || session.can(item.permission)) &&
-          (!item.role || session.hasRole(item.role)),
-      ),
+      items: group.items.filter((item) => !item.permission || session.can(item.permission)),
     }))
     .filter((group) => group.items.length > 0),
 )

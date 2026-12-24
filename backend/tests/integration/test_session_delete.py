@@ -13,9 +13,9 @@ from agent_platform.contexts.execution.application.session_purge_service import 
     session_purge_service,
 )
 from agent_platform.contexts.execution.domain.ports import ModelRequest, ModelResponse
-from agent_platform.shared.db import system_session_scope
+from agent_platform.shared.db import session_scope, system_session_scope
 from tests.integration.agent_helpers import create_agent, create_model, suffix
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class StaticModel:
@@ -98,13 +98,15 @@ async def _delete(api_client, headers: dict[str, str], session_id: str):
     return await api_client.delete(f"/api/v1/sessions/{session_id}", headers=headers)
 
 
-async def _register_member(api_client, tenant_env: TenantEnv) -> tuple[dict[str, str], uuid.UUID]:
+async def _register_member(
+    api_client, admin_headers: dict[str, str]
+) -> tuple[dict[str, str], uuid.UUID]:
     email = f"delete-member-{uuid.uuid4().hex[:8]}@example.com"
     password = "MemberPass123!"
     registered = await api_client.post(
-        "/api/v1/auth/register",
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": email,
             "password": password,
             "display_name": "Delete Member",
@@ -113,19 +115,18 @@ async def _register_member(api_client, tenant_env: TenantEnv) -> tuple[dict[str,
     assert registered.status_code == 201, registered.text
     login = await api_client.post(
         "/api/v1/auth/login",
-        json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
+        json={"email": email, "password": password},
     )
     assert login.status_code == 200, login.text
     return (
         {"Authorization": f"Bearer {login.json()['access_token']}"},
-        registered.json()["user_id"],
+        registered.json()["id"],
     )
 
 
 async def _purge_member(user_id: uuid.UUID) -> None:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         for statement in (
-            "delete from platform.membership where user_id = :uid",
             "delete from platform.user_role where user_id = :uid",
             "delete from platform.user_account where id = :uid",
         ):
@@ -133,6 +134,12 @@ async def _purge_member(user_id: uuid.UUID) -> None:
 
 
 async def _execute(statement: str, **params: Any) -> None:
+    async with session_scope() as session:
+        await session.execute(text(statement), params)
+
+
+async def _execute_platform(statement: str, **params: Any) -> None:
+    """以平台级连接执行：清理追加型表（应用角色无 DELETE 权限）。"""
     async with system_session_scope() as session:
         await session.execute(text(statement), params)
 
@@ -211,10 +218,10 @@ async def test_deleted_key_can_be_reused_immediately(
 
 
 async def test_delete_is_not_found_for_other_members(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     agent, session_id = await _one_preview_session(api_client, admin_headers, monkeypatch)
-    member_headers, member_id = await _register_member(api_client, tenant_env)
+    member_headers, member_id = await _register_member(api_client, admin_headers)
     try:
         everyone = await _sessions(
             api_client, member_headers, agent["id"], mine_only="false"
@@ -242,28 +249,22 @@ async def test_delete_is_not_found_for_other_members(
         await _purge_member(member_id)
 
 
-async def test_ownerless_session_requires_admin(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+async def test_ownerless_session_deletable_with_run_delete_permission(
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     agent, session_id = await _one_preview_session(api_client, admin_headers, monkeypatch)
     await _execute(
         "update execution.execution_session set created_by = null where id = :sid",
         sid=session_id,
     )
-    member_headers, member_id = await _register_member(api_client, tenant_env)
+    member_headers, member_id = await _register_member(api_client, admin_headers)
     try:
         member_view = await _sessions(api_client, member_headers, agent["id"])
         item = member_view["items"][0]
-        # owned 对无归属会话恒为真，但删除入口必须按 can_delete 收敛
+        # 无归属会话仅按 run:delete 判定，member 内置角色包含该权限
         assert item["owned"] is True
-        assert item["can_delete"] is False
-
-        admin_view = await _sessions(api_client, admin_headers, agent["id"])
-        assert admin_view["items"][0]["can_delete"] is True
-
-        assert (await _delete(api_client, member_headers, session_id)).status_code == 404
-        assert (await _sessions(api_client, admin_headers, agent["id"]))["total"] == 1
-        assert (await _delete(api_client, admin_headers, session_id)).status_code == 204
+        assert item["can_delete"] is True
+        assert (await _delete(api_client, member_headers, session_id)).status_code == 204
         assert (await _sessions(api_client, admin_headers, agent["id"]))["total"] == 0
     finally:
         await _purge_member(member_id)
@@ -381,7 +382,7 @@ async def test_expired_preview_key_reuse_tombstones_old_row(
     assert sessions["total"] == 1, "过期行不应再可见"
     assert sessions["items"][0]["id"] != first["id"]
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         deleted_at = await session.scalar(
             text("select deleted_at from execution.execution_session where id = :sid"),
             {"sid": first["id"]},
@@ -390,12 +391,12 @@ async def test_expired_preview_key_reuse_tombstones_old_row(
 
 
 async def _count(statement: str, **params: Any) -> int:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         return int(await session.scalar(text(statement), params) or 0)
 
 
 async def _seed_checkpoints(thread_id: str) -> None:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text(
                 "insert into agent.checkpoints "
@@ -562,7 +563,7 @@ async def test_purge_resumes_after_partial_cleanup(
 
     # 模拟上一次回收已经删掉 checkpoint 与追踪、但没走到删会话行
     await _execute("delete from agent.checkpoints where thread_id = :t", t=f"sess-{item['id']}")
-    await _execute("delete from insight.llm_call where run_id = :rid", rid=run["run_id"])
+    await _execute_platform("delete from insight.llm_call where run_id = :rid", rid=run["run_id"])
 
     assert await session_purge_service.purge_one() is not None
     assert await _count(

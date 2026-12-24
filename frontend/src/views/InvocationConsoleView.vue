@@ -420,7 +420,7 @@ onMounted(async () => {
     <div class="page-head">
       <div class="head-main">
         <el-button link type="primary" class="back" @click="router.push('/agents')">
-          ← 返回列表
+          ← 返回 Agent 管理
         </el-button>
         <h2 class="page-title">试调</h2>
         <span v-if="agent" class="agent-chip">{{ agent.name }} · {{ agent.code }}</span>

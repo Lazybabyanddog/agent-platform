@@ -17,7 +17,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 SECRET_ANSWER = "ANSWER-BODY-SECRET"
 
@@ -77,9 +77,9 @@ def _ensure_pipeline():
     yield
 
 
-async def test_invocation_logs_carry_trace_tenant_and_run(
+async def test_invocation_logs_carry_trace_actor_and_run(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -101,7 +101,7 @@ async def test_invocation_logs_carry_trace_tenant_and_run(
     end = _records(captured, "invocation.end")[0]
     for record in (start, end):
         assert record["trace_id"] == "trace-log-1"
-        assert record["tenant_id"] == str(tenant_env.tenant_id)
+        assert record["actor_id"] == str(org_env.user_id)
         assert record["run_id"] == body["run_id"]
         assert record["service"] == "api"
     assert start["agent_id"] == agent["id"]
@@ -112,7 +112,7 @@ async def test_invocation_logs_carry_trace_tenant_and_run(
 
 async def test_failed_invocation_logs_error_code(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

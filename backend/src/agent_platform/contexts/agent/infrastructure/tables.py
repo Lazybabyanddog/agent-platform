@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     ForeignKey,
@@ -27,6 +28,7 @@ from agent_platform.contexts.agent.domain.enums import (
     BindingResourceType,
     BindingRole,
     Environment,
+    ListingSubjectType,
     ReleaseStatus,
 )
 from agent_platform.shared.base import Base, CreatedAtMixin, IdMixin, TimestampMixin
@@ -39,8 +41,7 @@ class Agent(Base, IdMixin, TimestampMixin):
     __table_args__ = (
         # 软删除后编码应立即释放，所以唯一性只约束未删除的行。
         Index(
-            "uq_agent_tenant_id_code_active",
-            "tenant_id",
+            "uq_agent_code_active",
             "code",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
@@ -48,7 +49,6 @@ class Agent(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -57,6 +57,7 @@ class Agent(Base, IdMixin, TimestampMixin):
     )
     owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    avatar_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     status: Mapped[AgentStatus] = mapped_column(
         Enum(AgentStatus, native_enum=False, length=32), nullable=False, default=AgentStatus.DRAFT
     )
@@ -75,7 +76,6 @@ class AgentVersion(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.agent.id", ondelete="CASCADE"), nullable=False
     )
@@ -98,7 +98,6 @@ class AgentVersionBinding(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_version_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(f"{SCHEMA}.agent_version.id", ondelete="CASCADE"),
@@ -121,8 +120,7 @@ class AgentRelease(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "agent_release"
     __table_args__ = (
         Index(
-            "ix_agent_release_tenant_agent_env_released",
-            "tenant_id",
+            "ix_agent_release_agent_env_released",
             "agent_id",
             "env",
             "released_at",
@@ -130,7 +128,6 @@ class AgentRelease(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.agent.id", ondelete="CASCADE"), nullable=False
     )
@@ -156,11 +153,10 @@ class AgentReleasePointer(Base, CreatedAtMixin):
 
     __tablename__ = "agent_release_pointer"
     __table_args__ = (
-        PrimaryKeyConstraint("tenant_id", "agent_id", "env", name="pk_agent_release_pointer"),
+        PrimaryKeyConstraint("agent_id", "env", name="pk_agent_release_pointer"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.agent.id", ondelete="CASCADE"), nullable=False
     )
@@ -173,3 +169,40 @@ class AgentReleasePointer(Base, CreatedAtMixin):
         nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentListing(Base):
+    """广场上架状态（展示域），与 AgentStatus（运行域）正交。每个 Agent 至多一行。"""
+
+    __tablename__ = "agent_listing"
+    __table_args__ = {"schema": SCHEMA}
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.agent.id", ondelete="CASCADE"), primary_key=True
+    )
+    listed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    listed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    listed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentListingAccess(Base):
+    """广场可见范围：按 USER/ROLE/DEPARTMENT 主体配置；无任何行时默认对 agent:read 成员可见。"""
+
+    __tablename__ = "agent_listing_access"
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "listing_agent_id", "subject_type", "subject_id", name="pk_agent_listing_access"
+        ),
+        {"schema": SCHEMA},
+    )
+
+    listing_agent_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(f"{SCHEMA}.agent_listing.agent_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    subject_type: Mapped[ListingSubjectType] = mapped_column(
+        Enum(ListingSubjectType, native_enum=False, length=32), nullable=False
+    )
+    subject_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)

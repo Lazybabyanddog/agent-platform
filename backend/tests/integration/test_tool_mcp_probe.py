@@ -9,30 +9,30 @@ from sqlalchemy import func, select
 
 from agent_platform.contexts.catalog.infrastructure.tables import Tool, ToolVersion
 from agent_platform.shared.db import session_scope
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_mcp_server
 
 PROBE_URL = "/api/v1/tools/probe-mcp"
 
 
-async def _counts(tenant_id: uuid.UUID) -> tuple[int, int]:
-    async with session_scope(tenant_id) as session:
+async def _counts() -> tuple[int, int]:
+    async with session_scope() as session:
         tools = await session.scalar(select(func.count()).select_from(Tool))
         versions = await session.scalar(select(func.count()).select_from(ToolVersion))
     return int(tools or 0), int(versions or 0)
 
 
 async def test_probe_returns_remote_tool_contract(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client: httpx.AsyncClient, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     with local_mcp_server() as url:
-        before = await _counts(tenant_env.tenant_id)
+        before = await _counts()
         response = await api_client.post(
             PROBE_URL,
             headers=admin_headers,
             json={"transport": "streamable_http", "url": url, "timeout_s": 10},
         )
-        after = await _counts(tenant_env.tenant_id)
+        after = await _counts()
 
     assert response.status_code == 200, response.text
     body = response.json()

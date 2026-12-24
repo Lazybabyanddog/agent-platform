@@ -7,9 +7,14 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from agent_platform.contexts.agent.api.schemas import (
+    AgentAvatarRequest,
     AgentCopyRequest,
     AgentCreateRequest,
     AgentEnvironmentState,
+    AgentListingAccessRequest,
+    AgentListingAccessResponse,
+    AgentListingRequest,
+    AgentListingState,
     AgentListResponse,
     AgentPointerResponse,
     AgentReadinessResponse,
@@ -20,11 +25,21 @@ from agent_platform.contexts.agent.api.schemas import (
     AgentVersionCreateRequest,
     AgentVersionDiffResponse,
     AgentVersionResponse,
+    ListingSubject,
+    PlazaAgentItem,
+    PlazaAgentListResponse,
 )
-from agent_platform.contexts.agent.application.agent_service import agent_service
+from agent_platform.contexts.agent.application.agent_service import (
+    ListingAccessSubject,
+    agent_service,
+)
 from agent_platform.contexts.agent.application.release_service import agent_release_service
 from agent_platform.contexts.agent.domain.enums import AgentStatus, AgentType, Environment
-from agent_platform.contexts.agent.infrastructure.tables import AgentRelease, AgentVersion
+from agent_platform.contexts.agent.infrastructure.tables import (
+    AgentListing,
+    AgentRelease,
+    AgentVersion,
+)
 from agent_platform.contexts.platform.api.dependencies import CurrentActor
 from agent_platform.contexts.platform.application.authorization_service import AuthorizationService
 from agent_platform.contexts.platform.domain.permissions import Permission
@@ -34,7 +49,9 @@ authorization = AuthorizationService()
 
 
 def _agent_response(
-    agent, environments: dict[str, dict[str, object] | None] | None = None
+    agent,
+    environments: dict[str, dict[str, object] | None] | None = None,
+    listing: AgentListing | None = None,
 ) -> AgentResponse:
     response = AgentResponse.model_validate(agent)
     return response.model_copy(
@@ -46,7 +63,11 @@ def _agent_response(
                     if environments is not None
                     else {env.value: None for env in Environment}
                 ).items()
-            }
+            },
+            "listing": AgentListingState(
+                listed=bool(listing.listed) if listing is not None else False,
+                listed_at=listing.listed_at if listing is not None else None,
+            ),
         }
     )
 
@@ -136,6 +157,7 @@ async def list_agents(
     type_filter: AgentType | None = Query(default=None, alias="type"),
     tag: str | None = Query(default=None, max_length=64),
     q: str | None = Query(default=None, max_length=160),
+    listed: bool | None = Query(default=None, description="按广场上架状态筛选"),
 ) -> AgentListResponse:
     await authorization.require_permission(actor, Permission.AGENT_READ)
     items, total = await agent_service.list_page(
@@ -144,12 +166,54 @@ async def list_agents(
         agent_type=type_filter,
         tag=tag,
         q=q,
+        listed=listed,
         page=page,
         page_size=page_size,
     )
     return AgentListResponse(
         items=[
-            _agent_response(item.agent, item.environments) for item in items
+            _agent_response(item.agent, item.environments, item.listing) for item in items
+        ],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get(
+    "/plaza/agents",
+    response_model=PlazaAgentListResponse,
+    tags=["plaza"],
+    description=(
+        "Agent 广场：仅返回未删除、已上架、PROD 已发布且非停用/归档的 Agent，"
+        "并按当前成员的可见范围配置过滤。卡片展示名称、描述、发布时间与内置头像键。"
+    ),
+)
+async def list_plaza_agents(
+    actor: CurrentActor,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+) -> PlazaAgentListResponse:
+    await authorization.require_permission(actor, Permission.AGENT_READ)
+    items, total = await agent_service.list_agent_plaza(
+        actor=actor, page=page, page_size=page_size
+    )
+    return PlazaAgentListResponse(
+        items=[
+            PlazaAgentItem(
+                id=item.id,
+                code=item.code,
+                name=item.name,
+                description=item.description,
+                avatar_key=item.avatar_key,
+                tags=item.tags,
+                owner_id=item.owner_id,
+                owner_name=item.owner_name,
+                prod_version_no=item.prod_version_no,
+                prod_released_at=item.prod_released_at,
+                listed_at=item.listed_at,
+            )
+            for item in items
         ],
         total=total,
         page=page,
@@ -161,12 +225,85 @@ async def list_agents(
     "/agents/{agent_id}",
     response_model=AgentResponse,
     tags=["agents"],
-    description="Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本与发布时间。",
+    description="Agent 详情，附 DEV/TEST/PROD 三环境当前生效版本、发布时间与广场上架状态。",
 )
 async def get_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentResponse:
     await authorization.require_permission(actor, Permission.AGENT_READ)
     item = await agent_service.get_detail(actor=actor, agent_id=agent_id)
-    return _agent_response(item.agent, item.environments)
+    return _agent_response(item.agent, item.environments, item.listing)
+
+
+@router.put(
+    "/agents/{agent_id}/avatar",
+    response_model=AgentResponse,
+    tags=["agents"],
+    description="幂等替换 Agent 的内置头像；仅传 avatar_key，null 清除，不发布或改变其它资料。",
+)
+async def set_agent_avatar(
+    agent_id: uuid.UUID, payload: AgentAvatarRequest, actor: CurrentActor
+) -> AgentResponse:
+    await authorization.require_permission(actor, Permission.AGENT_MANAGE)
+    item = await agent_service.set_avatar(
+        actor=actor, agent_id=agent_id, avatar_key=payload.avatar_key
+    )
+    return _agent_response(item.agent, item.environments, item.listing)
+
+
+@router.post(
+    "/agents/{agent_id}/listing",
+    response_model=AgentListingState,
+    tags=["agents"],
+    description=(
+        "上架/下架到 Agent 广场：与 AgentStatus 运行状态正交，不改发布记录、指针或调用门禁。"
+        "上架要求 PROD 已发布，否则返回 409 `AGENT_NOT_PUBLISHED_IN_PROD`；下架保留可见范围配置。"
+    ),
+)
+async def set_agent_listing(
+    agent_id: uuid.UUID, payload: AgentListingRequest, actor: CurrentActor
+) -> AgentListingState:
+    await authorization.require_permission(actor, Permission.AGENT_MANAGE)
+    listing = await agent_service.set_listing(
+        actor=actor, agent_id=agent_id, listed=payload.listed
+    )
+    return AgentListingState(listed=listing.listed, listed_at=listing.listed_at)
+
+
+@router.get(
+    "/agents/{agent_id}/listing/access",
+    response_model=AgentListingAccessResponse,
+    tags=["agents"],
+    description="读取广场可见范围配置；空列表表示默认对所有具备 agent:read 的成员可见。",
+)
+async def get_agent_listing_access(
+    agent_id: uuid.UUID, actor: CurrentActor
+) -> AgentListingAccessResponse:
+    await authorization.require_permission(actor, Permission.AGENT_READ)
+    subjects = await agent_service.get_listing_access(actor=actor, agent_id=agent_id)
+    return AgentListingAccessResponse(
+        subjects=[ListingSubject(type=item.type, id=item.id) for item in subjects]
+    )
+
+
+@router.post(
+    "/agents/{agent_id}/listing/access",
+    response_model=AgentListingAccessResponse,
+    tags=["agents"],
+    description="整体替换广场可见范围：按用户/角色/部门主体配置；传空列表恢复默认对所有成员可见。",
+)
+async def set_agent_listing_access(
+    agent_id: uuid.UUID, payload: AgentListingAccessRequest, actor: CurrentActor
+) -> AgentListingAccessResponse:
+    await authorization.require_permission(actor, Permission.AGENT_MANAGE)
+    subjects = await agent_service.set_listing_access(
+        actor=actor,
+        agent_id=agent_id,
+        subjects=[
+            ListingAccessSubject(type=item.type, id=item.id) for item in payload.subjects
+        ],
+    )
+    return AgentListingAccessResponse(
+        subjects=[ListingSubject(type=item.type, id=item.id) for item in subjects]
+    )
 
 
 @router.post(
@@ -180,8 +317,8 @@ async def get_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentResponse:
 )
 async def activate_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentResponse:
     await authorization.require_permission(actor, Permission.AGENT_MANAGE)
-    agent = await agent_service.activate(actor=actor, agent_id=agent_id)
-    return _agent_response(agent)
+    item = await agent_service.activate(actor=actor, agent_id=agent_id)
+    return _agent_response(item.agent, item.environments, item.listing)
 
 
 @router.post(
@@ -195,8 +332,8 @@ async def activate_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentRespo
 )
 async def deactivate_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentResponse:
     await authorization.require_permission(actor, Permission.AGENT_MANAGE)
-    agent = await agent_service.deactivate(actor=actor, agent_id=agent_id)
-    return _agent_response(agent)
+    item = await agent_service.deactivate(actor=actor, agent_id=agent_id)
+    return _agent_response(item.agent, item.environments, item.listing)
 
 
 @router.post(
@@ -210,8 +347,8 @@ async def deactivate_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentRes
 )
 async def archive_agent(agent_id: uuid.UUID, actor: CurrentActor) -> AgentResponse:
     await authorization.require_permission(actor, Permission.AGENT_MANAGE)
-    agent = await agent_service.archive(actor=actor, agent_id=agent_id)
-    return _agent_response(agent)
+    item = await agent_service.archive(actor=actor, agent_id=agent_id)
+    return _agent_response(item.agent, item.environments, item.listing)
 
 
 @router.delete(

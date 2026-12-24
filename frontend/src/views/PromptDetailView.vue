@@ -162,7 +162,7 @@ async function load(): Promise<void> {
     } else if (err instanceof ApiError && err.status === 404) {
       pageError.value = {
         title: 'Prompt 不存在',
-        message: '该 Prompt 可能已被删除，或不属于当前租户。',
+        message: '该 Prompt 可能已被删除，或已被清理。',
       }
     } else {
       error.value = describeError(err)

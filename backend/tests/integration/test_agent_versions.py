@@ -17,11 +17,11 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 async def test_snapshot_is_frozen_and_hash_is_stable(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -74,7 +74,7 @@ async def test_snapshot_is_frozen_and_hash_is_stable(
 
 
 async def test_snapshot_rows_are_append_only(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -88,7 +88,7 @@ async def test_snapshot_rows_are_append_only(
     )
 
     with pytest.raises(DBAPIError):
-        async with session_scope(tenant_env.tenant_id) as session:
+        async with session_scope() as session:
             await session.execute(
                 text("update agent.agent_version set note = 'tampered' where id = :vid"),
                 {"vid": version["id"]},
@@ -97,7 +97,7 @@ async def test_snapshot_rows_are_append_only(
 
 async def test_version_creation_rolls_back_when_binding_write_fails(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -112,7 +112,7 @@ async def test_version_creation_rolls_back_when_binding_write_fails(
         prompt_version_id=prompt_version["id"],
     )
 
-    async def broken_create_many(self, session, *, tenant_id, bindings):
+    async def broken_create_many(self, session, *, bindings):
         raise RuntimeError("simulated binding write failure")
 
     monkeypatch.setattr(BindingRepository, "create_many", broken_create_many)
@@ -131,7 +131,7 @@ async def test_version_creation_rolls_back_when_binding_write_fails(
 
 
 async def test_version_diff_reports_bindings_and_policy_changes(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)

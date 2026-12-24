@@ -8,14 +8,12 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import func, select
 
-from agent_platform.bootstrap import bootstrap
 from agent_platform.contexts.execution.application.invocation_service import invocation_service
 from agent_platform.contexts.execution.domain.ports import (
     ModelRequest,
@@ -31,7 +29,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_tool_version,
 )
-from tests.integration.conftest import ADMIN_PASSWORD, TenantEnv, purge_tenant
+from tests.integration.conftest import OrgEnv
 
 PROD = "PROD"
 
@@ -155,58 +153,19 @@ async def _invoke(
     return response.json()
 
 
-async def _run_row(tenant_id: uuid.UUID, run_id: str) -> Run:
-    async with session_scope(tenant_id) as session:
+async def _run_row(run_id: str) -> Run:
+    async with session_scope() as session:
         run = await session.get(Run, uuid.UUID(run_id))
-    assert run is not None and run.tenant_id == tenant_id
+    assert run is not None
     return run
 
 
-async def _count_runs(tenant_id: uuid.UUID) -> int:
-    async with session_scope(tenant_id) as session:
+async def _count_runs() -> int:
+    async with session_scope() as session:
         return int(
-            await session.scalar(
-                select(func.count()).select_from(Run).where(Run.tenant_id == tenant_id)
-            )
+            await session.scalar(select(func.count()).select_from(Run))
             or 0
         )
-
-
-@dataclass(frozen=True, slots=True)
-class OtherTenant:
-    env: TenantEnv
-    headers: dict[str, str]
-
-
-async def _create_other_tenant(api_client: httpx.AsyncClient) -> OtherTenant:
-    suffix = uuid.uuid4().hex[:10]
-    tenant_code = f"o{suffix}"
-    email = f"other-{suffix}@example.com"
-    result = await bootstrap(
-        tenant_code=tenant_code,
-        tenant_name=f"Other Tenant {suffix}",
-        admin_email=email,
-        admin_password=ADMIN_PASSWORD,
-    )
-    login = await api_client.post(
-        "/api/v1/auth/login",
-        json={
-            "tenant_code": tenant_code,
-            "email": email,
-            "password": ADMIN_PASSWORD,
-        },
-    )
-    assert login.status_code == 200, login.text
-    env = TenantEnv(
-        tenant_id=result.tenant_id,
-        tenant_code=tenant_code,
-        email=email,
-        user_id=result.user_id,
-        password=ADMIN_PASSWORD,
-    )
-    return OtherTenant(
-        env=env, headers={"Authorization": f"Bearer {login.json()['access_token']}"}
-    )
 
 
 # --------------------------------------------------------------------- 8.1
@@ -214,7 +173,7 @@ async def _create_other_tenant(api_client: httpx.AsyncClient) -> OtherTenant:
 
 async def test_full_flow_publish_invoke_and_trace(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -245,7 +204,7 @@ async def test_full_flow_publish_invoke_and_trace(
     assert body["trace_id"] == "e2e-full-flow"
     assert tool.calls == [(tool_code, {"text": "hi"})]
 
-    run = await _run_row(tenant_env.tenant_id, body["run_id"])
+    run = await _run_row(body["run_id"])
     assert run.agent_release_id == uuid.UUID(release["release_id"])
     assert run.agent_version_id == uuid.UUID(version["id"])
     assert run.trace_id == "e2e-full-flow"
@@ -270,7 +229,7 @@ async def test_full_flow_publish_invoke_and_trace(
 
 async def test_rollback_switches_new_calls_and_keeps_run_history(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -325,9 +284,9 @@ async def test_rollback_switches_new_calls_and_keeps_run_history(
     assert "v1 assistant" in system_text(model.requests[2])
     assert "v2 assistant" not in system_text(model.requests[2])
 
-    row1 = await _run_row(tenant_env.tenant_id, run_v1["run_id"])
-    row2 = await _run_row(tenant_env.tenant_id, run_v2["run_id"])
-    row3 = await _run_row(tenant_env.tenant_id, run_v3["run_id"])
+    row1 = await _run_row(run_v1["run_id"])
+    row2 = await _run_row(run_v2["run_id"])
+    row3 = await _run_row(run_v3["run_id"])
     # 历史运行固定原发布记录，回滚不改写
     assert row1.agent_release_id == uuid.UUID(release_v1["release_id"])
     assert row1.agent_version_id == uuid.UUID(version_v1["id"])
@@ -351,9 +310,9 @@ async def test_rollback_switches_new_calls_and_keeps_run_history(
 # --------------------------------------------------------------------- 8.3
 
 
-async def test_cross_tenant_access_and_invalid_api_key_are_blocked(
+async def test_invalid_api_key_is_blocked(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -369,30 +328,8 @@ async def test_cross_tenant_access_and_invalid_api_key_are_blocked(
         prompt_version_id=prompt["id"],
     )
     await _publish(api_client, admin_headers, agent["id"], version["id"])
-    first = await _invoke(api_client, admin_headers, agent["id"])
-    assert await _count_runs(tenant_env.tenant_id) == 1
-
-    other = await _create_other_tenant(api_client)
-    try:
-        for path in (
-            f"/api/v1/agents/{agent['id']}",
-            f"/api/v1/agents/{agent['id']}/versions",
-            f"/api/v1/agents/{agent['id']}/releases",
-            f"/api/v1/runs/{first['run_id']}/trace",
-        ):
-            response = await api_client.get(path, headers=other.headers)
-            assert response.status_code == 404, (path, response.text)
-            assert response.json()["error"]["code"] == "NOT_FOUND"
-
-        cross_invoke = await api_client.post(
-            f"/api/v1/agents/{agent['id']}/invoke",
-            headers=other.headers,
-            json={"env": PROD, "input": {}},
-        )
-        assert cross_invoke.status_code == 404, cross_invoke.text
-        assert await _count_runs(tenant_env.tenant_id) == 1
-    finally:
-        await purge_tenant(tenant_id=other.env.tenant_id, user_id=other.env.user_id)
+    await _invoke(api_client, admin_headers, agent["id"])
+    assert await _count_runs() == 1
 
     created = await api_client.post(
         "/api/v1/api-keys",
@@ -407,7 +344,7 @@ async def test_cross_tenant_access_and_invalid_api_key_are_blocked(
         json={"env": PROD, "input": {}},
     )
     assert via_key.status_code == 200, via_key.text
-    assert await _count_runs(tenant_env.tenant_id) == 2
+    assert await _count_runs() == 2
 
     disabled = await api_client.delete(
         f"/api/v1/api-keys/{created.json()['id']}", headers=admin_headers
@@ -424,12 +361,12 @@ async def test_cross_tenant_access_and_invalid_api_key_are_blocked(
         )
         assert blocked.status_code == 401, blocked.text
         assert blocked.json()["error"]["code"] == "UNAUTHORIZED"
-    assert await _count_runs(tenant_env.tenant_id) == 2
+    assert await _count_runs() == 2
 
 
 async def test_revoked_tool_grant_blocks_invocation(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -467,15 +404,15 @@ async def test_revoked_tool_grant_blocks_invocation(
         detail.get("resource_id") == tool_version["id"] for detail in error["details"]
     )
     # 受理阶段即阻断，不产生运行记录
-    assert await _count_runs(tenant_env.tenant_id) == 0
+    assert await _count_runs() == 0
 
 
 # --------------------------------------------------------------------- 8.4
 
 
-async def test_audit_trail_covers_publish_rollback_grant_and_api_key(
+async def test_audit_trail_covers_publish_rollback_and_api_key(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -509,23 +446,6 @@ async def test_audit_trail_covers_publish_rollback_grant_and_api_key(
     )
     assert rolled.status_code == 200, rolled.text
 
-    grant = await api_client.post(
-        "/api/v1/grants",
-        headers=admin_headers,
-        json={
-            "resource_type": "agent",
-            "resource_id": agent["id"],
-            "subject_type": "USER",
-            "subject_id": str(tenant_env.user_id),
-            "actions": ["agent.invoke"],
-        },
-    )
-    assert grant.status_code == 201, grant.text
-    revoked = await api_client.delete(
-        f"/api/v1/grants/{grant.json()['id']}", headers=admin_headers
-    )
-    assert revoked.status_code == 204, revoked.text
-
     key = await api_client.post(
         "/api/v1/api-keys",
         headers=admin_headers,
@@ -548,14 +468,12 @@ async def test_audit_trail_covers_publish_rollback_grant_and_api_key(
             "agent.release.published",
             "agent.release.published",
             "agent.release.rolled_back",
-            "grant.created",
-            "grant.revoked",
         ]
     )
-    assert page["total"] == 5
+    assert page["total"] == 3
     for item in page["items"]:
         assert item["result"] == "SUCCESS"
-        assert item["actor_id"] == str(tenant_env.user_id)
+        assert item["actor_id"] == str(org_env.user_id)
         assert item["resource_id"] == agent["id"]
 
     key_logs = await api_client.get(

@@ -23,7 +23,7 @@ from agent_platform.shared.errors import (
     ValidationFailedError,
 )
 
-ACTOR = SimpleNamespace(tenant_id=uuid.uuid4())
+ACTOR = SimpleNamespace(actor_id=uuid.uuid4())
 
 
 class _FailingService:

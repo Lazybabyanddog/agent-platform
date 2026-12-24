@@ -15,7 +15,7 @@ from agent_platform.contexts.execution.infrastructure.repositories import (
     RunRepository,
 )
 from agent_platform.contexts.execution.infrastructure.tables import ExecutionSession
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_agent_version,
@@ -24,7 +24,7 @@ from tests.integration.agent_helpers import (
     create_tool_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.test_agent_invoke import StaticModel, _published_agent, use_model
 
 ADMIN_PASSWORD = "Passw0rd!123"
@@ -41,32 +41,31 @@ async def _invoke(
     )
 
 
-async def _session_rows(tenant_id: uuid.UUID) -> list[ExecutionSession]:
-    async with session_scope(tenant_id) as session:
+async def _session_rows() -> list[ExecutionSession]:
+    async with session_scope() as session:
         return list(
             await session.scalars(
-                select(ExecutionSession).where(ExecutionSession.tenant_id == tenant_id)
+                select(ExecutionSession)
             )
         )
 
 
-async def _run_session_ids(tenant_id: uuid.UUID) -> list[uuid.UUID | None]:
-    async with session_scope(tenant_id) as session:
-        runs = await RunRepository().list_runs(session, tenant_id=tenant_id, page_size=100)
+async def _run_session_ids() -> list[uuid.UUID | None]:
+    async with session_scope() as session:
+        runs = await RunRepository().list_runs(session, page_size=100)
     return [run.execution_session_id for run in runs[0]]
 
 
 async def test_session_repository_acquire_release_and_stale_takeover(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     agent, version, release = await _published_agent(api_client, admin_headers)
     now = datetime.now(UTC)
     repo = ExecutionSessionRepository()
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         first = await repo.create(
             session,
-            tenant_id=tenant_env.tenant_id,
             agent_id=uuid.UUID(agent["id"]),
             env=Environment.DEV,
             kind=RunKind.INVOKE,
@@ -77,7 +76,6 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         )
         second = await repo.create(
             session,
-            tenant_id=tenant_env.tenant_id,
             agent_id=uuid.UUID(agent["id"]),
             env=Environment.DEV,
             kind=RunKind.INVOKE,
@@ -89,11 +87,10 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         first_id, second_id = first.id, second.id
 
     stall = now - timedelta(seconds=600)
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         # 抢占成功
         assert await repo.acquire(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=first_id,
             now=now,
             stale_before=now - timedelta(seconds=180),
@@ -101,7 +98,6 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         # 抢占失败（仍在占用）
         assert not await repo.acquire(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=first_id,
             now=now + timedelta(seconds=1),
             stale_before=now - timedelta(seconds=180),
@@ -109,7 +105,6 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         # 其他会话不受影响
         assert await repo.acquire(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=second_id,
             now=now,
             stale_before=now - timedelta(seconds=180),
@@ -122,7 +117,6 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         )
         assert await repo.acquire(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=first_id,
             now=now + timedelta(seconds=2),
             stale_before=now - timedelta(seconds=180),
@@ -130,14 +124,12 @@ async def test_session_repository_acquire_release_and_stale_takeover(
         # 释放后可再次抢占
         await repo.release(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=first_id,
             now=now + timedelta(seconds=3),
             expires_at=now + timedelta(hours=2),
         )
         assert await repo.acquire(
             session,
-            tenant_id=tenant_env.tenant_id,
             session_id=first_id,
             now=now + timedelta(seconds=4),
             stale_before=now - timedelta(seconds=180),
@@ -145,7 +137,7 @@ async def test_session_repository_acquire_release_and_stale_takeover(
 
 
 async def test_session_keeps_bound_version_while_new_session_uses_latest(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="ok"))
     agent, version, _ = await _published_agent(api_client, admin_headers)
@@ -177,16 +169,14 @@ async def test_session_keeps_bound_version_while_new_session_uses_latest(
     fresh = await _invoke(api_client, admin_headers, agent["id"], session_id="stick-2")
     assert fresh.status_code == 200, fresh.text
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         repo = RunRepository()
         old_run = await repo.by_id(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=uuid.UUID(second.json()["run_id"]),
         )
         new_run = await repo.by_id(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=uuid.UUID(fresh.json()["run_id"]),
         )
     assert old_run is not None and new_run is not None
@@ -195,7 +185,7 @@ async def test_session_keeps_bound_version_while_new_session_uses_latest(
 
 
 async def test_same_session_reuses_thread_and_plain_call_stays_single_turn(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     model = StaticModel(content="remember-me")
     use_model(monkeypatch, model)
@@ -217,7 +207,7 @@ async def test_same_session_reuses_thread_and_plain_call_stays_single_turn(
     assert third.status_code == 200 and fourth.status_code == 200
     assert len(model.requests[3].messages) == len(model.requests[2].messages)
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         refs = (
             await session.execute(
                 text("select run_id, thread_id from execution.checkpoint_ref")
@@ -229,7 +219,7 @@ async def test_same_session_reuses_thread_and_plain_call_stays_single_turn(
 
 
 async def test_concurrent_turn_on_same_session_is_rejected(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     class SlowModel:
         async def chat(self, request):
@@ -257,14 +247,14 @@ async def test_concurrent_turn_on_same_session_is_rejected(
 
 
 async def test_expired_session_starts_a_new_thread(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     agent, _, _ = await _published_agent(api_client, admin_headers)
 
     first = await _invoke(api_client, admin_headers, agent["id"], session_id="ttl-1")
     assert first.status_code == 200, first.text
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         await session.execute(
             update(ExecutionSession).values(expires_at=datetime.now(UTC) - timedelta(hours=1))
         )
@@ -272,14 +262,14 @@ async def test_expired_session_starts_a_new_thread(
     second = await _invoke(api_client, admin_headers, agent["id"], session_id="ttl-1")
     assert second.status_code == 200, second.text
 
-    runs = await _run_session_ids(tenant_env.tenant_id)
+    runs = await _run_session_ids()
     assert len(runs) == 2
     # 最新一轮挂到新会话行上（旧行落墓碑，历史运行仍指向它直到被回收）
     assert runs[0] is not None
     assert runs[0] != runs[1], "过期复用时必须换到新的会话行"
 
     # 过期后换新行、换 thread，旧上下文不再参与
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         threads = list(
             (
                 await session.execute(
@@ -289,7 +279,7 @@ async def test_expired_session_starts_a_new_thread(
             ).scalars()
         )
     assert threads and threads[0].startswith("sess-")
-    rows = await _session_rows(tenant_env.tenant_id)
+    rows = await _session_rows()
     live = [row for row in rows if row.deleted_at is None]
     assert len(live) == 1
     assert live[0].expires_at > datetime.now(UTC)
@@ -298,7 +288,7 @@ async def test_expired_session_starts_a_new_thread(
 
 
 async def test_long_history_is_trimmed_and_recorded(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="x" * 4000))
     agent, _, _ = await _published_agent(
@@ -311,7 +301,7 @@ async def test_long_history_is_trimmed_and_recorded(
     assert second.status_code == 200, second.text
     assert second.json()["status"] == "SUCCESS"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         rows = (
             await session.execute(
                 text(
@@ -328,7 +318,7 @@ async def test_long_history_is_trimmed_and_recorded(
 
 
 async def test_stale_binding_fails_closed_without_switching_version(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     tool = await create_tool_version(api_client, admin_headers)
@@ -367,7 +357,7 @@ async def test_stale_binding_fails_closed_without_switching_version(
         for item in error["details"]
     )
     # 失败关闭不产生新的运行记录
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         count = await session.scalar(
             text("select count(*) from execution.run where session_id = 'revoke-1'")
         )
@@ -375,7 +365,7 @@ async def test_stale_binding_fails_closed_without_switching_version(
 
 
 async def test_preview_session_pins_first_turn_snapshot(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="preview"))
     model_a = await create_model(api_client, admin_headers)
@@ -420,8 +410,8 @@ async def test_preview_session_pins_first_turn_snapshot(
     assert fresh.json()["config_hash"] != first.json()["config_hash"]
 
 
-async def test_sessions_endpoint_paginates_and_isolates_tenants(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+async def test_sessions_endpoint_paginates_and_filters(
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -458,56 +448,3 @@ async def test_sessions_endpoint_paginates_and_isolates_tenants(
         params={"agent_id": agent["id"], "start": future},
     )
     assert empty.json()["total"] == 0
-
-    # 其他租户看不到本租户会话
-    suffix_code = uuid.uuid4().hex[:10]
-    from agent_platform.bootstrap import bootstrap
-
-    other = await bootstrap(
-        tenant_code=f"iso{suffix_code}",
-        tenant_name="Isolated",
-        admin_email=f"iso-{suffix_code}@example.com",
-        admin_password=ADMIN_PASSWORD,
-    )
-    try:
-        login = await api_client.post(
-            "/api/v1/auth/login",
-            json={
-                "tenant_code": f"iso{suffix_code}",
-                "email": f"iso-{suffix_code}@example.com",
-                "password": ADMIN_PASSWORD,
-            },
-        )
-        assert login.status_code == 200, login.text
-        other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        isolated = await api_client.get(
-            "/api/v1/sessions",
-            headers=other_headers,
-            params={"agent_id": agent["id"]},
-        )
-        assert isolated.status_code == 200, isolated.text
-        assert isolated.json()["total"] == 0
-    finally:
-        from tests.integration.conftest import purge_tenant
-
-        await purge_tenant(tenant_id=other.tenant_id, user_id=other.user_id)
-
-
-async def test_other_tenants_do_not_share_sessions(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
-) -> None:
-    """同一 session_id 在不同租户下是不同会话。"""
-    use_model(monkeypatch, StaticModel())
-    agent, _, _ = await _published_agent(api_client, admin_headers)
-    response = await _invoke(api_client, admin_headers, agent["id"], session_id="shared-key")
-    assert response.status_code == 200, response.text
-
-    async with system_session_scope() as session:
-        total = await session.scalar(
-            text(
-                "select count(*) from execution.execution_session "
-                "where tenant_id = :tid and session_key = 'shared-key'"
-            ),
-            {"tid": tenant_env.tenant_id},
-        )
-    assert total == 1

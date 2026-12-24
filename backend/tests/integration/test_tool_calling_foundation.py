@@ -30,7 +30,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 TOOL_SPEC = {
     "method": "POST",
@@ -230,7 +230,7 @@ async def test_tool_card_carries_description_and_date_format(
 
 async def test_trace_keeps_tool_card_and_tool_count(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -255,9 +255,9 @@ async def test_trace_keeps_tool_card_and_tool_count(
     assert request["tools"][0]["description"] == "查询指定城市某日天气"
     assert request["tools"][0]["parameters"]["properties"]["start_date"]["format"] == "date"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         calls = await LLMCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
     assert [call.tool_count for call in calls] == [1, 1]
 
@@ -418,7 +418,7 @@ async def test_retry_loop_is_bounded_by_step_budget(
 
 async def test_runtime_context_reaches_model_and_stays_out_of_history(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -455,14 +455,14 @@ async def test_runtime_context_reaches_model_and_stays_out_of_history(
     assert second.messages[4].content == "Q: 2"
     assert sum("当前时间：" in item.content for item in second.messages) == 1
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         session_id = await session.scalar(
             text(
                 "select id from execution.execution_session "
-                "where tenant_id = :tid and agent_id = :aid "
+                "where agent_id = :aid "
                 "order by created_at desc limit 1"
             ),
-            {"tid": tenant_env.tenant_id, "aid": uuid.UUID(agent["id"])},
+            {"aid": uuid.UUID(agent["id"])},
         )
     assert session_id is not None
 

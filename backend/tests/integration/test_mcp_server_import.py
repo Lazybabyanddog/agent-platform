@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from agent_platform.contexts.catalog.infrastructure.tables import Tool, ToolGrant, ToolVersion
 from agent_platform.shared.db import session_scope
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_multi_tool_server
 
 REGISTRY_URL = "/api/v1/mcp-servers"
@@ -47,8 +47,8 @@ async def _remote_tools(
     return {tool["name"]: tool for tool in probe.json()["tools"]}
 
 
-async def _tool_counts(tenant_id: uuid.UUID) -> tuple[int, int]:
-    async with session_scope(tenant_id) as session:
+async def _tool_counts() -> tuple[int, int]:
+    async with session_scope() as session:
         tools = await session.scalar(select(func.count()).select_from(Tool))
         versions = await session.scalar(select(func.count()).select_from(ToolVersion))
     return int(tools or 0), int(versions or 0)
@@ -161,11 +161,11 @@ async def test_unknown_remote_tool_fails_with_reason(
 
 
 async def test_batch_over_limit_is_rejected_without_writes(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client: httpx.AsyncClient, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     with local_multi_tool_server() as url:
         server = await _create_server(api_client, admin_headers, url=url)
-        before = await _tool_counts(tenant_env.tenant_id)
+        before = await _tool_counts()
 
         response = await api_client.post(
             f"{REGISTRY_URL}/{server['id']}/import-tools",
@@ -177,7 +177,7 @@ async def test_batch_over_limit_is_rejected_without_writes(
             },
         )
 
-        after = await _tool_counts(tenant_env.tenant_id)
+        after = await _tool_counts()
 
     # design D7 指定 ValidationFailedError，该错误在本仓库映射为 422
     assert response.status_code == 422, response.text
@@ -188,7 +188,7 @@ async def test_batch_over_limit_is_rejected_without_writes(
 
 
 async def test_imported_tools_need_grant_before_execution(
-    api_client: httpx.AsyncClient, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client: httpx.AsyncClient, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     with local_multi_tool_server() as url:
         server = await _create_server(api_client, admin_headers, url=url)
@@ -204,7 +204,7 @@ async def test_imported_tools_need_grant_before_execution(
         assert detail.json()["status"] == "ACTIVE"
         assert detail.json()["granted"] is False
 
-        async with session_scope(tenant_env.tenant_id) as session:
+        async with session_scope() as session:
             grants = await session.scalar(select(func.count()).select_from(ToolGrant))
         assert int(grants or 0) == 0
 

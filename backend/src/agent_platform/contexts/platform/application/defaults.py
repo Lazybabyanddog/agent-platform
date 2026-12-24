@@ -9,7 +9,6 @@ from agent_platform.contexts.platform.domain.permissions import (
     BUILTIN_ROLE_PERMISSIONS,
     ROLE_ADMIN,
     ROLE_MEMBER,
-    ROLE_PLATFORM_ADMIN,
 )
 from agent_platform.contexts.platform.infrastructure.tables import (
     Permission,
@@ -18,8 +17,10 @@ from agent_platform.contexts.platform.infrastructure.tables import (
 )
 
 PERMISSION_DEFS = {
-    "tenant:manage": ("租户管理", "tenant", "manage"),
-    "tenant:read": ("租户查看", "tenant", "read"),
+    "user:manage": ("用户管理", "user", "manage"),
+    "department:manage": ("部门管理", "department", "manage"),
+    "role:manage": ("角色管理", "role", "manage"),
+    "worker:manage": ("Worker 管理", "worker", "manage"),
     "agent:read": ("Agent 查看", "agent", "read"),
     "agent:manage": ("Agent 编辑", "agent", "manage"),
     "agent:publish": ("Agent 发布", "agent", "publish"),
@@ -35,16 +36,14 @@ PERMISSION_DEFS = {
     "secret:manage": ("凭据管理", "secret", "manage"),
     "apikey:manage": ("API Key 管理", "api_key", "manage"),
     "audit:read": ("审计查看", "audit", "read"),
-    "grant:manage": ("资源授权管理", "grant", "manage"),
     "run:read": ("运行记录查看", "run", "read"),
     "run:delete": ("会话删除", "run", "delete"),
     "insight:read_content": ("轨迹内容查看", "insight", "read_content"),
 }
 
 BUILTIN_ROLES = {
-    ROLE_PLATFORM_ADMIN: "平台管理员",
-    ROLE_ADMIN: "租户管理员",
-    ROLE_MEMBER: "成员",
+    ROLE_ADMIN: "系统管理员",
+    ROLE_MEMBER: "普通成员",
 }
 
 
@@ -55,13 +54,15 @@ async def ensure_platform_defaults(session: AsyncSession) -> None:
             session.add(Permission(code=code, name=name, resource_type=resource_type, action=action))
     await session.flush()
 
-    roles = {r.code: r for r in (await session.scalars(select(Role).where(Role.tenant_id.is_(None)))).all()}
+    roles = {r.code: r for r in (await session.scalars(select(Role))).all()}
     for code, name in BUILTIN_ROLES.items():
         if code not in roles:
-            role = Role(tenant_id=None, code=code, name=name, builtin=True)
+            role = Role(code=code, name=name, builtin=True)
             session.add(role)
             await session.flush()
             roles[code] = role
+        else:
+            roles[code].builtin = True
 
     permissions = {p.code: p for p in (await session.scalars(select(Permission))).all()}
     existing_links = {

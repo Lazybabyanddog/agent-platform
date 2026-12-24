@@ -36,7 +36,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class StaticModel:
@@ -134,11 +134,11 @@ async def _create_prompt_with_required_variable(api_client, headers: dict[str, s
     return versions.json()[0]
 
 
-async def _count_runs(tenant_id: uuid.UUID) -> int:
-    async with session_scope(tenant_id) as session:
+async def _count_runs() -> int:
+    async with session_scope() as session:
         return int(
             await session.scalar(
-                select(func.count()).select_from(Run).where(Run.tenant_id == tenant_id)
+                select(func.count()).select_from(Run)
             )
             or 0
         )
@@ -146,7 +146,7 @@ async def _count_runs(tenant_id: uuid.UUID) -> int:
 
 async def test_invoke_success_records_run_events_and_checkpoint(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -168,9 +168,9 @@ async def test_invoke_success_records_run_events_and_checkpoint(
     assert response.headers["X-Trace-Id"] == body["trace_id"]
 
     run_id = uuid.UUID(body["run_id"])
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
         assert run is not None
         # 5.1：运行记录固定发布记录、版本与追踪标识
@@ -183,21 +183,21 @@ async def test_invoke_success_records_run_events_and_checkpoint(
         assert run.error is None
 
         events = await ExecutionEventRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
         assert [event.type for event in events] == ["run.completed"]
         assert events[0].payload["output"] == "hello"
 
         # 5.7：只保存可定位的 checkpoint 引用
         ref = await CheckpointRepository().by_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
         assert ref is not None
         assert ref.thread_id == str(run_id)
         assert ref.checkpoint_id
 
     # checkpoint_ref 只保留定位信息，不复制 LangGraph 内部结构
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         rows = await session.execute(
             text(
                 "select column_name from information_schema.columns "
@@ -206,7 +206,6 @@ async def test_invoke_success_records_run_events_and_checkpoint(
         )
     assert {row[0] for row in rows} == {
         "id",
-        "tenant_id",
         "run_id",
         "thread_id",
         "checkpoint_id",
@@ -215,7 +214,7 @@ async def test_invoke_success_records_run_events_and_checkpoint(
 
 
 async def test_invoke_without_release_returns_404(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     model = await create_model(api_client, admin_headers)
@@ -236,11 +235,11 @@ async def test_invoke_without_release_returns_404(
     )
     assert response.status_code == 404, response.text
     assert response.json()["error"]["code"] == "NOT_FOUND"
-    assert await _count_runs(tenant_env.tenant_id) == 0
+    assert await _count_runs() == 0
 
 
 async def test_invoke_without_permission_returns_403_and_creates_no_run(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -259,11 +258,11 @@ async def test_invoke_without_permission_returns_403_and_creates_no_run(
     )
     assert response.status_code == 403, response.text
     assert response.json()["error"]["code"] == "FORBIDDEN"
-    assert await _count_runs(tenant_env.tenant_id) == 0
+    assert await _count_runs() == 0
 
 
 async def test_invoke_validation_error_creates_no_run(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     prompt = await _create_prompt_with_required_variable(api_client, admin_headers)
@@ -286,11 +285,11 @@ async def test_invoke_validation_error_creates_no_run(
     )
     assert wrong_type.status_code == 422, wrong_type.text
     assert wrong_type.json()["error"]["details"][0]["field"] == "variables.question"
-    assert await _count_runs(tenant_env.tenant_id) == 0
+    assert await _count_runs() == 0
 
 
 async def test_invoke_over_sync_limit_asks_for_async(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -304,11 +303,11 @@ async def test_invoke_over_sync_limit_asks_for_async(
     error = response.json()["error"]
     assert error["code"] == "SYNC_TIMEOUT_EXCEEDED"
     assert error["details"][0]["code"] == "ASYNC_REQUIRED"
-    assert await _count_runs(tenant_env.tenant_id) == 0
+    assert await _count_runs() == 0
 
 
 async def test_model_error_is_classified_in_run_record(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, FailingModel())
     agent, _, release = await _published_agent(api_client, admin_headers)
@@ -324,22 +323,22 @@ async def test_model_error_is_classified_in_run_record(
     assert body["error"]["code"] == RunErrorCode.MODEL_ERROR.value
     assert body["error"]["details"]["model_error_code"] == ModelErrorCode.UPSTREAM.value
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
         assert run is not None
         assert run.status == RunStatus.FAILED
         assert run.agent_release_id == uuid.UUID(release["release_id"])
         assert run.error["code"] == RunErrorCode.MODEL_ERROR.value
         events = await ExecutionEventRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run.id
+            session, run_id=run.id
         )
         assert [event.type for event in events] == ["run.failed"]
 
 
 async def test_budget_exceeded_is_classified_in_run_record(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(input_tokens=10, output_tokens=10))
     agent, _, _ = await _published_agent(
@@ -356,9 +355,9 @@ async def test_budget_exceeded_is_classified_in_run_record(
     assert body["status"] == "FAILED"
     assert body["error"]["code"] == RunErrorCode.BUDGET_EXCEEDED.value
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
         assert run is not None
         assert run.error["code"] == RunErrorCode.BUDGET_EXCEEDED.value
@@ -366,7 +365,7 @@ async def test_budget_exceeded_is_classified_in_run_record(
 
 
 async def test_api_key_caller_is_recorded_as_api_key(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="from-key"))
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -386,10 +385,9 @@ async def test_api_key_caller_is_recorded_as_api_key(
     assert response.status_code == 200, response.text
     assert response.json()["output"] == "from-key"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=uuid.UUID(response.json()["run_id"]),
         )
         assert run is not None
@@ -397,7 +395,7 @@ async def test_api_key_caller_is_recorded_as_api_key(
 
 
 async def test_timeout_is_classified_in_run_record(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, SlowModel())
     agent, _, _ = await _published_agent(
@@ -414,9 +412,9 @@ async def test_timeout_is_classified_in_run_record(
     assert body["status"] == "FAILED"
     assert body["error"]["code"] == RunErrorCode.TIMEOUT.value
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
         assert run is not None
         assert run.error["code"] == RunErrorCode.TIMEOUT.value
@@ -424,7 +422,7 @@ async def test_timeout_is_classified_in_run_record(
 
 
 async def test_model_unavailable_is_recorded_as_failed_run(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     async def broken_factory(actor, snapshot, timeout_s):
         raise ResourceUnavailableError("model is no longer available")
@@ -443,9 +441,9 @@ async def test_model_unavailable_is_recorded_as_failed_run(
     assert body["error"]["code"] == RunErrorCode.MODEL_ERROR.value
     assert body["error"]["details"]["reason"] == "model_unavailable"
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
         assert run is not None
         assert run.status == RunStatus.FAILED
@@ -453,7 +451,7 @@ async def test_model_unavailable_is_recorded_as_failed_run(
 
 
 async def test_unbound_tool_call_is_classified_as_tool_error(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, UnboundToolModel())
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -468,9 +466,9 @@ async def test_unbound_tool_call_is_classified_as_tool_error(
     assert body["status"] == "FAILED"
     assert body["error"]["code"] == RunErrorCode.TOOL_ERROR.value
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
-            session, tenant_id=tenant_env.tenant_id, run_id=uuid.UUID(body["run_id"])
+            session, run_id=uuid.UUID(body["run_id"])
         )
         assert run is not None
         assert run.error["code"] == RunErrorCode.TOOL_ERROR.value

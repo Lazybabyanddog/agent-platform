@@ -188,27 +188,27 @@ def _build_spec(
 class McpServerService:
     async def create(self, *, actor: ActorContext, payload: dict[str, Any]) -> McpServerView:
         normalized = validate_server_spec(await self._with_resolved_auth(actor, payload))
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = McpServerRepository()
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=normalized["code"]):
+            if await repo.by_code(session, code=normalized["code"]):
                 raise ConflictError(
                     f"mcp server code {normalized['code']!r} already exists",
                     details=[{"field": "code", "reason": "already exists"}],
                 )
             server = await repo.create(
-                session, tenant_id=actor.tenant_id, created_by=actor.actor_id, **normalized
+                session, created_by=actor.actor_id, **normalized
             )
             return _to_view(server)
 
     async def list(self, *, actor: ActorContext) -> list[McpServerView]:
-        async with session_scope(actor.tenant_id) as session:
-            servers = await McpServerRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            servers = await McpServerRepository().list(session)
             server_ids = [server.id for server in servers]
             probes = await McpServerProbeRepository().latest_by_server(
-                session, tenant_id=actor.tenant_id, server_ids=server_ids
+                session, server_ids=server_ids
             )
             counts = await ToolRepository().count_by_mcp_server(
-                session, tenant_id=actor.tenant_id, server_ids=server_ids
+                session, server_ids=server_ids
             )
             return [
                 _to_view(
@@ -220,13 +220,13 @@ class McpServerService:
             ]
 
     async def get(self, *, actor: ActorContext, server_id: uuid.UUID) -> McpServerView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
             latest = await McpServerProbeRepository().latest_for_server(
-                session, tenant_id=actor.tenant_id, server_id=server_id
+                session, server_id=server_id
             )
             counts = await ToolRepository().count_by_mcp_server(
-                session, tenant_id=actor.tenant_id, server_ids=[server.id]
+                session, server_ids=[server.id]
             )
             return _to_view(server, latest_probe=latest, tool_count=counts.get(server.id, 0))
 
@@ -234,7 +234,7 @@ class McpServerService:
         self, *, actor: ActorContext, server_id: uuid.UUID, changes: dict[str, Any]
     ) -> McpServerView:
         """部分更新：未出现的字段保持不变，出现的字段按完整规则重新校验。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = McpServerRepository()
             server = await self._require(session, actor=actor, server_id=server_id)
 
@@ -251,7 +251,7 @@ class McpServerService:
             normalized = validate_server_spec(await self._with_resolved_auth(actor, merged))
 
             if normalized["code"] != server.code and await repo.by_code(
-                session, tenant_id=actor.tenant_id, code=normalized["code"]
+                session, code=normalized["code"]
             ):
                 raise ConflictError(
                     f"mcp server code {normalized['code']!r} already exists",
@@ -264,16 +264,16 @@ class McpServerService:
             await session.flush()
 
             latest = await McpServerProbeRepository().latest_for_server(
-                session, tenant_id=actor.tenant_id, server_id=server_id
+                session, server_id=server_id
             )
             counts = await ToolRepository().count_by_mcp_server(
-                session, tenant_id=actor.tenant_id, server_ids=[server.id]
+                session, server_ids=[server.id]
             )
             return _to_view(server, latest_probe=latest, tool_count=counts.get(server.id, 0))
 
     async def delete(self, *, actor: ActorContext, server_id: uuid.UUID) -> None:
         """墓碑：编码立即释放，探活记录保留，已导入工具不受影响。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
             await McpServerRepository().soft_delete(
                 session, server=server, now=datetime.now(UTC)
@@ -281,17 +281,16 @@ class McpServerService:
 
     async def probe(self, *, actor: ActorContext, server_id: uuid.UUID) -> McpServerProbeView:
         """连远端取清单并留一条只追加的结论；失败不改接入点状态，也不建工具。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
             endpoint = _endpoint_of(server)
 
         # 远端调用在数据库事务之外完成：不让网络耗时占住连接
         result = await mcp_probe_service.probe(actor=actor, spec=endpoint)
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             record = await McpServerProbeRepository().append(
                 session,
-                tenant_id=actor.tenant_id,
                 server_id=server_id,
                 verdict=result.verdict,
                 latency_ms=result.latency_ms,
@@ -327,7 +326,7 @@ class McpServerService:
                 "tools", f"at most {MAX_IMPORT_TOOLS} tools per import"
             )
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
             endpoint = _endpoint_of(server)
             server_name = server.name
@@ -346,9 +345,9 @@ class McpServerService:
 
         remote = {descriptor.name: descriptor for descriptor in result.tools}
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             existing = await ToolRepository().existing_codes(
-                session, tenant_id=actor.tenant_id, codes=[item["code"] for item in tools]
+                session, codes=[item["code"] for item in tools]
             )
 
             # 先按请求顺序定下每条的去向，再逐条落库，结果与提交顺序一致。
@@ -405,7 +404,6 @@ class McpServerService:
                     async with session.begin_nested():
                         tool = await repo.create(
                             session,
-                            tenant_id=actor.tenant_id,
                             code=entry["code"],
                             name=_truncate(descriptor.name, _MAX_TOOL_NAME_LENGTH)
                             or entry["code"],
@@ -415,7 +413,6 @@ class McpServerService:
                         )
                         await version_repo.create(
                             session,
-                            tenant_id=actor.tenant_id,
                             tool_id=tool.id,
                             version_no=1,
                             spec=spec,
@@ -447,15 +444,15 @@ class McpServerService:
 
     async def tools(self, *, actor: ActorContext, server_id: uuid.UUID) -> list[McpServerToolView]:
         """接入点详情：列出由它导入的工具，并标出地址漂移（只提示，不改版本）。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
             tools = await ToolRepository().list_by_mcp_server(
-                session, tenant_id=actor.tenant_id, server_id=server_id
+                session, server_id=server_id
             )
             versions = await ToolVersionRepository().latest_for_tools(
                 session, tool_ids=[tool.id for tool in tools]
             )
-            grants = await ToolGrantRepository().list(session, tenant_id=actor.tenant_id)
+            grants = await ToolGrantRepository().list(session)
             granted_ids = {grant.tool_id for grant in grants}
 
             views: list[McpServerToolView] = []
@@ -487,14 +484,14 @@ class McpServerService:
         if (auth.get("type") or "none") == "none":
             return payload
         return await normalize_auth_reference(
-            tenant_id=actor.tenant_id, spec=payload, field="auth.secret_code"
+            spec=payload, field="auth.secret_code"
         )
 
     async def _require(
         self, session: AsyncSession, *, actor: ActorContext, server_id: uuid.UUID
     ) -> McpServer:
         server = await McpServerRepository().by_id(
-            session, tenant_id=actor.tenant_id, server_id=server_id
+            session, server_id=server_id
         )
         if server is None:
             raise NotFoundError("mcp server not found")

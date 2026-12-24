@@ -6,9 +6,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from agent_platform.contexts.agent.domain.enums import AgentStatus, AgentType, Environment
+from agent_platform.contexts.agent.domain.avatar import normalize_avatar_key
+
+from agent_platform.contexts.agent.domain.enums import (
+    AgentStatus,
+    AgentType,
+    Environment,
+    ListingSubjectType,
+)
 from agent_platform.contexts.platform.api.schemas import Page
 
 
@@ -72,7 +79,7 @@ class AgentCopyRequest(BaseModel):
         min_length=1,
         max_length=64,
         pattern=r"^[A-Za-z0-9_.-]+$",
-        description="新 Agent 编码，必须在本租户内唯一",
+        description="新 Agent 编码，必须全局唯一",
     )
     name: str | None = Field(default=None, max_length=160, description="缺省为「来源名称 (copy)」")
 
@@ -86,6 +93,32 @@ class AgentEnvironmentState(BaseModel):
     released_at: datetime
 
 
+class AgentListingState(BaseModel):
+    """广场上架状态，与 AgentStatus 运行状态正交。"""
+
+    listed: bool = False
+    listed_at: datetime | None = None
+
+
+class AgentAvatarRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    avatar_key: str | None = Field(
+        description="内置头像键；null 清除头像。仅替换展示资料，不生成版本或触发发布。",
+        json_schema_extra={
+            "oneOf": [
+                {"type": "string", "enum": ["spark", "assistant", "guide", "compass", "insight", "support", "code", "tools", "data", "document", "translate", "idea"]},
+                {"type": "null"},
+            ]
+        },
+    )
+
+    @field_validator("avatar_key")
+    @classmethod
+    def validate_avatar(cls, value: str | None) -> str | None:
+        return normalize_avatar_key(value)
+
+
 class AgentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -93,6 +126,7 @@ class AgentResponse(BaseModel):
     code: str
     name: str
     description: str | None
+    avatar_key: str | None = None
     type: str
     status: AgentStatus
     owner_id: uuid.UUID | None
@@ -103,9 +137,58 @@ class AgentResponse(BaseModel):
         default_factory=dict,
         description="按 DEV/TEST/PROD 固定键给出当前生效版本，未发布为 null",
     )
+    listing: AgentListingState = Field(
+        default_factory=AgentListingState,
+        description="广场上架状态：listed 与 listed_at；从未上架为 listed=false",
+    )
 
 
 class AgentListResponse(Page[AgentResponse]):
+    page: int
+    page_size: int
+
+
+class AgentListingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    listed: bool = Field(description="true 上架到 Agent 广场；false 下架。上架要求 PROD 已发布")
+
+
+class ListingSubject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: ListingSubjectType = Field(description="主体类型：USER / ROLE / DEPARTMENT")
+    id: uuid.UUID = Field(description="用户 id、角色 id 或部门 id")
+
+
+class AgentListingAccessRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subjects: list[ListingSubject] = Field(
+        default_factory=list,
+        description="可见范围主体列表；空列表表示默认对所有具备 agent:read 的成员可见",
+    )
+
+
+class AgentListingAccessResponse(BaseModel):
+    subjects: list[ListingSubject]
+
+
+class PlazaAgentItem(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str | None
+    avatar_key: str | None = None
+    tags: list[str]
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+    prod_version_no: int
+    prod_released_at: datetime
+    listed_at: datetime | None
+
+
+class PlazaAgentListResponse(Page[PlazaAgentItem]):
     page: int
     page_size: int
 

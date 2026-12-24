@@ -10,7 +10,8 @@ from __future__ import annotations
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role, tenant_policies
+from _legacy_rls import grant_app_role, tenant_policies
+from _legacy_schema_ddl import LEGACY_SCHEMA_DDL
 
 revision = "0002_catalog"
 down_revision = "0001_platform"
@@ -18,6 +19,9 @@ branch_labels = None
 depends_on = None
 
 SCHEMA = "catalog"
+
+# 旧版 catalog 表（租户结构）的最小建表语句：当前模型已无 tenant_id 列，
+# 全新库重放到此处时需先建出旧结构，再由 0023 丢弃重建。
 
 TABLES = [
     "model_provider",
@@ -41,8 +45,8 @@ TENANT_TABLES = [
 
 def upgrade() -> None:
     op.execute(f"create schema if not exists {SCHEMA}")
-    bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.{name}"] for name in TABLES])
+    for ddl in LEGACY_SCHEMA_DDL[SCHEMA]:
+        op.execute(ddl)
 
     for statement in grant_app_role(SCHEMA):
         op.execute(statement)

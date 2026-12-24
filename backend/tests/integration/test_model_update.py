@@ -10,19 +10,19 @@ import httpx
 import pytest
 from sqlalchemy import text
 
-from agent_platform.shared.db import system_session_scope
-from tests.integration.conftest import TenantEnv
+from agent_platform.shared.db import session_scope
+from tests.integration.conftest import OrgEnv
 
 
-async def _latest_audit(tenant_id: uuid.UUID, action: str) -> dict[str, Any]:
-    async with system_session_scope() as session:
+async def _latest_audit(action: str) -> dict[str, Any]:
+    async with session_scope() as session:
         detail = await session.scalar(
             text(
                 "select detail from platform.audit_log "
-                "where tenant_id = :tid and action = :action "
+                "where action = :action "
                 "order by created_at desc limit 1"
             ),
-            {"tid": tenant_id, "action": action},
+            {"action": action},
         )
     assert detail is not None, f"no audit entry for {action}"
     return detail
@@ -96,7 +96,7 @@ async def _create_model(
 
 
 async def test_provider_update_saves_fields_and_writes_audit(
-    api_client: httpx.AsyncClient, admin_headers: dict[str, str], tenant_env: TenantEnv
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str], org_env: OrgEnv
 ) -> None:
     provider = await _create_provider(api_client, admin_headers, region="cn-north")
     assert provider["region"] == "cn-north"
@@ -115,13 +115,13 @@ async def test_provider_update_saves_fields_and_writes_audit(
     listed = await api_client.get("/api/v1/model-providers", headers=admin_headers)
     assert any(item["id"] == provider["id"] and item["name"] == "renamed" for item in listed.json())
 
-    detail = await _latest_audit(tenant_env.tenant_id, "provider.update")
+    detail = await _latest_audit("provider.update")
     assert detail["changes"]["name"] == {"old": "provider", "new": "renamed"}
     assert detail["changes"]["region"] == {"old": "cn-north", "new": "cn-south"}
 
 
 async def test_provider_base_url_change_declares_impact(
-    api_client: httpx.AsyncClient, admin_headers: dict[str, str], tenant_env: TenantEnv
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str], org_env: OrgEnv
 ) -> None:
     provider = await _create_provider(api_client, admin_headers)
 
@@ -135,7 +135,7 @@ async def test_provider_base_url_change_declares_impact(
     assert body["base_url"] == "https://upstream2.example/v1"
     assert body["impact_notice"] and "已发布" in body["impact_notice"]
 
-    detail = await _latest_audit(tenant_env.tenant_id, "provider.update")
+    detail = await _latest_audit("provider.update")
     assert detail["changes"]["base_url"] == {
         "old": "https://upstream.example/v1",
         "new": "https://upstream2.example/v1",
@@ -143,7 +143,7 @@ async def test_provider_base_url_change_declares_impact(
 
 
 async def test_provider_secret_update_audit_has_no_plaintext(
-    api_client: httpx.AsyncClient, admin_headers: dict[str, str], tenant_env: TenantEnv
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str], org_env: OrgEnv
 ) -> None:
     plaintext = f"sk-live-{uuid.uuid4().hex[:8]}"
     secret = await api_client.post(
@@ -170,7 +170,7 @@ async def test_provider_secret_update_audit_has_no_plaintext(
     assert body["impact_notice"] is not None
     assert plaintext not in response.text
 
-    detail = await _latest_audit(tenant_env.tenant_id, "provider.update")
+    detail = await _latest_audit("provider.update")
     assert detail["changes"]["secret_ref_id"] == {"old": None, "new": secret.json()["id"]}
     assert plaintext not in json.dumps(detail)
 
@@ -248,7 +248,7 @@ async def test_disabled_provider_rejects_new_model(
 
 
 async def test_model_update_saves_fields_and_writes_audit(
-    api_client: httpx.AsyncClient, admin_headers: dict[str, str], tenant_env: TenantEnv
+    api_client: httpx.AsyncClient, admin_headers: dict[str, str], org_env: OrgEnv
 ) -> None:
     provider = await _create_provider(api_client, admin_headers)
     model = await _create_model(api_client, admin_headers, provider["id"])
@@ -273,7 +273,7 @@ async def test_model_update_saves_fields_and_writes_audit(
     assert body["code"] == model["code"]
     assert body["provider_id"] == provider["id"]
 
-    detail = await _latest_audit(tenant_env.tenant_id, "model.update")
+    detail = await _latest_audit("model.update")
     assert detail["changes"]["model_name"] == {"old": "gpt-4o-mini", "new": "gpt-4o"}
     template_diff = detail["changes"]["param_template"]
     assert template_diff["keys_added"] == ["top_p"]

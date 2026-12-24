@@ -51,7 +51,7 @@ from agent_platform.contexts.platform.application.authorization_service import A
 from agent_platform.contexts.platform.domain.permissions import Permission
 from agent_platform.settings import get_settings
 from agent_platform.shared.context import ActorContext
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.hashing import config_hash as compute_config_hash
 
 router = APIRouter()
@@ -170,8 +170,8 @@ async def preview_agent(
     response_model=SessionPageResponse,
     tags=["runs"],
     description=(
-        "按 Agent 列出会话及其绑定版本（只含当前租户），按最近活动倒序分页。"
-        "默认只返回本人创建的会话（`mine_only=true`），未记录创建者的存量会话在同租户内可见；"
+        "按 Agent 列出会话及其绑定版本，按最近活动倒序分页。"
+        "默认只返回本人创建的会话（`mine_only=true`），传 `mine_only=false` 时可见未记录创建者的存量会话；"
         "过期会话默认仍返回并标记 `expired=true`。"
     ),
 )
@@ -188,10 +188,9 @@ async def list_sessions(
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> SessionPageResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
-    async with session_scope(actor.tenant_id) as session:
+    async with session_scope() as session:
         rows, total = await ExecutionSessionRepository().list_for_agent(
             session,
-            tenant_id=actor.tenant_id,
             agent_id=agent_id,
             kind=kind,
             env=env,
@@ -333,9 +332,9 @@ async def get_run(run_id: uuid.UUID, actor: CurrentActor) -> RunResponse:
     run = await invocation_service.get_run(actor=actor, run_id=run_id)
     output: str | None = None
     if run.status == RunStatus.SUCCESS:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             output = await ExecutionEventRepository().completed_output(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
     return RunResponse(
         run_id=run.id,
@@ -411,11 +410,11 @@ async def resume_run(
     "/workers",
     response_model=WorkerListResponse,
     tags=["workers"],
-    description="Worker 池实例清单与负载汇总（平台级资源，仅平台管理员可读）。",
+    description="Worker 池实例清单与负载汇总（平台级资源，需 worker:manage 权限）。",
 )
 async def list_workers(actor: CurrentActor) -> WorkerListResponse:
-    await authorization.require_platform_admin(actor)
-    async with system_session_scope() as session:
+    await authorization.require_permission(actor, Permission.WORKER_MANAGE)
+    async with session_scope() as session:
         rows = await WorkerInstanceRepository().list_all(session)
 
     instances = [

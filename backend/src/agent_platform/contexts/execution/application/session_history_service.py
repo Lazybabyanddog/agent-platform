@@ -263,20 +263,19 @@ class SessionHistoryService:
         turns_limit: int | None = None,
     ) -> SessionHistory:
         limit, clamped = _clamp(turns_limit)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             row = await self._sessions.by_id(
-                session, tenant_id=actor.tenant_id, session_id=session_id
+                session, session_id=session_id
             )
             # 他人会话与不存在会话同响应，避免探测存在性
             if row is None or (row.created_by is not None and row.created_by != actor.actor_id):
                 raise NotFoundError("session not found")
             runs = await self._runs.list_for_session(
                 session,
-                tenant_id=actor.tenant_id,
                 execution_session_id=row.id,
             )
             tools = await self._tools.list_for_runs(
-                session, tenant_id=actor.tenant_id, run_ids=[run.id for run in runs]
+                session, run_ids=[run.id for run in runs]
             )
 
         messages = await self._load_messages(row)

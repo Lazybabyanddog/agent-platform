@@ -315,7 +315,7 @@ async function submit(): Promise<void> {
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.code === 'CONFLICT') {
-        codeError.value = '该编码在本租户已存在，请换一个'
+        codeError.value = '该编码已存在，请换一个'
         return
       }
       if (err.code === 'VALIDATION_FAILED') {

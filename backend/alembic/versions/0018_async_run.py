@@ -13,7 +13,8 @@ from __future__ import annotations
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role
+from _legacy_rls import grant_app_role
+from _legacy_schema_ddl import create_legacy_tables
 
 revision = "0018_async_run"
 down_revision = "0017_mcp_server_registry"
@@ -48,7 +49,7 @@ def upgrade() -> None:
     )
 
     bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.worker_instance"]])
+    create_legacy_tables(op, SCHEMA, ["worker_instance"])
     for statement in grant_app_role(SCHEMA):
         op.execute(statement)
 

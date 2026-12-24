@@ -1,7 +1,7 @@
 """日志管道：structlog 渲染 + 标准库桥接。
 
 字段契约固定为 ``timestamp`` / ``level`` / ``event`` / ``service`` / ``environment``
-以及 ``trace_id`` / ``request_id`` / ``tenant_id`` / ``run_id``；后四个没有上下文时
+以及 ``trace_id`` / ``request_id`` / ``actor_id`` / ``run_id``；后四个没有上下文时
 显式输出 ``None``，保证下游按字段过滤时不会漏掉记录。
 
 输出始终包含 stdout；配置了 ``LOG_DIR`` 时再按 ``<service>.log`` 落盘并按大小轮转
@@ -21,7 +21,7 @@ import structlog
 
 from agent_platform.settings import Settings
 
-CONTEXT_FIELDS = ("trace_id", "request_id", "tenant_id", "run_id")
+CONTEXT_FIELDS = ("trace_id", "request_id", "actor_id", "run_id")
 CONTRACT_FIELDS = ("timestamp", "level", "event", "service", "environment", *CONTEXT_FIELDS)
 
 # (level, json, log_dir, service) —— 值未变则不重复配置

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Worker 管理：平台级跨租户资源，仅平台管理员可见（前端按角色隐藏入口，服务端同样校验角色）。
+ * Worker 管理：平台级资源，仅拥有 worker:manage 权限点的账号可见（前端隐藏入口，服务端同样校验权限点）。
  *
  * 心跳与离线判定同源：超过 `stale_after_s` 未上报即视为失联。页面可见时按固定间隔刷新，
  * 切到后台则暂停，回到前台立即补一次，避免后台标签页制造无意义查询。
@@ -145,7 +145,7 @@ onUnmounted(() => {
     <div class="page-head">
       <div>
         <h2 class="page-title">Worker 管理</h2>
-        <p class="page-hint">平台级资源，所有租户共享；仅平台管理员可见。</p>
+        <p class="page-hint">平台级资源，所有用户共享；需 `worker:manage` 权限点可见。</p>
       </div>
       <div class="head-actions">
         <span class="hint">

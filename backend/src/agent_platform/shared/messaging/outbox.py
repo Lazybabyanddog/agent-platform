@@ -24,7 +24,6 @@ MAX_BACKOFF_S = 300
 async def record_event(
     session: AsyncSession,
     *,
-    tenant_id: uuid.UUID,
     event_type: str,
     payload: dict[str, Any],
     trace_id: str | None = None,
@@ -35,13 +34,11 @@ async def record_event(
     envelope = EventEnvelope(
         event_id=event_id or new_id(),
         event_type=event_type,
-        tenant_id=tenant_id,
         occurred_at=utcnow(),
         payload=payload,
         trace_id=trace_id,
     )
     event = OutboxEvent(
-        tenant_id=tenant_id,
         event_type=event_type,
         payload=envelope.to_dict(),
         status=OutboxStatus.PENDING,

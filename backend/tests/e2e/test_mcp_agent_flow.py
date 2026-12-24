@@ -17,7 +17,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.mcp_server import local_mcp_server
 
 PROD = "PROD"
@@ -62,7 +62,7 @@ async def _publish(
 
 async def test_mcp_tool_call_composes_trace_with_llm_span(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

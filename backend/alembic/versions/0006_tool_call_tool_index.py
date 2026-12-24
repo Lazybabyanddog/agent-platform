@@ -19,11 +19,9 @@ INDEX_NAME = "ix_tool_call_tenant_tool_started"
 
 
 def upgrade() -> None:
-    op.create_index(
-        INDEX_NAME,
-        "tool_call",
-        ["tenant_id", "tool_id", "started_at"],
-        schema=SCHEMA,
+    op.execute(
+        f"create index if not exists {INDEX_NAME} "
+        f"on {SCHEMA}.tool_call (tenant_id, tool_id, started_at)"
     )
 
 

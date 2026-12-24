@@ -22,7 +22,7 @@ from agent_platform.contexts.platform.application.secret_service import secret_s
 from agent_platform.contexts.platform.domain.enums import SecretCategory
 from agent_platform.shared.context import ActorContext
 from agent_platform.shared.errors import ResourceUnavailableError, ValidationFailedError
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 MCP_SPEC: dict[str, Any] = {
     "transport": "streamable_http",
@@ -58,9 +58,9 @@ class FakeMcpSession:
         return self.result
 
 
-async def _actor(tenant_env: TenantEnv) -> ActorContext:
+async def _actor(org_env: OrgEnv) -> ActorContext:
     return await auth_service.build_actor(
-        tenant_id=tenant_env.tenant_id, user_id=tenant_env.user_id
+        user_id=org_env.user_id
     )
 
 
@@ -86,9 +86,9 @@ async def _granted_tool(
 
 
 async def test_successful_mcp_call_passes_contract_and_records_digests(
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
 ) -> None:
-    actor = await _actor(tenant_env)
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": 3}, remote_tool_name="search_documents")
     )
@@ -110,8 +110,8 @@ async def test_successful_mcp_call_passes_contract_and_records_digests(
     assert call["timeout_s"] == 5.0
 
 
-async def test_remote_is_error_is_reported_as_tool_mcp_error(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_remote_is_error_is_reported_as_tool_mcp_error(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(
             output=None,
@@ -132,8 +132,8 @@ async def test_remote_is_error_is_reported_as_tool_mcp_error(tenant_env: TenantE
     assert len(fields["mcp.remote_error"]) <= MCP_ERROR_SUMMARY_LIMIT + 3
 
 
-async def test_connection_failure_is_reported_as_tool_mcp_error(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_connection_failure_is_reported_as_tool_mcp_error(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(error=ConnectionRefusedError("dial tcp 10.0.0.1:443 refused"))
     service, version_id = await _granted_tool(actor, spec=MCP_SPEC, session=session)
 
@@ -144,8 +144,8 @@ async def test_connection_failure_is_reported_as_tool_mcp_error(tenant_env: Tena
     assert "refused" not in excinfo.value.message
 
 
-async def test_timeout_is_reported_as_tool_timeout(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_timeout_is_reported_as_tool_timeout(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(error=TimeoutError())
     service, version_id = await _granted_tool(actor, spec=MCP_SPEC, session=session)
 
@@ -155,8 +155,8 @@ async def test_timeout_is_reported_as_tool_timeout(tenant_env: TenantEnv) -> Non
     assert excinfo.value.http_status == 504
 
 
-async def test_output_schema_violation_is_reported(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_output_schema_violation_is_reported(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": "three"}, remote_tool_name="search_documents")
     )
@@ -168,8 +168,8 @@ async def test_output_schema_violation_is_reported(tenant_env: TenantEnv) -> Non
     assert excinfo.value.code == "TOOL_OUTPUT_INVALID"
 
 
-async def test_invalid_arguments_never_reach_remote_server(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_invalid_arguments_never_reach_remote_server(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": 0}, remote_tool_name="search_documents")
     )
@@ -182,8 +182,8 @@ async def test_invalid_arguments_never_reach_remote_server(tenant_env: TenantEnv
     assert excinfo.value.details[0]["field"].startswith("arguments")
 
 
-async def test_secret_is_injected_into_mcp_headers(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_secret_is_injected_into_mcp_headers(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     secret = await secret_service.create(
         actor=actor,
         code=f"mcp-{uuid.uuid4().hex[:6]}",
@@ -209,8 +209,8 @@ async def test_secret_is_injected_into_mcp_headers(tenant_env: TenantEnv) -> Non
     assert session.calls[0]["headers"] == {"X-Trace": "on", "Authorization": "Bearer mcp-token"}
 
 
-async def test_ungranted_mcp_tool_is_blocked(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_ungranted_mcp_tool_is_blocked(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": 0}, remote_tool_name="search_documents")
     )
@@ -230,8 +230,8 @@ async def test_ungranted_mcp_tool_is_blocked(tenant_env: TenantEnv) -> None:
     assert session.calls == []
 
 
-async def test_high_risk_mcp_tool_requires_approval(tenant_env: TenantEnv) -> None:
-    actor = await _actor(tenant_env)
+async def test_high_risk_mcp_tool_requires_approval(org_env: OrgEnv) -> None:
+    actor = await _actor(org_env)
     session = FakeMcpSession(
         result=McpCallResult(output={"hits": 1}, remote_tool_name="search_documents")
     )

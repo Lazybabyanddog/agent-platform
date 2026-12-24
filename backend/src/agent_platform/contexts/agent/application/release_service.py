@@ -71,26 +71,25 @@ class AgentReleaseService:
         env: Environment,
         note: str | None = None,
     ) -> tuple[AgentRelease, AgentVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             agent = await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
             if agent.status == AgentStatus.ARCHIVED:
                 raise ConflictError("agent is archived", code="AGENT_ARCHIVED")
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=agent_version_id
+                session, version_id=agent_version_id
             )
             if version is None or version.agent_id != agent_id:
                 raise NotFoundError("agent version not found")
 
             problems = await self.reference_problems(
-                session, tenant_id=actor.tenant_id, snapshot=version.snapshot
+                session, snapshot=version.snapshot
             )
             if problems:
                 await audit_service.record_detached(
-                    tenant_id=actor.tenant_id,
                     action=AGENT_RELEASE_PUBLISHED,
                     resource_type="agent",
                     resource_id=agent_id,
@@ -108,7 +107,6 @@ class AgentReleaseService:
 
             release = await ReleaseRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 agent_version_id=agent_version_id,
                 env=env,
@@ -118,7 +116,6 @@ class AgentReleaseService:
             )
             await PointerRepository().upsert(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 release_id=release.id,
@@ -129,7 +126,6 @@ class AgentReleaseService:
                 agent.status = AgentStatus.ACTIVE
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action=AGENT_RELEASE_PUBLISHED,
                 resource_type="agent",
                 resource_id=agent_id,
@@ -145,7 +141,6 @@ class AgentReleaseService:
             )
             await record_event(
                 session,
-                tenant_id=actor.tenant_id,
                 event_type=AGENT_RELEASE_PUBLISHED,
                 payload={
                     "agent_id": str(agent_id),
@@ -166,34 +161,32 @@ class AgentReleaseService:
         env: Environment,
         release_id: uuid.UUID,
     ) -> tuple[AgentRelease, AgentVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             agent = await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
             if agent.status == AgentStatus.ARCHIVED:
                 raise ConflictError("agent is archived", code="AGENT_ARCHIVED")
             release = await ReleaseRepository().by_id(
-                session, tenant_id=actor.tenant_id, release_id=release_id
+                session, release_id=release_id
             )
             if release is None or release.agent_id != agent_id or release.env != env:
                 raise NotFoundError("release not found for this agent and environment")
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=release.agent_version_id
+                session, version_id=release.agent_version_id
             )
             if version is None:
                 raise NotFoundError("agent version not found")
             await PointerRepository().upsert(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 env=env,
                 release_id=release.id,
             )
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.release.rolled_back",
                 resource_type="agent",
                 resource_id=agent_id,
@@ -213,31 +206,31 @@ class AgentReleaseService:
         agent_id: uuid.UUID,
         env: Environment | None = None,
     ) -> list[tuple[AgentRelease, AgentVersion]]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await AgentRepository().by_id(
-                    session, tenant_id=actor.tenant_id, agent_id=agent_id
+                    session, agent_id=agent_id
                 )
                 is None
             ):
                 raise NotFoundError("agent not found")
             return await ReleaseRepository().list_with_version(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id, env=env
+                session, agent_id=agent_id, env=env
             )
 
     async def get_pointer(
         self, *, actor: ActorContext, agent_id: uuid.UUID, env: Environment
     ) -> PointerView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await AgentRepository().by_id(
-                    session, tenant_id=actor.tenant_id, agent_id=agent_id
+                    session, agent_id=agent_id
                 )
                 is None
             ):
                 raise NotFoundError("agent not found")
             found = await PointerRepository().get_with_release(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id, env=env
+                session, agent_id=agent_id, env=env
             )
             if found is None:
                 raise NotFoundError("release pointer not found")
@@ -257,7 +250,6 @@ class AgentReleaseService:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         snapshot: dict[str, Any],
         check_model_status: bool = True,
     ) -> list[dict[str, Any]]:
@@ -271,7 +263,7 @@ class AgentReleaseService:
         model_id = model_snapshot.get("model_id")
         model = (
             await ModelRepository().by_id(
-                session, tenant_id=tenant_id, model_id=uuid.UUID(str(model_id))
+                session, model_id=uuid.UUID(str(model_id))
             )
             if model_id
             else None
@@ -291,7 +283,7 @@ class AgentReleaseService:
         else:
             # 与生成版本时的校验一致：供应商停用会阻断发布，但已发布版本继续按原配置运行
             provider = await ProviderRepository().by_id(
-                session, tenant_id=tenant_id, provider_id=model.provider_id
+                session, provider_id=model.provider_id
             )
             if provider is None:
                 problems.append(
@@ -310,7 +302,7 @@ class AgentReleaseService:
         prompt_version_id = prompt_snapshot.get("prompt_version_id")
         prompt_version = (
             await PromptVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=uuid.UUID(str(prompt_version_id))
+                session, version_id=uuid.UUID(str(prompt_version_id))
             )
             if prompt_version_id
             else None
@@ -325,7 +317,7 @@ class AgentReleaseService:
             )
         else:
             prompt = await PromptRepository().by_id(
-                session, tenant_id=tenant_id, prompt_id=prompt_version.prompt_id
+                session, prompt_id=prompt_version.prompt_id
             )
             if prompt is None or prompt.status != PromptStatus.ACTIVE:
                 problems.append(
@@ -341,7 +333,7 @@ class AgentReleaseService:
             skill_code = skill.get("skill_code")
             version = (
                 await SkillVersionRepository().by_id(
-                    session, tenant_id=tenant_id, version_id=uuid.UUID(str(skill_version_id))
+                    session, version_id=uuid.UUID(str(skill_version_id))
                 )
                 if skill_version_id
                 else None
@@ -358,7 +350,6 @@ class AgentReleaseService:
                 continue
             resolved_skill = await SkillRepository().by_id(
                 session,
-                tenant_id=tenant_id,
                 skill_id=version.skill_id,
                 include_deleted=True,
             )
@@ -395,7 +386,7 @@ class AgentReleaseService:
                 continue
             if (
                 await SkillGrantRepository().get(
-                    session, tenant_id=tenant_id, skill_id=resolved_skill.id
+                    session, skill_id=resolved_skill.id
                 )
                 is None
             ):
@@ -418,7 +409,7 @@ class AgentReleaseService:
             )
             tool_version = (
                 await ToolVersionRepository().by_id(
-                    session, tenant_id=tenant_id, version_id=uuid.UUID(str(tool_version_id))
+                    session, version_id=uuid.UUID(str(tool_version_id))
                 )
                 if tool_version_id
                 else None
@@ -431,7 +422,6 @@ class AgentReleaseService:
             # 发布复检同样要区分"已删除"与"已停用/不存在"。
             resolved = await ToolRepository().by_id(
                 session,
-                tenant_id=tenant_id,
                 tool_id=tool_version.tool_id,
                 include_deleted=True,
             )
@@ -456,7 +446,7 @@ class AgentReleaseService:
                 continue
             if (
                 await ToolGrantRepository().get(
-                    session, tenant_id=tenant_id, tool_id=resolved.id
+                    session, tool_id=resolved.id
                 )
                 is None
             ):

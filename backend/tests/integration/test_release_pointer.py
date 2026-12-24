@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_agent_version,
@@ -16,7 +16,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 async def _publish(
@@ -42,7 +42,7 @@ async def _pointer(api_client, headers: dict[str, str], agent_id: str, env: str 
 
 
 async def test_publish_moves_pointer_and_keeps_release_history(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -102,7 +102,7 @@ async def test_publish_moves_pointer_and_keeps_release_history(
 
     # 发布记录同样不可修改
     with pytest.raises(DBAPIError):
-        async with session_scope(tenant_env.tenant_id) as session:
+        async with session_scope() as session:
             await session.execute(
                 text("update agent.agent_release set status = 'ROLLED_BACK' where id = :rid"),
                 {"rid": release_v1["release_id"]},
@@ -110,7 +110,7 @@ async def test_publish_moves_pointer_and_keeps_release_history(
 
 
 async def test_rollback_switches_pointer_without_rewriting_history(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -164,7 +164,7 @@ async def test_rollback_switches_pointer_without_rewriting_history(
 
 
 async def test_publish_rechecks_references_and_fails_closed(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     # 1) 模型被停用
     model = await create_model(api_client, admin_headers)
@@ -239,7 +239,7 @@ async def test_publish_rechecks_references_and_fails_closed(
         model_id=model_for_prompt["id"],
         prompt_version_id=prompt_for_archive["id"],
     )
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text("update catalog.prompt set status = 'ARCHIVED' where id = :pid"),
             {"pid": prompt_for_archive["prompt_id"]},
@@ -256,19 +256,18 @@ async def test_publish_rechecks_references_and_fails_closed(
     )
 
     # 失败发布不产生发布记录，但要留审计
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         failures = await session.scalar(
             text(
-                "select count(*) from platform.audit_log where tenant_id = :tid "
-                "and action = 'agent.release.published' and result = 'FAILURE'"
+                "select count(*) from platform.audit_log "
+                "where action = 'agent.release.published' and result = 'FAILURE'"
             ),
-            {"tid": tenant_env.tenant_id},
         )
     assert failures == 3
 
 
-async def test_release_of_other_tenant_is_invisible(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+async def test_release_of_missing_agent_returns_404(
+    api_client, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)

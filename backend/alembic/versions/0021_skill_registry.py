@@ -13,7 +13,8 @@ from __future__ import annotations
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role, tenant_policies
+from _legacy_rls import grant_app_role, tenant_policies
+from _legacy_schema_ddl import create_legacy_tables
 
 revision = "0021_skill_registry"
 down_revision = "0020_run_metric_bucket"
@@ -26,7 +27,7 @@ TABLES = ["skill", "skill_version", "skill_grant"]
 
 def upgrade() -> None:
     bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.{name}"] for name in TABLES])
+    create_legacy_tables(op, SCHEMA, TABLES)
 
     for statement in grant_app_role(SCHEMA):
         op.execute(statement)

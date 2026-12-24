@@ -34,7 +34,6 @@ def _service(handler: Any) -> ModelService:
 async def _probe(handler: Any, model_name: str = "gpt-4o-mini") -> Any:
     service = _service(handler)
     return await service._probe_upstream(
-        tenant_id=uuid.uuid4(),
         base_url="https://stub.local/v1",
         secret_ref_id=None,
         model_name=model_name,
@@ -120,7 +119,6 @@ async def test_observed_models_are_truncated() -> None:
 async def test_provider_level_probe_passes_with_list() -> None:
     service = _service(_model_missing)
     provider_result = await service._probe_upstream(
-        tenant_id=uuid.uuid4(),
         base_url="https://stub.local/v1",
         secret_ref_id=None,
         model_name=None,
@@ -146,7 +144,6 @@ async def test_probe_response_never_contains_credentials(
 ) -> None:
     async def fake_resolve(
         *,
-        tenant_id: uuid.UUID,
         use: Any = None,
         secret_id: uuid.UUID | None = None,
         code: str | None = None,
@@ -156,7 +153,6 @@ async def test_probe_response_never_contains_credentials(
     monkeypatch.setattr(service_module.secret_service, "resolve_for", fake_resolve)
     service = _service(handler)
     result = await service._probe_upstream(
-        tenant_id=uuid.uuid4(),
         base_url="https://stub.local/v1",
         secret_ref_id=uuid.uuid4(),
         model_name="gpt-4o-mini",

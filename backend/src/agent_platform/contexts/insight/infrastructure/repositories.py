@@ -25,15 +25,14 @@ _TERMINAL_RUN_STATUSES = (RunStatus.SUCCESS, RunStatus.FAILED, RunStatus.CANCELL
 
 def _run_conditions(
     *,
-    tenant_id: uuid.UUID,
     agent_id: uuid.UUID | None,
     start: datetime | None,
     end: datetime | None,
     kind: RunKind | None,
     include_preview: bool,
 ) -> list[Any]:
-    """运行指标共用的过滤条件：租户、Agent、窗口与运行种类。"""
-    conditions: list[Any] = [Run.tenant_id == tenant_id]
+    """运行指标共用的过滤条件：Agent、窗口与运行种类。"""
+    conditions: list[Any] = []
     if agent_id is not None:
         conditions.append(Run.agent_id == agent_id)
     if start is not None:
@@ -50,13 +49,12 @@ def _run_conditions(
 
 def _tool_call_conditions(
     *,
-    tenant_id: uuid.UUID,
     tool_id: uuid.UUID,
     tool_version_id: uuid.UUID | None,
     start: datetime | None,
     end: datetime | None,
 ) -> list[Any]:
-    conditions: list[Any] = [ToolCall.tenant_id == tenant_id, ToolCall.tool_id == tool_id]
+    conditions: list[Any] = [ToolCall.tool_id == tool_id]
     if tool_version_id is not None:
         conditions.append(ToolCall.tool_version_id == tool_version_id)
     if start is not None:
@@ -74,11 +72,11 @@ class LLMCallRepository:
         return call
 
     async def list_for_run(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> list[LLMCall]:
         result = await session.scalars(
             select(LLMCall)
-            .where(LLMCall.tenant_id == tenant_id, LLMCall.run_id == run_id)
+            .where(LLMCall.run_id == run_id)
             .order_by(LLMCall.started_at, LLMCall.span_id)
         )
         return list(result)
@@ -87,7 +85,6 @@ class LLMCallRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_ids: list[uuid.UUID],
     ) -> dict[uuid.UUID, tuple[int, int]]:
         """按运行聚合 Token，一次查询覆盖整页运行，避免逐行 N+1。"""
@@ -99,7 +96,7 @@ class LLMCallRepository:
                 func.coalesce(func.sum(LLMCall.input_tokens), 0),
                 func.coalesce(func.sum(LLMCall.output_tokens), 0),
             )
-            .where(LLMCall.tenant_id == tenant_id, LLMCall.run_id.in_(run_ids))
+            .where(LLMCall.run_id.in_(run_ids))
             .group_by(LLMCall.run_id)
         )
         return {row[0]: (int(row[1]), int(row[2])) for row in rows.all()}
@@ -113,24 +110,24 @@ class ToolCallRepository:
         return call
 
     async def list_for_run(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> list[ToolCall]:
         result = await session.scalars(
             select(ToolCall)
-            .where(ToolCall.tenant_id == tenant_id, ToolCall.run_id == run_id)
+            .where(ToolCall.run_id == run_id)
             .order_by(ToolCall.started_at, ToolCall.span_id)
         )
         return list(result)
 
     async def list_for_runs(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, run_ids: list[uuid.UUID]
     ) -> list[ToolCall]:
         """批量取多个运行的工具调用，供会话历史一次组装。"""
         if not run_ids:
             return []
         result = await session.scalars(
             select(ToolCall)
-            .where(ToolCall.tenant_id == tenant_id, ToolCall.run_id.in_(run_ids))
+            .where(ToolCall.run_id.in_(run_ids))
             .order_by(ToolCall.started_at, ToolCall.span_id)
         )
         return list(result)
@@ -139,7 +136,6 @@ class ToolCallRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         tool_version_id: uuid.UUID | None = None,
         start: datetime | None = None,
@@ -147,7 +143,6 @@ class ToolCallRepository:
         limit: int = 20,
     ) -> list[ToolCall]:
         conditions = _tool_call_conditions(
-            tenant_id=tenant_id,
             tool_id=tool_id,
             tool_version_id=tool_version_id,
             start=start,
@@ -165,14 +160,12 @@ class ToolCallRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         tool_version_id: uuid.UUID | None = None,
         start: datetime | None = None,
         end: datetime | None = None,
     ) -> dict[str, Any]:
         conditions = _tool_call_conditions(
-            tenant_id=tenant_id,
             tool_id=tool_id,
             tool_version_id=tool_version_id,
             start=start,
@@ -196,7 +189,6 @@ class ToolCallRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         tool_version_id: uuid.UUID | None = None,
         start: datetime | None = None,
@@ -204,7 +196,6 @@ class ToolCallRepository:
     ) -> list[tuple[str, int]]:
         conditions = [
             *_tool_call_conditions(
-                tenant_id=tenant_id,
                 tool_id=tool_id,
                 tool_version_id=tool_version_id,
                 start=start,
@@ -234,7 +225,6 @@ class NodeSpanRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         span_id: str,
         status: NodeSpanStatus,
         io_summary: dict[str, Any],
@@ -243,7 +233,7 @@ class NodeSpanRepository:
     ) -> None:
         await session.execute(
             update(NodeSpan)
-            .where(NodeSpan.tenant_id == tenant_id, NodeSpan.span_id == span_id)
+            .where(NodeSpan.span_id == span_id)
             .values(
                 status=status,
                 io_summary=io_summary,
@@ -253,11 +243,11 @@ class NodeSpanRepository:
         )
 
     async def list_for_run(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> list[NodeSpan]:
         result = await session.scalars(
             select(NodeSpan)
-            .where(NodeSpan.tenant_id == tenant_id, NodeSpan.run_id == run_id)
+            .where(NodeSpan.run_id == run_id)
             .order_by(NodeSpan.seq, NodeSpan.started_at)
         )
         return list(result)
@@ -274,7 +264,6 @@ class MetricsRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime | None,
         end: datetime | None,
@@ -282,7 +271,6 @@ class MetricsRepository:
         include_preview: bool = False,
     ) -> dict[str, Any]:
         conditions = _run_conditions(
-            tenant_id=tenant_id,
             agent_id=agent_id,
             start=start,
             end=end,
@@ -323,7 +311,6 @@ class MetricsRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime | None,
         end: datetime | None,
@@ -332,7 +319,6 @@ class MetricsRepository:
     ) -> dict[str, int]:
         """窗口内按运行状态计数；未出现的状态补 0，便于前端直接求和。"""
         conditions = _run_conditions(
-            tenant_id=tenant_id,
             agent_id=agent_id,
             start=start,
             end=end,
@@ -356,7 +342,6 @@ class MetricsRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime | None,
         end: datetime | None,
@@ -369,7 +354,6 @@ class MetricsRepository:
         其调用全部计入运行起始窗口，与运行统计保持同一批数据。
         """
         conditions = _run_conditions(
-            tenant_id=tenant_id,
             agent_id=agent_id,
             start=start,
             end=end,
@@ -384,7 +368,7 @@ class MetricsRepository:
             )
             .select_from(LLMCall)
             .join(Run, Run.id == LLMCall.run_id)
-            .where(LLMCall.tenant_id == tenant_id, *conditions)
+            .where(*conditions)
         )
         row = (await session.execute(statement)).one()
         return {
@@ -397,7 +381,6 @@ class MetricsRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime | None,
         end: datetime | None,
@@ -410,7 +393,6 @@ class MetricsRepository:
         只统计失败运行，等待人工输入的运行（status=WAITING）不进入异常统计。
         """
         conditions = _run_conditions(
-            tenant_id=tenant_id,
             agent_id=agent_id,
             start=start,
             end=end,
@@ -429,7 +411,6 @@ class MetricsRepository:
             .select_from(ToolCall)
             .join(Run, Run.id == ToolCall.run_id)
             .where(
-                ToolCall.tenant_id == tenant_id,
                 ToolCall.error_code.is_not(None),
                 *conditions,
             )
@@ -455,13 +436,11 @@ class RunMetricBucketRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None,
         start: datetime,
         end: datetime,
     ) -> list[RunMetricBucket]:
         conditions: list[Any] = [
-            RunMetricBucket.tenant_id == tenant_id,
             RunMetricBucket.bucket_start >= start,
             RunMetricBucket.bucket_start < end,
         ]
@@ -478,7 +457,6 @@ class RunMetricBucketRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         start: datetime,
         end: datetime,
@@ -487,7 +465,6 @@ class RunMetricBucketRepository:
         """重算窗口内的桶：先删后插，保证重复执行结果一致。"""
         await session.execute(
             RunMetricBucket.__table__.delete().where(
-                RunMetricBucket.tenant_id == tenant_id,
                 RunMetricBucket.agent_id == agent_id,
                 RunMetricBucket.bucket_start >= start,
                 RunMetricBucket.bucket_start < end,
@@ -497,7 +474,7 @@ class RunMetricBucketRepository:
             return 0
         await session.execute(
             insert(RunMetricBucket.__table__),
-            [{"tenant_id": tenant_id, "agent_id": agent_id, **row} for row in rows],
+            [{"agent_id": agent_id, **row} for row in rows],
         )
         return len(rows)
 
@@ -509,7 +486,6 @@ class RunMetricsAggregationRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         start: datetime,
         end: datetime,
     ) -> list[Any]:
@@ -520,7 +496,6 @@ class RunMetricsAggregationRepository:
                 func.sum(LLMCall.input_tokens).label("input_tokens"),
                 func.sum(LLMCall.output_tokens).label("output_tokens"),
             )
-            .where(LLMCall.tenant_id == tenant_id)
             .group_by(LLMCall.run_id)
             .subquery()
         )
@@ -540,7 +515,6 @@ class RunMetricsAggregationRepository:
             .select_from(Run)
             .outerjoin(tokens, tokens.c.run_id == Run.id)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.kind == RunKind.INVOKE,
                 # 只统计已结束的运行，运行中的桶留给下一轮重算
                 Run.status.in_([RunStatus.SUCCESS, RunStatus.FAILED, RunStatus.CANCELLED]),

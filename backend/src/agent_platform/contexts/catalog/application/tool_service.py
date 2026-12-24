@@ -124,7 +124,7 @@ class ToolCallResult:
 
 
 async def normalize_auth_reference(
-    *, tenant_id: uuid.UUID, spec: dict[str, Any], field: str = "spec.auth.secret_code"
+    *, spec: dict[str, Any], field: str = "spec.auth.secret_code"
 ) -> dict[str, Any]:
     """把 auth 里的凭据编码解析成内部引用标识，并回填编码副本。
 
@@ -148,7 +148,6 @@ async def normalize_auth_reference(
             ) from exc
 
     identity = await secret_service.require_ref(
-        tenant_id=tenant_id,
         secret_id=secret_id,
         code=code,
         use=SecretUse.TOOL,
@@ -178,7 +177,7 @@ def _auth_secret_id(auth: dict[str, Any]) -> uuid.UUID:
         ) from exc
 
 
-async def build_auth_headers(*, tenant_id: uuid.UUID, spec: dict[str, Any]) -> dict[str, str]:
+async def build_auth_headers(*, spec: dict[str, Any]) -> dict[str, str]:
     """静态请求头 + 按 auth 声明解析密钥。
 
     执行与探测共用同一条路径：否则很容易出现「探测按 Bearer 拼、调用按 header 拼」
@@ -189,12 +188,12 @@ async def build_auth_headers(*, tenant_id: uuid.UUID, spec: dict[str, Any]) -> d
     auth = spec.get("auth") or {"type": "none"}
     if auth.get("type") == "bearer":
         secret = await secret_service.resolve_for(
-            tenant_id=tenant_id, use=SecretUse.TOOL, secret_id=_auth_secret_id(auth)
+            use=SecretUse.TOOL, secret_id=_auth_secret_id(auth)
         )
         headers["Authorization"] = f"Bearer {secret}"
     elif auth.get("type") == "header":
         secret = await secret_service.resolve_for(
-            tenant_id=tenant_id, use=SecretUse.TOOL, secret_id=_auth_secret_id(auth)
+            use=SecretUse.TOOL, secret_id=_auth_secret_id(auth)
         )
         headers[str(auth["name"])] = secret
     return headers
@@ -222,15 +221,14 @@ class ToolService:
         risk_level: RiskLevel,
         type: ToolType = ToolType.HTTP,
     ) -> tuple[ToolView, ToolVersion]:
-        spec = await normalize_auth_reference(tenant_id=actor.tenant_id, spec=spec)
+        spec = await normalize_auth_reference(spec=spec)
         normalized = validate_spec(spec, type)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = ToolRepository()
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await repo.by_code(session, code=code):
                 raise ConflictError(f"tool code {code!r} already exists")
             tool = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 code=code,
                 name=name,
                 description=description,
@@ -238,7 +236,6 @@ class ToolService:
             )
             version = await ToolVersionRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 tool_id=tool.id,
                 version_no=1,
                 spec=normalized,
@@ -248,12 +245,12 @@ class ToolService:
             return _to_view(tool, version, granted=False), version
 
     async def list(self, *, actor: ActorContext) -> list[ToolView]:
-        async with session_scope(actor.tenant_id) as session:
-            tools = await ToolRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            tools = await ToolRepository().list(session)
             versions = await ToolVersionRepository().latest_for_tools(
                 session, tool_ids=[tool.id for tool in tools]
             )
-            grants = await ToolGrantRepository().list(session, tenant_id=actor.tenant_id)
+            grants = await ToolGrantRepository().list(session)
             granted_tool_ids = {grant.tool_id for grant in grants}
             return [
                 _to_view(tool, versions.get(tool.id), granted=tool.id in granted_tool_ids)
@@ -261,16 +258,16 @@ class ToolService:
             ]
 
     async def get(self, *, actor: ActorContext, tool_id: uuid.UUID) -> ToolView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             tool = await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if tool is None:
                 raise NotFoundError("tool not found")
             versions = await ToolVersionRepository().latest_for_tools(session, tool_ids=[tool.id])
             granted = (
                 await ToolGrantRepository().get(
-                    session, tenant_id=actor.tenant_id, tool_id=tool.id
+                    session, tool_id=tool.id
                 )
                 is not None
             )
@@ -280,9 +277,9 @@ class ToolService:
         self, *, actor: ActorContext, tool_id: uuid.UUID, status: ToolStatus
     ) -> ToolView:
         """幂等切换启用状态：目标状态与当前一致时直接返回视图，不产生写操作。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             tool = await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if tool is None:
                 raise NotFoundError("tool not found")
@@ -293,20 +290,20 @@ class ToolService:
             version = await ToolVersionRepository().latest(session, tool_id=tool.id)
             granted = (
                 await ToolGrantRepository().get(
-                    session, tenant_id=actor.tenant_id, tool_id=tool.id
+                    session, tool_id=tool.id
                 )
                 is not None
             )
             return _to_view(tool, version, granted=granted)
 
     async def get_grant(self, *, actor: ActorContext, tool_id: uuid.UUID) -> ToolGrantView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             ) is None:
                 raise NotFoundError("tool not found")
             grant = await ToolGrantRepository().get(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if grant is None:
                 return ToolGrantView(granted=False, granted_at=None, granted_by=None)
@@ -315,9 +312,9 @@ class ToolService:
             )
 
     async def list_versions(self, *, actor: ActorContext, tool_id: uuid.UUID) -> list[ToolVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             ) is None:
                 raise NotFoundError("tool not found")
             return await ToolVersionRepository().list_for_tool(session, tool_id=tool_id)
@@ -330,14 +327,14 @@ class ToolService:
         spec: dict[str, Any],
         risk_level: RiskLevel,
     ) -> ToolVersionSaveResult:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             tool = await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if tool is None:
                 raise NotFoundError("tool not found")
             # 版本必须与工具既有接入类型保持一致，避免同一工具出现两套契约
-            spec = await normalize_auth_reference(tenant_id=actor.tenant_id, spec=spec)
+            spec = await normalize_auth_reference(spec=spec)
             normalized = validate_spec(spec, tool.type)
             normalized = _with_model_description(normalized, tool.description)
             warnings = schema_warnings(normalized)
@@ -347,7 +344,6 @@ class ToolService:
                 async with session.begin_nested():
                     version = await repo.create(
                         session,
-                        tenant_id=actor.tenant_id,
                         tool_id=tool_id,
                         version_no=version_no,
                         spec=normalized,
@@ -363,27 +359,27 @@ class ToolService:
     # ---------------------------------------------------------- 授权
 
     async def grant(self, *, actor: ActorContext, tool_id: uuid.UUID) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             ) is None:
                 raise NotFoundError("tool not found")
             repo = ToolGrantRepository()
-            if await repo.get(session, tenant_id=actor.tenant_id, tool_id=tool_id) is not None:
-                raise ConflictError("tool is already granted to this tenant")
+            if await repo.get(session, tool_id=tool_id) is not None:
+                raise ConflictError("tool is already granted")
             await repo.create(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id, granted_by=actor.actor_id
+                session, tool_id=tool_id, granted_by=actor.actor_id
             )
 
     async def revoke(self, *, actor: ActorContext, tool_id: uuid.UUID) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             # 与 grant 一致地先校验工具可见性；否则会删掉已删除工具保留的授权行。
             if await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             ) is None:
                 raise NotFoundError("tool not found")
             deleted = await ToolGrantRepository().delete(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if deleted == 0:
                 raise NotFoundError("tool grant not found")
@@ -396,9 +392,9 @@ class ToolService:
         墓碑是终态：不物理删行、不改动 status、不做引用计数，也不启动回收任务。
         重复删除会被 by_id 的默认可见范围挡住并返回 404。
         """
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             tool = await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=tool_id
+                session, tool_id=tool_id
             )
             if tool is None:
                 raise NotFoundError("tool not found")
@@ -406,7 +402,6 @@ class ToolService:
             await session.flush()
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="tool.deleted",
                 resource_type="tool",
                 resource_id=tool.id,
@@ -414,16 +409,16 @@ class ToolService:
                 detail={"code": tool.code, "name": tool.name},
             )
 
-    async def check_invocable(self, *, tenant_id: uuid.UUID, tool_version_id: uuid.UUID) -> None:
+    async def check_invocable(self, *, tool_version_id: uuid.UUID) -> None:
         """Agent 发布/执行前的前置校验：工具存在、未删除、启用、且本租户已获授权。"""
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             version = await ToolVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=tool_version_id
+                session, version_id=tool_version_id
             )
             if version is None:
                 raise NotFoundError("tool version not found")
             tool = await ToolRepository().by_id(
-                session, tenant_id=tenant_id, tool_id=version.tool_id, include_deleted=True
+                session, tool_id=version.tool_id, include_deleted=True
             )
             if tool is None:
                 raise NotFoundError("tool not found")
@@ -432,9 +427,9 @@ class ToolService:
             if tool.status != ToolStatus.ACTIVE:
                 raise ResourceUnavailableError("tool is not available")
             if await ToolGrantRepository().get(
-                session, tenant_id=tenant_id, tool_id=tool.id
+                session, tool_id=tool.id
             ) is None:
-                raise ResourceUnavailableError("tool is not granted to this tenant")
+                raise ResourceUnavailableError("tool is not granted")
 
     # ---------------------------------------------------------- 执行
 
@@ -446,15 +441,15 @@ class ToolService:
         arguments: dict[str, Any],
         allow_high_risk: bool = False,
     ) -> ToolCallResult:
-        await self.check_invocable(tenant_id=actor.tenant_id, tool_version_id=tool_version_id)
-        async with session_scope(actor.tenant_id) as session:
+        await self.check_invocable(tool_version_id=tool_version_id)
+        async with session_scope() as session:
             version = await ToolVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=tool_version_id
+                session, version_id=tool_version_id
             )
             if version is None:
                 raise NotFoundError("tool version not found")
             tool = await ToolRepository().by_id(
-                session, tenant_id=actor.tenant_id, tool_id=version.tool_id
+                session, tool_id=version.tool_id
             )
             spec, risk_level = version.spec, version.risk_level
             tool_type = tool.type if tool is not None else ToolType.HTTP
@@ -465,7 +460,7 @@ class ToolService:
             )
 
         _validate_arguments(arguments, spec)
-        headers = await build_auth_headers(tenant_id=actor.tenant_id, spec=spec)
+        headers = await build_auth_headers(spec=spec)
 
         if tool_type == ToolType.MCP:
             return await self._execute_mcp(

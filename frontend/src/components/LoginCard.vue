@@ -5,7 +5,7 @@ import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 
-const form = reactive({ tenantCode: '', email: '', password: '' })
+const form = reactive({ email: '', password: '' })
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -14,7 +14,6 @@ async function submit(): Promise<void> {
   loading.value = true
   try {
     await session.signIn({
-      tenant_code: form.tenantCode.trim(),
       email: form.email.trim(),
       password: form.password,
     })
@@ -48,9 +47,6 @@ async function submit(): Promise<void> {
       />
 
       <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item label="租户编码">
-          <el-input v-model="form.tenantCode" placeholder="例如 default" autocomplete="organization" />
-        </el-form-item>
         <el-form-item label="邮箱">
           <el-input v-model="form.email" placeholder="admin@example.com" autocomplete="username" />
         </el-form-item>

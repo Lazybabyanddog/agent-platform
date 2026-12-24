@@ -16,14 +16,14 @@ from agent_platform.contexts.execution.domain.ports import (
     ToolCall,
     ToolResult,
 )
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_model,
     create_tool_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 ADMIN_PASSWORD = "AdminPass123!"
 
@@ -147,20 +147,20 @@ async def _history(
     )
 
 
-async def _run_count(tenant_id: uuid.UUID) -> int:
-    async with session_scope(tenant_id) as session:
+async def _run_count() -> int:
+    async with session_scope() as session:
         return int(await session.scalar(text("select count(*) from execution.run")) or 0)
 
 
 async def _register_member(
-    api_client, tenant_env: TenantEnv
+    api_client, admin_headers: dict[str, str]
 ) -> tuple[dict[str, str], uuid.UUID]:
     email = f"history-member-{uuid.uuid4().hex[:8]}@example.com"
     password = "MemberPass123!"
     registered = await api_client.post(
-        "/api/v1/auth/register",
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": email,
             "password": password,
             "display_name": "History Member",
@@ -169,20 +169,17 @@ async def _register_member(
     assert registered.status_code == 201, registered.text
     login = await api_client.post(
         "/api/v1/auth/login",
-        json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
+        json={"email": email, "password": password},
     )
     assert login.status_code == 200, login.text
     return (
         {"Authorization": f"Bearer {login.json()['access_token']}"},
-        registered.json()["user_id"],
+        registered.json()["id"],
     )
 
 
 async def _purge_member(user_id: uuid.UUID) -> None:
-    async with system_session_scope() as session:
-        await session.execute(
-            text("delete from platform.membership where user_id = :uid"), {"uid": user_id}
-        )
+    async with session_scope() as session:
         await session.execute(
             text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
         )
@@ -192,7 +189,7 @@ async def _purge_member(user_id: uuid.UUID) -> None:
 
 
 async def test_preview_session_records_title_turns_and_history(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel(content="先确认订单状态"))
     agent, model, prompt = await _agent_with_model(api_client, admin_headers)
@@ -215,7 +212,7 @@ async def test_preview_session_records_title_turns_and_history(
     assert item["expired"] is False
     assert item["preview_config_hash"]
 
-    before = await _run_count(tenant_env.tenant_id)
+    before = await _run_count()
     response = await _history(api_client, admin_headers, item["id"])
     assert response.status_code == 200, response.text
     body = response.json()
@@ -229,7 +226,7 @@ async def test_preview_session_records_title_turns_and_history(
     assert body["turns"][1]["user"]["content"] == "Q: 第二步怎么做"
     assert body["truncated"] is False
     # 回放不产生运行
-    assert await _run_count(tenant_env.tenant_id) == before
+    assert await _run_count() == before
 
     # 环境过滤下推到查询
     assert (await _sessions(api_client, admin_headers, agent["id"], env="PROD"))["total"] == 0
@@ -272,11 +269,11 @@ async def test_history_carries_tool_entries(
 
 
 async def test_history_is_scoped_to_creator(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch, StaticModel())
     agent, model, prompt = await _agent_with_model(api_client, admin_headers)
-    member_headers, member_id = await _register_member(api_client, tenant_env)
+    member_headers, member_id = await _register_member(api_client, admin_headers)
     try:
         await _preview(
             api_client,
@@ -338,7 +335,7 @@ async def test_expired_session_stays_readable_until_key_reused(
     )
     old = (await _sessions(api_client, admin_headers, agent["id"]))["items"][0]
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text(
                 "update execution.execution_session set expires_at = now() - interval '1 hour' "
@@ -393,7 +390,7 @@ async def test_history_turns_limit_truncates_from_tail(
 async def _drop_session_thread(session_id: str) -> None:
     """模拟没有 user 消息锚点的存量会话：清掉该 thread 的 checkpoint。"""
     thread_id = f"sess-{session_id}"
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         for statement in (
             "delete from agent.checkpoint_writes where thread_id = :tid",
             "delete from agent.checkpoint_blobs where thread_id = :tid",

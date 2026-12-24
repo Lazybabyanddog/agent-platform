@@ -60,7 +60,6 @@ async def list_runs(
 ) -> RunPageResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
     rows, total, usage = await trace_service.list_runs(
-        tenant_id=actor.tenant_id,
         agent_id=agent_id,
         kind=kind,
         status=status,
@@ -105,11 +104,9 @@ async def list_runs(
 @router.get("/runs/{run_id}/trace", response_model=RunTraceResponse, tags=["insight"])
 async def get_run_trace(run_id: uuid.UUID, actor: CurrentActor) -> RunTraceResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
-    include_content = actor.is_admin or actor.has_permission(
-        Permission.INSIGHT_READ_CONTENT.value
-    )
+    include_content = actor.has_permission(Permission.INSIGHT_READ_CONTENT.value)
     view = await trace_service.get(
-        tenant_id=actor.tenant_id, run_id=run_id, actor_can_read_content=include_content
+        run_id=run_id, actor_can_read_content=include_content
     )
     run = view.run
     return RunTraceResponse(
@@ -195,7 +192,6 @@ async def list_tool_calls(
 ) -> ToolCallOverviewResponse:
     await authorization.require_permission(actor, Permission.TOOL_READ)
     overview = await tool_call_service.overview(
-        tenant_id=actor.tenant_id,
         tool_id=tool_id,
         tool_version_id=tool_version_id,
         start=start,
@@ -227,7 +223,6 @@ async def get_run_metrics(
 ) -> RunMetricsResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
     metrics = await metrics_service.run_metrics(
-        tenant_id=actor.tenant_id,
         agent_id=agent_id,
         start=start,
         end=end,
@@ -271,7 +266,7 @@ async def get_run_overview(
 ) -> RunOverviewResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
     overview = await metrics_service.overview(
-        tenant_id=actor.tenant_id, agent_id=agent_id, start=start, end=end
+        agent_id=agent_id, start=start, end=end
     )
     return RunOverviewResponse(
         agent_id=overview.agent_id,
@@ -304,7 +299,7 @@ async def get_run_trend(
 ) -> RunTrendResponse:
     await authorization.require_permission(actor, Permission.RUN_READ)
     trend = await metrics_service.run_trend(
-        tenant_id=actor.tenant_id, agent_id=agent_id, start=start, end=end
+        agent_id=agent_id, start=start, end=end
     )
     return RunTrendResponse(
         agent_id=trend.agent_id,

@@ -48,7 +48,6 @@ class ExecutionSession(Base, IdMixin, TimestampMixin):
         # 会话标识一旦删除即可被重新使用。
         Index(
             "uq_execution_session_scope_active",
-            "tenant_id",
             "agent_id",
             "env",
             "kind",
@@ -62,11 +61,10 @@ class ExecutionSession(Base, IdMixin, TimestampMixin):
             postgresql_where=text("deleted_at IS NOT NULL"),
         ),
         Index(
-            "ix_execution_session_tenant_agent_active", "tenant_id", "agent_id", "last_active_at"
+            "ix_execution_session_agent_active", "agent_id", "last_active_at"
         ),
         Index(
-            "ix_execution_session_tenant_agent_owner_active",
-            "tenant_id",
+            "ix_execution_session_agent_owner_active",
             "agent_id",
             "kind",
             "created_by",
@@ -83,7 +81,6 @@ class ExecutionSession(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("agent.agent.id", ondelete="CASCADE"), nullable=False
     )
@@ -132,9 +129,9 @@ class ExecutionSession(Base, IdMixin, TimestampMixin):
 class Run(Base, IdMixin):
     __tablename__ = "run"
     __table_args__ = (
-        Index("ix_run_tenant_agent_started", "tenant_id", "agent_id", "started_at"),
-        Index("ix_run_tenant_agent_kind_started", "tenant_id", "agent_id", "kind", "started_at"),
-        Index("ix_run_tenant_trace", "tenant_id", "trace_id"),
+        Index("ix_run_agent_started", "agent_id", "started_at"),
+        Index("ix_run_agent_kind_started", "agent_id", "kind", "started_at"),
+        Index("ix_run_trace", "trace_id"),
         CheckConstraint(
             "(kind = 'INVOKE' AND agent_release_id IS NOT NULL AND agent_version_id IS NOT NULL"
             " AND preview_snapshot IS NULL)"
@@ -145,7 +142,6 @@ class Run(Base, IdMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     kind: Mapped[RunKind] = mapped_column(
         Enum(RunKind, native_enum=False, length=16),
@@ -232,11 +228,10 @@ class ExecutionEvent(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "execution_event"
     __table_args__ = (
         UniqueConstraint("run_id", "seq", name="uq_execution_event_run_id_seq"),
-        Index("ix_execution_event_tenant_run_seq", "tenant_id", "run_id", "seq"),
+        Index("ix_execution_event_run_seq", "run_id", "seq"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), nullable=False
     )
@@ -254,7 +249,6 @@ class CheckpointRef(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), nullable=False
     )

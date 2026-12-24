@@ -11,8 +11,8 @@ import pytest
 from sqlalchemy import text
 
 from agent_platform.contexts.catalog.application.model_service import model_service
-from agent_platform.shared.db import system_session_scope
-from tests.integration.conftest import TenantEnv
+from agent_platform.shared.db import session_scope
+from tests.integration.conftest import OrgEnv
 
 
 async def _create_target(
@@ -54,15 +54,15 @@ def stub_transport(monkeypatch: pytest.MonkeyPatch) -> Any:
     return _install
 
 
-async def _latest_audit(tenant_id: uuid.UUID, action: str) -> dict[str, Any]:
-    async with system_session_scope() as session:
+async def _latest_audit(action: str) -> dict[str, Any]:
+    async with session_scope() as session:
         detail = await session.scalar(
             text(
                 "select detail from platform.audit_log "
-                "where tenant_id = :tid and action = :action "
+                "where action = :action "
                 "order by created_at desc limit 1"
             ),
-            {"tid": tenant_id, "action": action},
+            {"action": action},
         )
     assert detail is not None
     return detail
@@ -71,7 +71,7 @@ async def _latest_audit(tenant_id: uuid.UUID, action: str) -> dict[str, Any]:
 async def test_model_probe_is_persisted_and_audited(
     api_client: httpx.AsyncClient,
     admin_headers: dict[str, str],
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     stub_transport: Any,
 ) -> None:
     stub_transport({"data": [{"id": "gpt-4o-mini"}, {"id": "other"}]})
@@ -99,7 +99,7 @@ async def test_model_probe_is_persisted_and_audited(
     assert record["latency_ms"] >= 0
     assert record["actor_id"] is not None
 
-    detail = await _latest_audit(tenant_env.tenant_id, "model.probe")
+    detail = await _latest_audit("model.probe")
     assert detail["verdict"] == "OK"
     assert "latency_ms" in detail
 
@@ -125,7 +125,7 @@ async def test_provider_probe_has_no_model_id(
     records = history.json()
     assert [item["verdict"] for item in records] == ["OK"]
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         model_ids = list(
             await session.scalars(
                 text("select model_id from catalog.model_probe where provider_id = :pid"),

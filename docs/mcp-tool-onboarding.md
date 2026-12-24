@@ -100,8 +100,8 @@ Agent 的调用序列因此变成：提交 → 拿到 `task_id` → 若干轮后
 
 需要注意的两点：
 
-1. **凭据是工具级的，不是用户级的**。同一租户共用一份凭据，远端看到的永远是同一个调用者。
-2. **平台不传"谁在调用"**。没有用户 header、没有租户 header，也没有调用链透传（排查只能靠中台轨迹与远端日志按时间对齐）。
+1. **凭据是工具级的，不是用户级的**。全平台共用一份凭据，远端看到的永远是同一个调用者。
+2. **平台不传"谁在调用"**。没有用户 header，也没有调用链透传（排查只能靠中台轨迹与远端日志按时间对齐）。
 
 因此凡是"操作我自己的数据"语义的工具，必须把用户标识设计成**入参**，由业务侧自己校验：
 
@@ -177,7 +177,7 @@ public class OrderTools {
 
 `POST /tools`，请求体 `{code, name, description, type: "MCP", spec, risk_level}`。
 
-- `code`：租户内唯一，`[A-Za-z0-9_.-]`，≤64，建议 `域_动作`（如 `order_create`）。
+- `code`：全局唯一，`[A-Za-z0-9_.-]`，≤64，建议 `域_动作`（如 `order_create`）。
 - `spec`：把第 1 步拿到的 `tool_name` 与 `input_schema` 原样填进去，加上 `url` / `transport` / `auth` / `timeout_s`。
 - `risk_level`：`READ_ONLY` / `WRITE` / `HIGH`。`HIGH` 在执行时必须显式带 `allow_high_risk: true`，否则 `403 TOOL_RISK_BLOCKED`。
 
@@ -191,7 +191,7 @@ public class OrderTools {
 
 版本不可变：已发布的版本永远指向它自己的契约。改地址、改 Schema、改超时都是"新建一个版本"，旧版本留给还引用它的 Agent 版本。响应里的 `warnings` 是不阻塞保存的提示（例如日期参数缺 `format`），不处理也能用，但模型只能靠参数名猜格式。
 
-**第 4 步：授权给租户**
+**第 4 步：授权给平台**
 
 `POST /tools/{tool_id}/grant`（无请求体），`GET /tools/{tool_id}/grant` 可查当前状态。
 
@@ -230,7 +230,7 @@ public class OrderTools {
 
 | 字段 | 说明 |
 | --- | --- |
-| `code` | 租户内未删除接入点之间唯一，`[A-Za-z0-9_.-]`，≤64；删除后立即释放 |
+| `code` | 未删除接入点之间全局唯一，`[A-Za-z0-9_.-]`，≤64；删除后立即释放 |
 | `name` / `description` | 名称必填（≤160），用途说明可选（≤2000） |
 | `transport` | `streamable_http`（缺省）或 `sse`；`stdio` 明确拒绝 |
 | `url` | 绝对 `http(s)` 地址 |
@@ -267,7 +267,7 @@ public class OrderTools {
 | 字段 | 说明 |
 | --- | --- |
 | `tools[].remote_name` | 远端声明的工具名，必须存在于当前远端清单 |
-| `tools[].code` | 落库编码，`[A-Za-z0-9_.-]`，≤64，租户内未删除工具之间唯一 |
+| `tools[].code` | 落库编码，`[A-Za-z0-9_.-]`，≤64，未删除工具之间全局唯一 |
 | `risk_level` | `READ_ONLY` / `WRITE` / `HIGH`，整批共用 |
 
 三条硬约束：

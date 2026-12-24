@@ -4,18 +4,18 @@
 
 - 后端：Python 3.12 + FastAPI 模块化单体（5 个限界上下文），LangGraph 承载运行时
 - 前端：Vue 3 + Vite + TypeScript + Element Plus 控制台
-- 存储/中间件：PostgreSQL 16（RLS 多租户隔离）、Redis 7（限流/缓存）、RabbitMQ 3.13（Outbox 事件）
+- 存储/中间件：PostgreSQL 16（单组织部署，无行级安全策略）、Redis 7（限流/缓存）、RabbitMQ 3.13（Outbox 事件）
 - 当前版本：`0.1.0`
 
 ## 核心能力
 
 | 能力 | 说明 |
 | --- | --- |
-| 多租户与权限 | 租户 / 成员 / 轻量 RBAC（18 个权限点 + 3 个内置角色）+ 资源级授权（ResourceGrant），PostgreSQL RLS 做纵深防御 |
+| 组织与权限 | 单组织部署；部门树（`department`，仅作组织归属/筛选）+ 用户 / 角色 / 权限点 RBAC（22 个权限点 + 2 个内置角色 `admin` / `member`）+ 工具/Skill 级授权（`ToolGrant`/`SkillGrant`） |
 | 密钥与审计 | 第三方凭据只存引用，密文用 AES-GCM 加密；关键操作全量审计留痕 |
 | 模型注册 | OpenAI 兼容供应商接入、参数模板与范围校验、连通性探测、Redis 维度 RPM 与并发限流 |
 | Prompt 注册 | 变量 Schema 校验、不可变版本、版本 diff、服务端渲染 |
-| 工具注册 | HTTP 工具与 MCP 工具（`streamable_http` / `sse`）+ JSON Schema 入出参 + 风险等级 + 租户级授权，受控执行 |
+| 工具注册 | HTTP 工具与 MCP 工具（`streamable_http` / `sse`）+ JSON Schema 入出参 + 风险等级 + 全局授权，受控执行 |
 | Agent 版本与发布 | 逻辑身份 → 不可变 `AgentVersion` 快照（`config_hash`）→ `Release` + 环境指针（DEV/TEST/PROD）→ 回滚；发布事件经 Outbox 投递到 RabbitMQ |
 | 同步调用 | `POST /api/v1/agents/{id}/invoke`：解析环境指针 → 固定版本 → LangGraph 执行（受步骤数 / 超时 / Token 预算约束） |
 | 可观测 | `trace_id` 贯穿 Run / LLM 调用 / 工具调用，支持轨迹查询与成功率、P50/P95 指标聚合 |
@@ -28,22 +28,22 @@ agent-platform/
 │   ├── src/agent_platform/
 │   │   ├── main.py          # 应用工厂 create_app()，/healthz
 │   │   ├── settings.py      # pydantic-settings 配置
-│   │   ├── bootstrap.py     # 权限点/角色/租户/管理员幂等初始化
+│   │   ├── bootstrap.py     # 权限点/角色/管理员幂等初始化
 │   │   ├── api/v1/router.py # 聚合各上下文路由，挂 API_PREFIX
 │   │   ├── contexts/
-│   │   │   ├── platform/    # 租户、成员、RBAC、API Key、密钥、授权、审计
-│   │   │   ├── catalog/     # 模型、Prompt、工具注册
+│   │   │   ├── platform/    # 用户、部门、角色权限、API Key、密钥、审计
+│   │   │   ├── catalog/     # 模型、Prompt、工具、Skill 注册
 │   │   │   ├── agent/       # Agent 身份、版本快照、发布/回滚
 │   │   │   ├── execution/   # 运行时（LangGraph）、ModelPort/ToolPort、轨迹
 │   │   │   └── insight/     # LLM/工具调用轨迹、指标聚合、内容保留策略
-│   │   ├── shared/          # db、RLS、中间件、日志、ID、消息（Outbox/Envelope）
+│   │   ├── shared/          # db、中间件、日志、ID、消息（Outbox/Envelope）
 │   │   └── workers/         # outbox 事件发布、runner 异步执行、session_purge 内容回收
-│   ├── alembic/versions/    # 0001_platform … 0005_insight
+│   ├── alembic/versions/    # 0001_platform … 0023_drop_tenancy_org_rbac
 │   ├── scripts/check_deps.py# PG / Redis / RabbitMQ 连通性自检
 │   ├── tests/{unit,integration,e2e}/
 │   └── .env.example
-├── frontend/                # Vue 3 控制台（五个入口）
-│   ├── src/views/           # AgentListView / PromptListView / PromptDetailView / AgentVersionsView / ReleaseView / PlaygroundView
+├── frontend/                # Vue 3 控制台（分组导航：首页 / Agent、Prompt、模型、工具、Skill、MCP、运行、监控 / 系统管理）
+│   ├── src/views/           # Agent 与版本发布 / Prompt / ModelConfig / Tool / Skill / McpServer / Run / InvocationConsole / Playground / Monitoring / Worker / 系统管理（UserManagementView、DepartmentManagementView、RoleManagementView）
 │   ├── src/components/prompt/  # 消息编辑、变量表、渲染预览、版本对比
 │   ├── src/api/             # client.ts、endpoints.ts、schema.d.ts（由 OpenAPI 生成）
 │   └── scripts/gen-api.mjs  # 类型生成
@@ -62,7 +62,7 @@ agent-platform/
 
 **前端**：Vue 3.5、vue-router 4、Pinia、Element Plus、TypeScript 5.7、Vite 6、vue-tsc、openapi-typescript。
 
-**约定**：领域层禁止直接 import langchain / langgraph，全部通过 `ModelPort` / `ToolPort` 端口隔离；全表携带 `tenant_id` 并由 RLS 兜底。
+**约定**：领域层禁止直接 import langchain / langgraph，全部通过 `ModelPort` / `ToolPort` 端口隔离；所有资源为单组织内全局唯一（编码全局唯一），不再有租户列与 RLS。
 
 ## 快速开始
 
@@ -74,11 +74,10 @@ agent-platform/
 
 | 项目 | 值 |
 | --- | --- |
-| 租户编码 | `default` |
 | 邮箱 | `admin@example.com` |
 | 密码 | `ChangeMe123!` |
 
-该账号对应内置角色 `tenant_admin`，拥有全部 18 个权限点。仅用于本地开发，生产环境务必替换。
+登录只需邮箱 + 密码，不再需要租户编码。该账号对应内置角色 `admin`（拥有全部 22 个权限点）。仅用于本地开发，生产环境务必替换。
 
 ### 1. 启动依赖服务
 
@@ -93,7 +92,7 @@ docker compose -f deploy/docker-compose.dev.yml ps   # 三个容器应为 health
 | Redis | 6380 | 避开本机已有 6379 |
 | RabbitMQ | 5672 / 15672 | 管理台 http://localhost:15672（`agent/agent`） |
 
-`agent_app` 为非超级用户，RLS 才会真正生效，由 `deploy/postgres/init/01-app-role.sql` 首次初始化时创建。
+`agent_app` 为非超级用户应用账号，由 `deploy/postgres/init/01-app-role.sql` 首次初始化时创建。
 
 ### 2. 安装后端
 
@@ -113,7 +112,7 @@ cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 
 关键点：
 
-- `DATABASE_URL` 必须使用 `agent_app`（非超级用户），否则 RLS 失效；
+- `DATABASE_URL` 使用 `agent_app`（非超级用户）作为应用连接；
 - `MIGRATION_DATABASE_URL` 使用 `agent`（超级用户）执行迁移与引导；
 - `ENVIRONMENT=prod` 时必须替换 `JWT_SECRET` 与 `SECRET_ENC_KEY`，否则启动报错。
 
@@ -122,11 +121,13 @@ cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 ```bash
 # backend/
 alembic upgrade head
-alembic current                  # 应为 0005_insight (head)
+alembic current                  # 应为 0023_drop_tenancy_org_rbac (head)
 python -m agent_platform.bootstrap
 ```
 
-`bootstrap` 幂等，默认创建租户 `default`、内置角色与管理员（账号见上方「默认测试账号」）。可用 `BOOTSTRAP_TENANT_CODE`、`BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD` 等覆盖。
+`bootstrap` 幂等，默认写入 22 个权限点、内置角色 `admin` / `member` 及绑定，并创建初始管理员（账号见上方「默认测试账号」）。可用 `BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD`、`BOOTSTRAP_ADMIN_NAME` 覆盖。
+
+> 迁移 `0023_drop_tenancy_org_rbac` 不可逆：从多租户版本升级时请先备份或直接重建开发库，升级后再执行 `bootstrap` 重建权限与角色种子。
 
 ### 5. 启动后端
 
@@ -141,7 +142,7 @@ uvicorn agent_platform.main:app --reload --port 8010
 curl http://localhost:8010/healthz
 curl -X POST http://localhost:8010/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"tenant_code":"default","email":"admin@example.com","password":"ChangeMe123!"}'
+  -d '{"email":"admin@example.com","password":"ChangeMe123!"}'
 ```
 
 登录返回的 `access_token` 用于后续请求：`Authorization: Bearer <token>`。
@@ -190,8 +191,8 @@ python scripts/async_run_smoke.py --agent-code support-bot
 控制台「运行 → Worker 管理」（`/workers`）展示执行池现状：实例总数 / 在线 / 执行中任务 / 离线四项池级概览，
 以及每个实例的主机名、实例标识、在线状态、执行中/最大并发、CPU 与内存占用、心跳距今时间。
 
-- **可见性按角色判定**：只有持有 `platform_admin` 角色的账号能看到入口；`GET /api/v1/workers` 在服务端同样校验该角色，
-  仅隐藏入口不构成访问控制，租户管理员直连会得到 `403`。
+- **可见性按权限点判定**：只有持有 `worker:manage` 权限点的账号能看到入口；`GET /api/v1/workers` 在服务端同样校验该权限点，
+  仅隐藏入口不构成访问控制，缺少权限点直连会得到 `403`。
 - **资源采样依赖 `psutil`**：安装缺失或容器内不可见时，`cpu_usage` / `memory_usage` 为 `null`，页面显示"未知"而不是 `0%`。
 - **刷新节奏**：页面可见时每 15 秒自动刷新（不短于 `WORKER_HEARTBEAT_INTERVAL_S` 的两倍判定窗口），
   切到后台暂停、回到前台立即补拉一次；心跳超过 `stale_after_s` 的在线实例会标为"可能失联"。
@@ -258,7 +259,7 @@ npm run typecheck
 | 执行预算 | `SYNC_MAX_TIMEOUT_S`、`DEFAULT_MAX_STEPS`、`DEFAULT_TIMEOUT_S`、`DEFAULT_TOKEN_BUDGET` |
 | 模型调用 | `MODEL_PROBE_TIMEOUT_S`、`DEFAULT_MODEL_RPM_LIMIT`、`DEFAULT_MODEL_CONCURRENCY_LIMIT` |
 | 日志/隐私 | `LOG_LEVEL`、`LOG_JSON`、`RETAIN_PROMPT_CONTENT` |
-| 引导脚本 | `BOOTSTRAP_TENANT_CODE`、`BOOTSTRAP_TENANT_NAME`、`BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD`、`BOOTSTRAP_ADMIN_NAME` |
+| 引导脚本 | `BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD`、`BOOTSTRAP_ADMIN_NAME` |
 | 前端构建期 | `VITE_API_TARGET`（Vite 代理）、`OPENAPI_URL`（`gen:api`） |
 
 ## 常用命令
@@ -286,10 +287,10 @@ npm run dev / build / preview / typecheck / gen:api
 
 | 上下文 | 主要路由 |
 | --- | --- |
-| platform | `/auth/register`、`/auth/login`、`/auth/me`、`/tenants`、`/members`、`/api-keys`、`/secrets`、`/grants`、`/audit-logs` |
+| platform | `/auth/login`、`/auth/me`、`/users`（`/users/{id}`、`/users/{id}/roles`、`/users/{id}/reset-password`）、`/departments`（含 `/{id}`）、`/permissions`、`/roles`（`/roles/{id}`、`/roles/{id}/permissions`）、`/api-keys`、`/secrets`、`/audit-logs` |
 | catalog | `/model-providers`、`/models`（含 `/probe`、`/validate-params`）、`/prompts`、`/prompt-versions`、`/tools`、`/tool-versions/{id}/execute` |
 | agent | `/agents`（分页）、`/agents/{id}/copy`、`/agents/{id}/activate`、`/agents/{id}/deactivate`、`/agents/{id}/archive`、`/agents/{id}`（DELETE）、`/agents/{id}/versions`、`/agents/{id}/versions/{version_id}/readiness`、`/agent-versions/diff`、`/agents/{id}/releases`、`/agents/{id}/pointers/{env}`、`/agents/{id}/rollback` |
-| execution | `/agents/{agent_id}/invoke`（同步，响应头返回 `X-Trace-Id`）、`/agents/{agent_id}/runs`（异步受理）、`/runs/{run_id}`、`/runs/{run_id}/cancel`、`/runs/{run_id}/resume`、`/workers`（Worker 池，仅平台管理员） |
+| execution | `/agents/{agent_id}/invoke`（同步，响应头返回 `X-Trace-Id`）、`/agents/{agent_id}/runs`（异步受理）、`/runs/{run_id}`、`/runs/{run_id}/cancel`、`/runs/{run_id}/resume`、`/sessions`、`/workers`（Worker 池，需 `worker:manage`） |
 | insight | `/runs/{run_id}/trace`、`/metrics/runs`、`/metrics/runs/trend`、`/metrics/overview` |
 
 后端启动后可访问 `/docs`（Swagger UI）与 `/openapi.json`。
@@ -364,10 +365,10 @@ curl -X POST http://localhost:8010/api/v1/agents/$AGENT_ID/preview \
 **调试台会话历史**：每次 `preview` 可带 `preview_session_id`（最长 128，任意客户端生成的稳定标识）串联多轮。调试台左侧按 Agent + 环境列出会话，选中后先回放历史再原地续聊。
 
 - `GET /sessions?agent_id=...&env=DEV&page=1&page_size=20` 列出会话，响应新增 `title`、`turn_count`、`owned`、`expired`、`preview_config_hash`。
-- `mine_only` 默认 `true`：只返回本人创建（`created_by` = 自己）或未记录创建者的存量会话；传 `false` 可看同租户其他成员会话（仍要求 `run:read`）。
+- `mine_only` 默认 `true`：只返回本人创建（`created_by` = 自己）或未记录创建者的存量会话；传 `false` 可看其他成员会话（仍要求 `run:read`）。
 - `include_expired` 默认 `true`：过期会话照常返回并标记 `expired=true`。过期只影响“能否继续发送”，历史始终可读；同一 `session_key` 再次被受理时会回收旧行、换新会话。
 - `GET /sessions/{session_id}/history?turns_limit=50` 回放该会话：直接读 LangGraph checkpoint 的 `messages`，不新建消息表、不产生运行。`turns_limit` 上限 200，超出时返回最近 N 轮并置 `truncated=true`；轮次 `index` 仍按全局编号。
-- 接口要求 `agent:read`；访问他人会话与不存在会话统一返回 404。正文按会话归属返回：创建者回放自己的会话即可拿到原文，不要求额外权限，也没有租户级留存开关。
+- 接口要求 `agent:read`；访问他人会话与不存在会话统一返回 404。删除会话需 `run:delete` 权限点；正文按会话归属返回：创建者回放自己的会话即可拿到原文，不要求额外权限。
 - 续聊沿用会话首轮固化的快照：即使请求携带了新的引用或参数，也只作用于新会话；列表行的 `preview_config_hash` 可用来核对绑定是否变化。
 
 ```bash
@@ -411,8 +412,84 @@ curl -X POST http://localhost:8010/api/v1/tools \
     }
   }'
 
-# 授权给租户（未授权的租户调用会被拒绝）
+# 全局授权（未授权的调用会被拒绝）
 curl -X POST http://localhost:8010/api/v1/tools/{tool_id}/grant -H "Authorization: Bearer $TOKEN"
 ```
+
+## 组织与权限体系
+
+单组织部署，无租户维度与 RLS。认证后的请求上下文只有 `actor_id`、权限点集合与角色编码。
+
+- **部门**：树形结构（`parent_id` 可为空，同级名称唯一，支持 `sort`）；用户至多归属一个部门。部门只用于组织归属与筛选，不做数据隔离。
+- **角色**：`admin`（内置，拥有全部 22 个权限点）与 `member`（内置）；支持创建自定义角色并勾选权限点。角色编码全局唯一；内置角色不可删除、编码不可修改，权限点可调整。用户可分配多个角色，最终权限取权限点并集；授权只看权限点，不存在管理员短路。
+- **用户**：由管理员创建（默认分配 `member`），可编辑显示名/部门/状态、重置密码、替换角色；禁用后既有令牌立即失效。公开注册已关闭。
+- **资源授权**：工具与 Skill 仍保留全局授权（`/tools/{id}/grant`、`/skills/{id}/grant`），旧的 `ResourceGrant` 与 `/grants` 已移除。
+
+### 权限点清单
+
+| 权限点 | 说明 | `member` 默认 |
+| --- | --- | --- |
+| `user:manage` | 用户管理（列表/创建/编辑/分配角色/重置密码） | 否 |
+| `department:manage` | 部门管理 | 否 |
+| `role:manage` | 角色与权限点管理 | 否 |
+| `worker:manage` | Worker 池查看 | 否 |
+| `agent:read` / `agent:manage` / `agent:publish` / `agent:invoke` | Agent 查看 / 编辑 / 发布 / 调用 | 仅 read、invoke |
+| `model:read` / `model:manage` | 模型查看 / 管理 | 仅 read |
+| `prompt:read` / `prompt:manage` | Prompt 查看 / 管理 | 仅 read |
+| `tool:read` / `tool:manage` | 工具查看 / 管理 | 仅 read |
+| `skill:read` / `skill:manage` | Skill 查看 / 管理 | 仅 read |
+| `secret:manage` | 凭据管理 | 否 |
+| `apikey:manage` | API Key 管理 | 否 |
+| `audit:read` | 审计查看 | 否 |
+| `run:read` / `run:delete` | 运行记录查看 / 会话删除 | 是 |
+| `insight:read_content` | 轨迹正文查看 | 否 |
+
+### 管理接口示例
+
+以下接口按权限点鉴权：用户管理需 `user:manage`，部门需 `department:manage`，角色与权限点需 `role:manage`。
+
+```bash
+# 权限点清单
+curl http://localhost:8010/api/v1/permissions -H "Authorization: Bearer $TOKEN"
+
+# 创建部门
+curl -X POST http://localhost:8010/api/v1/departments \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "研发部", "parent_id": null, "sort": 1}'
+
+# 创建自定义角色并勾选权限点
+curl -X POST http://localhost:8010/api/v1/roles \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"code": "operator", "name": "运营人员", "permission_codes": ["agent:read", "run:read"]}'
+
+# 设置角色权限点（替换）
+curl -X PUT http://localhost:8010/api/v1/roles/$ROLE_ID/permissions \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"permission_codes": ["agent:read", "agent:invoke", "run:read"]}'
+
+# 创建用户（默认 member；可指定部门与角色编码）
+curl -X POST http://localhost:8010/api/v1/users \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"email": "alice@example.com", "password": "Passw0rd!123", "display_name": "Alice", "department_id": "'$DEPT_ID'", "role_codes": ["member"]}'
+
+# 按部门筛选用户
+curl "http://localhost:8010/api/v1/users?department_id=$DEPT_ID&page=1&page_size=20" \
+  -H "Authorization: Bearer $TOKEN"
+
+# 替换用户角色（传 role_ids）
+curl -X PUT http://localhost:8010/api/v1/users/$USER_ID/roles \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"role_ids": ["'$ROLE_ID'"]}'
+
+# 禁用用户 / 重置密码
+curl -X PATCH http://localhost:8010/api/v1/users/$USER_ID \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"status": "DISABLED"}'
+curl -X POST http://localhost:8010/api/v1/users/$USER_ID/reset-password \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"password": "NewPassw0rd!123"}'
+```
+
+`GET /departments`、`GET /roles` 返回 `{items, total}`；`GET /users` 返回 `{items, total}` 并支持 `department_id`、`page`、`page_size`。控制台「系统管理」分组（用户管理 / 部门管理 / 角色管理）对应上述接口。
 
 把 `/api/v1/tools/{tool_id}/versions` 返回的版本 id 绑进 Agent 版本（`tool_version_ids`）并发布，即可在调用中触发该 MCP 工具；轨迹里会记录远端 `tool_name`、耗时与状态。

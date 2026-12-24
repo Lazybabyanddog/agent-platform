@@ -16,7 +16,7 @@ from tests.integration.agent_helpers import (
     create_tool_version,
     suffix,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 async def _named_agent(
@@ -36,7 +36,7 @@ async def _named_agent(
 
 
 async def test_list_is_paginated_and_reports_total(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     for index in range(3):
         await _named_agent(api_client, admin_headers, f"Paged {index}")
@@ -66,7 +66,7 @@ async def test_list_is_paginated_and_reports_total(
 
 
 async def test_list_rejects_invalid_pagination(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     for params in ({"page": 0}, {"page_size": 0}, {"page_size": 101}):
         response = await api_client.get("/api/v1/agents", headers=admin_headers, params=params)
@@ -74,7 +74,7 @@ async def test_list_rejects_invalid_pagination(
 
 
 async def test_list_filters_by_status_type_tag_and_keyword(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -125,7 +125,7 @@ async def test_list_filters_by_status_type_tag_and_keyword(
 
 
 async def test_list_orders_by_recent_update(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     oldest = await _named_agent(api_client, admin_headers, "Oldest")
     newest = await _named_agent(api_client, admin_headers, "Newest")
@@ -136,7 +136,7 @@ async def test_list_orders_by_recent_update(
 
 
 async def test_list_does_not_query_pointers_per_row(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     for index in range(4):
         await _named_agent(api_client, admin_headers, f"Batch {index}")
@@ -163,7 +163,7 @@ async def test_list_does_not_query_pointers_per_row(
 
 
 async def test_detail_reports_three_environment_slots(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -202,7 +202,7 @@ async def test_detail_reports_three_environment_slots(
 
 
 async def test_readiness_lists_every_binding(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -231,7 +231,7 @@ async def test_readiness_lists_every_binding(
 
 
 async def test_readiness_marks_disabled_reference(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -264,7 +264,7 @@ async def test_readiness_marks_disabled_reference(
 
 
 async def test_readiness_marks_revoked_tool_grant(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -279,7 +279,7 @@ async def test_readiness_marks_revoked_tool_grant(
         tool_version_ids=[tool_version["id"]],
     )
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         await session.execute(
             text("delete from catalog.tool_grant where tool_id = :tid"),
             {"tid": tool_version["tool_id"]},
@@ -306,7 +306,7 @@ async def test_readiness_marks_revoked_tool_grant(
 
 
 async def test_readiness_is_read_only(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -348,7 +348,7 @@ async def test_readiness_is_read_only(
 
 
 async def test_readiness_unknown_version_is_404(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     agent = await create_agent(api_client, admin_headers)
     other = await create_agent(api_client, admin_headers)

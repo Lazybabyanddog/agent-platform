@@ -26,26 +26,25 @@ def _records(captured: str) -> list[dict]:
     return [json.loads(line) for line in captured.splitlines() if line.startswith("{")]
 
 
-def _actor(tenant_id: uuid.UUID) -> ActorContext:
+def _actor() -> ActorContext:
     return ActorContext(
-        tenant_id=tenant_id,
         actor_type="USER",
         actor_id=uuid.uuid4(),
         display_name="tester",
     )
 
 
-def test_tenant_id_is_bound_with_actor(capsys: pytest.CaptureFixture[str]) -> None:
-    tenant_id = uuid.uuid4()
+def test_actor_id_is_bound_with_actor(capsys: pytest.CaptureFixture[str]) -> None:
+    actor = _actor()
 
-    set_actor(_actor(tenant_id))
+    set_actor(actor)
     get_logger("ctx").info("invocation.start", agent_id="a")
     set_actor(None)
     get_logger("ctx").info("invocation.start", agent_id="a")
 
     first, second = _records(capsys.readouterr().out)
-    assert first["tenant_id"] == str(tenant_id)
-    assert second["tenant_id"] is None
+    assert first["actor_id"] == str(actor.actor_id)
+    assert second["actor_id"] is None
 
 
 def test_run_id_is_scoped_to_invocation(
@@ -103,7 +102,7 @@ async def test_invocation_binds_and_clears_run_id(
 
     with pytest.raises(RuntimeError):
         await service.execute_snapshot(
-            actor=_actor(uuid.uuid4()),
+            actor=_actor(),
             agent_id=uuid.uuid4(),
             env="DEV",  # type: ignore[arg-type]
             snapshot={

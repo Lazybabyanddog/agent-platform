@@ -8,25 +8,12 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from agent_platform.contexts.platform.domain.enums import (
     ApiKeyStatus,
     AuditResult,
-    GrantSubjectType,
     SecretCategory,
-    TenantStatus,
+    UserStatus,
 )
 
 
-class RegisterRequest(BaseModel):
-    tenant_code: str = Field(min_length=2, max_length=64)
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    display_name: str = Field(min_length=1, max_length=120)
-
-
-class UserCreatedResponse(BaseModel):
-    user_id: uuid.UUID
-
-
 class LoginRequest(BaseModel):
-    tenant_code: str
     email: EmailStr
     password: str
 
@@ -36,15 +23,12 @@ class LoginResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     display_name: str
-    tenant_id: uuid.UUID
     actor_id: uuid.UUID
     permissions: list[str]
-    # 角色与 /auth/me 对齐：前端据此隐藏平台管理员专属入口，避免刷新前后可见性闪变
     roles: list[str] = []
 
 
 class MeResponse(BaseModel):
-    tenant_id: uuid.UUID
     actor_id: uuid.UUID
     actor_type: str
     display_name: str | None
@@ -52,40 +36,96 @@ class MeResponse(BaseModel):
     roles: list[str]
 
 
-class TenantCreateRequest(BaseModel):
-    code: str = Field(min_length=2, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]*$")
-    name: str = Field(min_length=1, max_length=200)
-    description: str | None = None
-
-
-class TenantStatusRequest(BaseModel):
-    status: TenantStatus
-
-
-class TenantResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class RoleBriefResponse(BaseModel):
     id: uuid.UUID
     code: str
     name: str
-    status: TenantStatus
+
+
+class UserCreateRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=120)
+    department_id: uuid.UUID | None = None
+    role_codes: list[str] | None = None
+
+
+class UserUpdateRequest(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    department_id: uuid.UUID | None = None
+    status: UserStatus | None = None
+
+
+class UserResetPasswordRequest(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserRolesRequest(BaseModel):
+    role_ids: list[uuid.UUID]
+
+
+class UserResponse(BaseModel):
+    id: uuid.UUID
+    email: str
+    display_name: str
+    department_id: uuid.UUID | None
+    status: UserStatus
+    roles: list[RoleBriefResponse]
     created_at: datetime
 
 
-class MemberCreateRequest(BaseModel):
-    user_id: uuid.UUID
-    role_code: str = "member"
-    department: str | None = None
+class DepartmentCreateRequest(BaseModel):
+    parent_id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=120)
+    sort: int = 0
 
 
-class MemberResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class DepartmentUpdateRequest(BaseModel):
+    parent_id: uuid.UUID | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    sort: int | None = None
 
+
+class DepartmentResponse(BaseModel):
     id: uuid.UUID
-    tenant_id: uuid.UUID
-    user_id: uuid.UUID
-    status: str
-    department: str | None
+    parent_id: uuid.UUID | None
+    name: str
+    sort: int
+    created_at: datetime
+
+
+class PermissionResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    resource_type: str
+    action: str
+
+
+class RoleCreateRequest(BaseModel):
+    code: str = Field(min_length=2, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    name: str = Field(min_length=1, max_length=120)
+    permission_codes: list[str] = Field(default_factory=list)
+
+
+class RoleUpdateRequest(BaseModel):
+    code: str | None = Field(
+        default=None, min_length=2, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]*$"
+    )
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class RolePermissionsRequest(BaseModel):
+    permission_codes: list[str]
+
+
+class RoleResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    builtin: bool
+    permissions: list[str]
+    member_count: int
     created_at: datetime
 
 
@@ -170,31 +210,10 @@ class SecretUsageResponse(BaseModel):
     total: int
 
 
-class GrantCreateRequest(BaseModel):
-    resource_type: str = Field(min_length=2, max_length=64)
-    resource_id: uuid.UUID
-    subject_type: GrantSubjectType
-    subject_id: uuid.UUID
-    actions: list[str] = Field(min_length=1)
-
-
-class GrantResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    resource_type: str
-    resource_id: uuid.UUID
-    subject_type: GrantSubjectType
-    subject_id: uuid.UUID
-    actions: list[str]
-    created_at: datetime
-
-
 class AuditLogResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    tenant_id: uuid.UUID
     actor_type: str
     actor_id: uuid.UUID | None
     action: str

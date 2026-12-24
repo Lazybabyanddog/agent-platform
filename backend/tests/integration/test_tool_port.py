@@ -10,19 +10,18 @@ from agent_platform.contexts.catalog.application.tool_service import ToolService
 from agent_platform.contexts.execution.infrastructure.tool_adapter import CatalogToolPort
 from agent_platform.shared.context import ActorContext
 from tests.integration.agent_helpers import create_tool_version
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
-def _actor(tenant_env: TenantEnv) -> ActorContext:
+def _actor(org_env: OrgEnv) -> ActorContext:
     return ActorContext(
-        tenant_id=tenant_env.tenant_id,
         actor_type="USER",
-        actor_id=tenant_env.user_id,
+        actor_id=org_env.user_id,
     )
 
 
 async def test_invalid_arguments_never_reach_upstream(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     tool_version = await create_tool_version(api_client, admin_headers)
     calls: list[httpx.Request] = []
@@ -32,7 +31,7 @@ async def test_invalid_arguments_never_reach_upstream(
         return httpx.Response(200, json={"ok": True})
 
     port = CatalogToolPort(
-        actor=_actor(tenant_env),
+        actor=_actor(org_env),
         service=ToolService(transport=httpx.MockTransport(handler)),
     )
     result = await port.invoke(
@@ -47,7 +46,7 @@ async def test_invalid_arguments_never_reach_upstream(
 
 
 async def test_second_authorization_check_blocks_revoked_tool(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     tool_version = await create_tool_version(api_client, admin_headers)
     calls: list[httpx.Request] = []
@@ -57,7 +56,7 @@ async def test_second_authorization_check_blocks_revoked_tool(
         return httpx.Response(200, json={"ok": True})
 
     port = CatalogToolPort(
-        actor=_actor(tenant_env),
+        actor=_actor(org_env),
         service=ToolService(transport=httpx.MockTransport(handler)),
     )
     arguments = {"text": "hi"}
@@ -86,9 +85,9 @@ async def test_second_authorization_check_blocks_revoked_tool(
 
 
 async def test_unknown_tool_version_is_reported_not_raised(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
-    port = CatalogToolPort(actor=_actor(tenant_env))
+    port = CatalogToolPort(actor=_actor(org_env))
 
     result = await port.invoke(
         tool_code="missing",

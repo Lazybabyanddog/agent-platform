@@ -12,7 +12,7 @@ import aio_pika
 from sqlalchemy import text
 
 from agent_platform.settings import get_settings
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.messaging.envelope import EXCHANGE_NAME
 from agent_platform.shared.messaging.outbox import record_event
 from agent_platform.shared.messaging.publisher import OutboxPublisher, RabbitMQEventSink
@@ -22,7 +22,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 RELEASE_EVENT = "agent.release.published"
 
@@ -65,7 +65,7 @@ async def _receive(queue: Any, expected: int) -> list[dict[str, Any]]:
 
 
 async def test_release_event_is_stored_then_delivered_to_rabbitmq(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     model = await create_model(api_client, admin_headers)
     prompt_version = await create_prompt_version(api_client, admin_headers)
@@ -84,14 +84,14 @@ async def test_release_event_is_stored_then_delivered_to_rabbitmq(
     )
     assert published.status_code == 201, published.text
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         rows = (
             await session.execute(
                 text(
                     "select id, payload, status, attempts from platform.outbox_event "
-                    "where tenant_id = :tid and event_type = :etype"
+                    "where event_type = :etype"
                 ),
-                {"tid": tenant_env.tenant_id, "etype": RELEASE_EVENT},
+                {"etype": RELEASE_EVENT},
             )
         ).all()
     assert len(rows) == 1
@@ -100,7 +100,7 @@ async def test_release_event_is_stored_then_delivered_to_rabbitmq(
     assert status == "PENDING"
     assert attempts == 0
     assert envelope["event_type"] == RELEASE_EVENT
-    assert envelope["tenant_id"] == str(tenant_env.tenant_id)
+    assert "tenant_id" not in envelope
     assert envelope["payload"]["release_id"] == published.json()["release_id"]
     assert envelope["payload"]["env"] == "DEV"
 
@@ -116,7 +116,7 @@ async def test_release_event_is_stored_then_delivered_to_rabbitmq(
         messages = await _receive(queue, 1)
         assert messages[0]["event_id"] == envelope["event_id"]
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         row = (
             await session.execute(
                 text(
@@ -131,12 +131,11 @@ async def test_release_event_is_stored_then_delivered_to_rabbitmq(
 
 
 async def test_failed_delivery_keeps_event_and_retries(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         event = await record_event(
             session,
-            tenant_id=tenant_env.tenant_id,
             event_type=RELEASE_EVENT,
             payload={"agent_id": str(uuid.uuid4()), "note": "retry-me"},
         )
@@ -146,7 +145,7 @@ async def test_failed_delivery_keeps_event_and_retries(
     failing = OutboxPublisher(FailingSink(), batch_size=10)
     assert await failing.publish_once() == 0
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         row = (
             await session.execute(
                 text(
@@ -177,7 +176,7 @@ async def test_failed_delivery_keeps_event_and_retries(
         messages = await _receive(queue, 1)
         assert messages[0]["event_id"] == envelope_id
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         row = (
             await session.execute(
                 text("select status, attempts from platform.outbox_event where id = :eid"),

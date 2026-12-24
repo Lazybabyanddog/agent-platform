@@ -22,7 +22,7 @@ from agent_platform.contexts.insight.infrastructure.repositories import (
     NodeSpanRepository,
     ToolCallRepository,
 )
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     create_agent,
     create_agent_version,
@@ -30,7 +30,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 SECRET = "sk-node-span-secret"
 
@@ -105,9 +105,9 @@ def _use_tool(monkeypatch: pytest.MonkeyPatch, tool) -> None:
     monkeypatch.setattr(invocation_service, "_tool_factory", lambda actor: tool)
 
 
-async def test_node_span_table_is_tenant_scoped() -> None:
-    """node_span 迁移后：表存在且受行级安全约束。"""
-    async with system_session_scope() as session:
+async def test_node_span_table_exists_without_rls() -> None:
+    """去掉租户体系后 node_span 表仍存在，但不再启用行级安全。"""
+    async with session_scope() as session:
         row = (
             await session.execute(
                 text(
@@ -128,13 +128,13 @@ async def test_node_span_table_is_tenant_scoped() -> None:
             )
         ).all()
     assert row is not None, "insight.node_span 不存在"
-    assert row[0] is True, "node_span 未开启行级安全"
-    assert policies, "node_span 缺少租户策略"
+    assert row[0] is False, "node_span 不应再开启行级安全"
+    assert not policies, "node_span 不应再有租户策略"
 
 
 async def test_invoke_records_node_spans_and_parent_links(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -152,15 +152,15 @@ async def test_invoke_records_node_spans_and_parent_links(
     assert invoked.json()["status"] == "SUCCESS"
     run_id = uuid.UUID(invoked.json()["run_id"])
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         spans = await NodeSpanRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
         llm_calls = await LLMCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
         tool_calls = await ToolCallRepository().list_for_run(
-            session, tenant_id=tenant_env.tenant_id, run_id=run_id
+            session, run_id=run_id
         )
 
     # render → llm → tools → llm：每次进入各一条，节点平级
@@ -186,7 +186,7 @@ async def test_invoke_records_node_spans_and_parent_links(
 
 async def test_trace_returns_node_topology(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -244,7 +244,7 @@ async def test_trace_returns_node_topology(
 
 async def test_calls_without_node_spans_are_unattributed(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -261,7 +261,7 @@ async def test_calls_without_node_spans_are_unattributed(
     run_id = uuid.UUID(invoked.json()["run_id"])
 
     # 模拟未采集节点的历史数据：删掉节点 span，保留调用记录
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         await session.execute(
             text("delete from insight.node_span where run_id = :rid"), {"rid": run_id}
         )

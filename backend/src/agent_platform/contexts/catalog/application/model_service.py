@@ -135,17 +135,15 @@ class ModelService:
             raise ValidationFailedError.for_field("base_url", "must start with http:// or https://")
         if secret_ref_id is not None or secret_code is not None:
             identity = await secret_service.require_ref(
-                tenant_id=actor.tenant_id,
                 secret_id=secret_ref_id,
                 code=secret_code,
                 use=SecretUse.MODEL,
                 field="secret_code",
             )
             secret_ref_id = identity.id
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             return await ProviderRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 name=name,
                 base_url=base_url.rstrip("/"),
                 adapter=adapter,
@@ -154,8 +152,8 @@ class ModelService:
             )
 
     async def list_providers(self, *, actor: ActorContext) -> list[ModelProvider]:
-        async with session_scope(actor.tenant_id) as session:
-            return await ProviderRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            return await ProviderRepository().list(session)
 
     async def provider_secret_codes(
         self, *, actor: ActorContext, providers: list[ModelProvider]
@@ -164,20 +162,19 @@ class ModelService:
         secret_ids = [p.secret_ref_id for p in providers if p.secret_ref_id is not None]
         if not secret_ids:
             return {}
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             return await SecretRepository().codes_for(
-                session, tenant_id=actor.tenant_id, secret_ids=secret_ids
+                session, secret_ids=secret_ids
             )
 
     async def latest_provider_probes(
         self, *, actor: ActorContext
     ) -> dict[uuid.UUID, ModelProbe]:
         """供应商级最新探测摘要，供列表并排展示结论与命中标识。"""
-        async with session_scope(actor.tenant_id) as session:
-            providers = await ProviderRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            providers = await ProviderRepository().list(session)
             return await ProbeRepository().latest_by_provider(
                 session,
-                tenant_id=actor.tenant_id,
                 provider_ids=[provider.id for provider in providers],
             )
 
@@ -205,7 +202,6 @@ class ModelService:
         secret_ref_id = changes.get("secret_ref_id")
         if secret_code is not None or secret_ref_id is not None:
             identity = await secret_service.require_ref(
-                tenant_id=actor.tenant_id,
                 secret_id=secret_ref_id,
                 code=secret_code,
                 use=SecretUse.MODEL,
@@ -213,9 +209,9 @@ class ModelService:
             )
             changes["secret_ref_id"] = identity.id
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             provider = await ProviderRepository().by_id(
-                session, tenant_id=actor.tenant_id, provider_id=provider_id
+                session, provider_id=provider_id
             )
             if provider is None:
                 raise NotFoundError("model provider not found")
@@ -224,7 +220,6 @@ class ModelService:
             if diff:
                 await audit_service.record(
                     session,
-                    tenant_id=actor.tenant_id,
                     action="provider.update",
                     resource_type="model_provider",
                     resource_id=provider.id,
@@ -251,19 +246,18 @@ class ModelService:
         template = param_template or {}
         validate_template(template)
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             provider = await ProviderRepository().by_id(
-                session, tenant_id=actor.tenant_id, provider_id=provider_id
+                session, provider_id=provider_id
             )
             if provider is None:
                 raise NotFoundError("model provider not found")
             if provider.status != ProviderStatus.ACTIVE:
                 raise ResourceUnavailableError("model provider is disabled")
-            if await ModelRepository().by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await ModelRepository().by_code(session, code=code):
                 raise ConflictError(f"model code {code!r} already exists")
             return await ModelRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 provider_id=provider_id,
                 code=code,
                 model_name=model_name,
@@ -275,13 +269,13 @@ class ModelService:
             )
 
     async def list_models(self, *, actor: ActorContext) -> list[Model]:
-        async with session_scope(actor.tenant_id) as session:
-            return await ModelRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            return await ModelRepository().list(session)
 
     async def get_model(self, *, actor: ActorContext, model_id: uuid.UUID) -> Model:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             model = await ModelRepository().by_id(
-                session, tenant_id=actor.tenant_id, model_id=model_id
+                session, model_id=model_id
             )
             if model is None:
                 raise NotFoundError("model not found")
@@ -290,9 +284,9 @@ class ModelService:
     async def set_status(
         self, *, actor: ActorContext, model_id: uuid.UUID, status: ModelStatus
     ) -> Model:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             model = await ModelRepository().by_id(
-                session, tenant_id=actor.tenant_id, model_id=model_id
+                session, model_id=model_id
             )
             if model is None:
                 raise NotFoundError("model not found")
@@ -321,9 +315,9 @@ class ModelService:
         if "param_template" in changes:
             validate_template(changes["param_template"])
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             model = await ModelRepository().by_id(
-                session, tenant_id=actor.tenant_id, model_id=model_id
+                session, model_id=model_id
             )
             if model is None:
                 raise NotFoundError("model not found")
@@ -332,7 +326,6 @@ class ModelService:
             if diff:
                 await audit_service.record(
                     session,
-                    tenant_id=actor.tenant_id,
                     action="model.update",
                     resource_type="model",
                     resource_id=model.id,
@@ -345,14 +338,14 @@ class ModelService:
 
     async def probe(self, *, actor: ActorContext, model_id: uuid.UUID) -> ProbeResult:
         """模型级探测：验证上游可达、凭据有效，并比对模型清单是否包含该模型。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             model = await ModelRepository().by_id(
-                session, tenant_id=actor.tenant_id, model_id=model_id
+                session, model_id=model_id
             )
             if model is None:
                 raise NotFoundError("model not found")
             provider = await ProviderRepository().by_id(
-                session, tenant_id=actor.tenant_id, provider_id=model.provider_id
+                session, provider_id=model.provider_id
             )
             if provider is None:
                 raise NotFoundError("model provider not found")
@@ -364,7 +357,6 @@ class ModelService:
             )
 
         result = await self._probe_upstream(
-            tenant_id=actor.tenant_id,
             base_url=base_url,
             secret_ref_id=secret_ref_id,
             model_name=model_name,
@@ -377,16 +369,15 @@ class ModelService:
         self, *, actor: ActorContext, provider_id: uuid.UUID
     ) -> ProbeResult:
         """供应商级探测：只验证可达与凭据有效（能列出模型清单即视为通过）。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             provider = await ProviderRepository().by_id(
-                session, tenant_id=actor.tenant_id, provider_id=provider_id
+                session, provider_id=provider_id
             )
             if provider is None:
                 raise NotFoundError("model provider not found")
             base_url, secret_ref_id = provider.base_url, provider.secret_ref_id
 
         result = await self._probe_upstream(
-            tenant_id=actor.tenant_id,
             base_url=base_url,
             secret_ref_id=secret_ref_id,
             model_name=None,
@@ -398,33 +389,32 @@ class ModelService:
     async def provider_probes(
         self, *, actor: ActorContext, provider_id: uuid.UUID, limit: int = 20
     ) -> list[ModelProbe]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             provider = await ProviderRepository().by_id(
-                session, tenant_id=actor.tenant_id, provider_id=provider_id
+                session, provider_id=provider_id
             )
             if provider is None:
                 raise NotFoundError("model provider not found")
             return await ProbeRepository().list_for_provider(
-                session, tenant_id=actor.tenant_id, provider_id=provider_id, limit=limit
+                session, provider_id=provider_id, limit=limit
             )
 
     async def model_probes(
         self, *, actor: ActorContext, model_id: uuid.UUID, limit: int = 20
     ) -> list[ModelProbe]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             model = await ModelRepository().by_id(
-                session, tenant_id=actor.tenant_id, model_id=model_id
+                session, model_id=model_id
             )
             if model is None:
                 raise NotFoundError("model not found")
             return await ProbeRepository().list_for_model(
-                session, tenant_id=actor.tenant_id, model_id=model_id, limit=limit
+                session, model_id=model_id, limit=limit
             )
 
     async def _probe_upstream(
         self,
         *,
-        tenant_id: uuid.UUID,
         base_url: str,
         secret_ref_id: uuid.UUID | None,
         model_name: str | None,
@@ -433,7 +423,7 @@ class ModelService:
         headers: dict[str, str] = {}
         if secret_ref_id is not None:
             secret = await secret_service.resolve_for(
-                tenant_id=tenant_id, use=SecretUse.MODEL, secret_id=secret_ref_id
+                use=SecretUse.MODEL, secret_id=secret_ref_id
             )
             headers["Authorization"] = f"Bearer {secret}"
 
@@ -500,10 +490,9 @@ class ModelService:
         result: ProbeResult,
     ) -> ProbeResult:
         """落库并写审计；detail 只记结论、耗时与状态码，不含凭据。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             probe = await ProbeRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 provider_id=provider_id,
                 model_id=model_id,
                 verdict=ProbeVerdict(result.verdict),
@@ -516,7 +505,6 @@ class ModelService:
             )
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="model.probe",
                 resource_type="model" if model_id is not None else "model_provider",
                 resource_id=model_id if model_id is not None else provider_id,

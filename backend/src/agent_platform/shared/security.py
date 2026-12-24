@@ -43,7 +43,6 @@ def verify_password(password_hash: str, password: str) -> bool:
 def create_access_token(
     *,
     actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
     actor_type: str = "USER",
     ttl_seconds: int | None = None,
 ) -> tuple[str, int]:
@@ -52,7 +51,6 @@ def create_access_token(
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": str(actor_id),
-        "tid": str(tenant_id),
         "typ": actor_type,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=ttl)).timestamp()),

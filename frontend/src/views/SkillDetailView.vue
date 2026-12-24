@@ -574,7 +574,7 @@ async function toggleGrant(): Promise<void> {
       ElMessage.success('已撤销授权，该 Skill 不可被 Agent 绑定')
     } else {
       await grantSkill(skillId.value)
-      ElMessage.success('已授权给本租户，可用于 Agent 挂载')
+      ElMessage.success('已授权，可用于 Agent 挂载')
     }
   } catch (err) {
     error.value = describeError(err)
@@ -681,7 +681,7 @@ onMounted(load)
       />
       <el-alert
         v-else-if="!skill.granted"
-        title="该 Skill 尚未授权给本租户：Agent 无法挂载它，但正文与工具引用仍可编辑并保存新版本。"
+        title="该 Skill 尚未授权：Agent 无法挂载它，但正文与工具引用仍可编辑并保存新版本。"
         type="info"
         show-icon
         :closable="false"
@@ -783,7 +783,7 @@ onMounted(load)
                     <span class="field-label">工具引用</span>
                     <span class="muted">
                       已选 {{ toolVersionIds.length }} / {{ MAX_TOOLS }}；
-                      仅列出本租户已授权且可用的工具，同一工具只允许选一个版本
+                      仅列出已授权且可用的工具，同一工具只允许选一个版本
                     </span>
                   </div>
                   <div v-if="toolsError" class="error-text">{{ toolsError }}</div>
@@ -1141,7 +1141,7 @@ onMounted(load)
                     :loading="granting"
                     @click="toggleGrant"
                   >
-                    {{ grant?.granted ? '撤销授权' : '授权给本租户' }}
+                    {{ grant?.granted ? '撤销授权' : '授权' }}
                   </el-button>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 # Skill 使用说明
 
-Skill 是一段可版本化的操作说明与知识正文，按挂载顺序以 system 消息注入执行上下文；它还可以引用本租户已授权且可用的工具版本，引用工具会自动并入 Agent 的工具集。Skill 正文只写文本，不承载可执行代码、文件或附件。
+Skill 是一段可版本化的操作说明与知识正文，按挂载顺序以 system 消息注入执行上下文；它还可以引用已全局授权且可用的工具版本，引用工具会自动并入 Agent 的工具集。Skill 正文只写文本，不承载可执行代码、文件或附件。
 
 ## 1. 编写正文与创建 Skill
 
@@ -20,7 +20,7 @@ Skill 版本的风险等级取引用工具中的最高风险（`READ_ONLY < WRIT
 
 ## 2. 授权 Skill
 
-新建的 Skill 默认未授权给租户，Agent 无法挂载它。在详情页「引用方与授权」中点击「授权给本租户」后：
+新建的 Skill 默认未授权，Agent 无法挂载它。在详情页「引用方与授权」中点击「授权」后：
 
 - Agent 版本才能挂载该 Skill 并带入其工具；
 - 页面会列出引用该 Skill 的 Agent 版本与受影响的已发布环境（如 `DEV`）；
@@ -34,7 +34,7 @@ Skill 版本的风险等级取引用工具中的最高风险（`READ_ONLY < WRIT
    - 不勾选任何工具时，仅靠 Skill 带入的工具也能保存出包含工具的版本快照；
    - 若显式勾选的工具与 Skill 带入的工具是同一工具的不同版本，页面会提示「工具版本冲突」并阻止保存，需移除其中一个版本。
 4. 点击「保存为新版本」，装配快照（`snapshot_schema_version: 2`）中的 `skills` 段记录 Skill 版本，`tools` 记录来源（`explicit` 或 `skill:<code>`）。
-5. 在「发布面板」选择环境（如 `DEV`）执行体检并发布。发布与试调前都会复检 Skill 版本存在、启用且本租户已授权，以及 Skill 内部工具仍已授权可用。
+5. 在「发布面板」选择环境（如 `DEV`）执行体检并发布。发布与试调前都会复检 Skill 版本存在、启用且已授权，以及 Skill 内部工具仍已授权可用。
 
 ## 4. 升级语义
 
@@ -62,14 +62,14 @@ uvicorn.run(m.streamable_http_app(), host="127.0.0.1", port=8002, log_level="war
 步骤：
 
 1. 登录控制台后进入「Skill 管理」，新建 `smoke_skill`，正文填写天气查询步骤，工具引用选择 `weather_assitant` 的一个版本，保存为 `v1`。
-2. 切到「引用方与授权」点击「授权给本租户」。
+2. 切到「引用方与授权」点击「授权」。
 3. 打开 `weather_code` 详情，在 Skill 中选择 `smoke_skill` 对应版本；如原有显式工具 `weather_assitant` 版本冲突则移除显式工具，保存新版本并发布到 `DEV`。
 4. 用试调或接口调用（输入变量按 Prompt 声明，例如 `current_date` 传入用户问题）：
 
    ```bash
    TOKEN=$(curl -s -X POST http://localhost:8010/api/v1/auth/login \
      -H "Content-Type: application/json" \
-     -d '{"tenant_code":"default","email":"admin@example.com","password":"ChangeMe123!"}' \
+     -d '{"email":"admin@example.com","password":"ChangeMe123!"}' \
      | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
    curl -s -X POST http://localhost:8010/api/v1/agents/<agent_id>/invoke \
      -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

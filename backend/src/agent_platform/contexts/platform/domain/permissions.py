@@ -6,8 +6,10 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
-    TENANT_MANAGE = "tenant:manage"
-    TENANT_READ = "tenant:read"
+    USER_MANAGE = "user:manage"
+    DEPARTMENT_MANAGE = "department:manage"
+    ROLE_MANAGE = "role:manage"
+    WORKER_MANAGE = "worker:manage"
 
     AGENT_READ = "agent:read"
     AGENT_MANAGE = "agent:manage"
@@ -29,15 +31,13 @@ class Permission(StrEnum):
     SECRET_MANAGE = "secret:manage"
     APIKEY_MANAGE = "apikey:manage"
     AUDIT_READ = "audit:read"
-    GRANT_MANAGE = "grant:manage"
 
     RUN_READ = "run:read"
     RUN_DELETE = "run:delete"
     INSIGHT_READ_CONTENT = "insight:read_content"
 
 
-ROLE_ADMIN = "tenant_admin"
-ROLE_PLATFORM_ADMIN = "platform_admin"
+ROLE_ADMIN = "admin"
 ROLE_MEMBER = "member"
 
 # 内置角色 -> 权限点
@@ -49,6 +49,7 @@ BUILTIN_ROLE_PERMISSIONS: dict[str, list[str]] = {
         Permission.MODEL_READ.value,
         Permission.PROMPT_READ.value,
         Permission.TOOL_READ.value,
+        Permission.SKILL_READ.value,
         Permission.RUN_READ.value,
         Permission.RUN_DELETE.value,
     ],

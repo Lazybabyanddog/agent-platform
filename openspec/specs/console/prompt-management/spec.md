@@ -13,7 +13,7 @@
 #### Scenario: 进入列表
 
 - **WHEN** 具备 `PROMPT_READ` 的用户打开 Prompt 管理
-- **THEN** 系统展示本租户全部 Prompt 的 code、名称、描述与状态
+- **THEN** 系统展示平台内全部 Prompt 的 code、名称、描述与状态
 
 #### Scenario: 按关键字过滤
 
@@ -22,7 +22,7 @@
 
 #### Scenario: 无数据
 
-- **WHEN** 本租户还没有任何 Prompt
+- **WHEN** 平台还没有任何 Prompt
 - **THEN** 列表展示空状态与新建入口，不显示报错
 
 ### Requirement: 新建 Prompt
@@ -36,7 +36,7 @@
 
 #### Scenario: code 冲突
 
-- **WHEN** 提交的 `code` 在本租户已存在
+- **WHEN** 提交的 `code` 已存在
 - **THEN** 界面在 `code` 字段上提示冲突，其余输入保持不变
 
 #### Scenario: 只读用户

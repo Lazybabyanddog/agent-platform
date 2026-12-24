@@ -1,14 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useSessionStore } from '@/stores/session'
-import { ROLE_PLATFORM_ADMIN } from '@/utils/roles'
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?: string
     permission?: string
-    /** 平台级页面按角色控制：权限点对内置管理员短路放行，表达不了跨租户可见性。 */
-    role?: string
   }
 }
 
@@ -16,7 +13,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
-      // 默认落在工作台；没有运行读取权限的用户回到 Agent 列表，避免直接撞权限拦截
+      // 默认落在工作台；没有运行读取权限的用户回到 Agent 管理，避免直接撞权限拦截
       path: '/',
       redirect: () => (useSessionStore().can('run:read') ? '/dashboard' : '/agents'),
     },
@@ -33,10 +30,16 @@ const router = createRouter({
       meta: { title: '监控中心', permission: 'run:read' },
     },
     {
+      path: '/plaza',
+      name: 'plaza',
+      component: () => import('@/views/PlazaView.vue'),
+      meta: { title: 'Agent 广场', permission: 'agent:read' },
+    },
+    {
       path: '/agents',
       name: 'agents',
       component: () => import('@/views/AgentListView.vue'),
-      meta: { title: 'Agent 列表', permission: 'agent:read' },
+      meta: { title: 'Agent 管理', permission: 'agent:read' },
     },
     {
       path: '/agents/:agentId/versions',
@@ -138,7 +141,25 @@ const router = createRouter({
       path: '/workers',
       name: 'workers',
       component: () => import('@/views/WorkerView.vue'),
-      meta: { title: 'Worker 管理', role: ROLE_PLATFORM_ADMIN },
+      meta: { title: 'Worker 管理', permission: 'worker:manage' },
+    },
+    {
+      path: '/system/users',
+      name: 'system-users',
+      component: () => import('@/views/UserManagementView.vue'),
+      meta: { title: '用户管理', permission: 'user:manage' },
+    },
+    {
+      path: '/system/departments',
+      name: 'system-departments',
+      component: () => import('@/views/DepartmentManagementView.vue'),
+      meta: { title: '部门管理', permission: 'department:manage' },
+    },
+    {
+      path: '/system/roles',
+      name: 'system-roles',
+      component: () => import('@/views/RoleManagementView.vue'),
+      meta: { title: '角色管理', permission: 'role:manage' },
     },
     {
       path: '/forbidden',
@@ -153,10 +174,6 @@ const router = createRouter({
 router.beforeEach((to) => {
   const session = useSessionStore()
   if (!session.token) return true
-  // 角色优先：平台级页面不挂权限点，只能判角色
-  if (to.meta.role && !session.hasRole(to.meta.role)) {
-    return { name: 'forbidden', query: { from: to.fullPath, need: to.meta.role } }
-  }
   const required = to.meta.permission
   if (!required || session.can(required)) return true
   return { name: 'forbidden', query: { from: to.fullPath, need: required } }

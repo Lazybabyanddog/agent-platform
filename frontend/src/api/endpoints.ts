@@ -8,6 +8,13 @@ export type Agent = Schema<'AgentResponse'>
 export type AgentPage = Schema<'AgentListResponse'>
 export type AgentConfigInput = Schema<'AgentConfigRequest'>
 export type AgentVersionCreateInput = Schema<'AgentVersionCreateRequest'>
+export type SetAgentAvatarBody = Schema<'AgentAvatarRequest'>
+export type AgentListingState = Schema<'AgentListingState'>
+export type ListingSubject = Schema<'ListingSubject'>
+export type ListingSubjectType = ListingSubject['type']
+export type AgentListingAccess = Schema<'AgentListingAccessResponse'>
+export type PlazaAgent = Schema<'PlazaAgentItem'>
+export type PlazaAgentPage = Schema<'PlazaAgentListResponse'>
 export type AgentEnvironmentState = Schema<'AgentEnvironmentState'>
 export type AgentStatus = Schema<'AgentStatus'>
 export type AgentType = Schema<'AgentType'>
@@ -150,6 +157,96 @@ export function fetchMe(): Promise<MeResponse> {
   return api.get<MeResponse>('/auth/me')
 }
 
+// ---------------------------------------------------------------- 系统管理
+
+export type User = Schema<'UserResponse'>
+export type UserRoleBrief = Schema<'RoleBriefResponse'>
+export type UserStatus = User['status']
+type UserCreateBody = RequestBodyOf<Operation<'/api/v1/users', 'post'>>
+type UserUpdateBody = RequestBodyOf<Operation<'/api/v1/users/{user_id}', 'patch'>>
+type UserResetPasswordBody = RequestBodyOf<
+  Operation<'/api/v1/users/{user_id}/reset-password', 'post'>
+>
+type UserRolesBody = RequestBodyOf<Operation<'/api/v1/users/{user_id}/roles', 'put'>>
+
+export function listUsers(
+  query: { page?: number; page_size?: number; department_id?: string | null } = {},
+): Promise<{ items: User[]; total: number }> {
+  return api.get('/users', { ...query })
+}
+
+export function createUser(body: UserCreateBody): Promise<User> {
+  return api.post<User>('/users', body)
+}
+
+export function updateUser(userId: string, body: UserUpdateBody): Promise<User> {
+  return api.patch<User>(`/users/${userId}`, body)
+}
+
+export function resetUserPassword(userId: string, body: UserResetPasswordBody): Promise<void> {
+  return api.post<void>(`/users/${userId}/reset-password`, body)
+}
+
+export function setUserRoles(userId: string, body: UserRolesBody): Promise<User> {
+  return api.put<User>(`/users/${userId}/roles`, body)
+}
+
+export type Department = Schema<'DepartmentResponse'>
+type DepartmentCreateBody = RequestBodyOf<Operation<'/api/v1/departments', 'post'>>
+type DepartmentUpdateBody = RequestBodyOf<Operation<'/api/v1/departments/{department_id}', 'patch'>>
+
+export function listDepartments(): Promise<{ items: Department[]; total: number }> {
+  return api.get('/departments')
+}
+
+export function createDepartment(body: DepartmentCreateBody): Promise<Department> {
+  return api.post<Department>('/departments', body)
+}
+
+export function updateDepartment(
+  departmentId: string,
+  body: DepartmentUpdateBody,
+): Promise<Department> {
+  return api.patch<Department>(`/departments/${departmentId}`, body)
+}
+
+export function deleteDepartment(departmentId: string): Promise<void> {
+  return api.delete<void>(`/departments/${departmentId}`)
+}
+
+export type Role = Schema<'RoleResponse'>
+export type PermissionItem = Schema<'PermissionResponse'>
+type RoleCreateBody = RequestBodyOf<Operation<'/api/v1/roles', 'post'>>
+type RoleUpdateBody = RequestBodyOf<Operation<'/api/v1/roles/{role_id}', 'patch'>>
+type RolePermissionsBody = RequestBodyOf<Operation<'/api/v1/roles/{role_id}/permissions', 'put'>>
+
+export function listPermissions(): Promise<{ items: PermissionItem[]; total: number }> {
+  return api.get('/permissions')
+}
+
+export function listRoles(): Promise<{ items: Role[]; total: number }> {
+  return api.get('/roles')
+}
+
+export function createRole(body: RoleCreateBody): Promise<Role> {
+  return api.post<Role>('/roles', body)
+}
+
+export function updateRole(roleId: string, body: RoleUpdateBody): Promise<Role> {
+  return api.patch<Role>(`/roles/${roleId}`, body)
+}
+
+export function deleteRole(roleId: string): Promise<void> {
+  return api.delete<void>(`/roles/${roleId}`)
+}
+
+export function setRolePermissions(
+  roleId: string,
+  body: RolePermissionsBody,
+): Promise<Role> {
+  return api.put<Role>(`/roles/${roleId}/permissions`, body)
+}
+
 export interface AgentListQuery {
   page?: number
   page_size?: number
@@ -157,11 +254,38 @@ export interface AgentListQuery {
   type?: AgentType | null
   tag?: string | null
   q?: string | null
+  listed?: boolean | null
 }
 
 /** 服务端分页列表；每项自带 DEV/TEST/PROD 当前生效版本（未发布为 null）。 */
 export function listAgents(query: AgentListQuery = {}): Promise<AgentPage> {
   return api.get<AgentPage>('/agents', { ...query })
+}
+
+/** 广场卡片：按 PROD 指针读取版本，并只返回当前成员可见的已上架 Agent。 */
+export function listPlazaAgents(
+  query: { page?: number; page_size?: number } = {},
+): Promise<PlazaAgentPage> {
+  return api.get<PlazaAgentPage>('/plaza/agents', { ...query })
+}
+
+export function setAgentAvatar(agentId: string, body: SetAgentAvatarBody): Promise<Agent> {
+  return api.put<Agent>(`/agents/${agentId}/avatar`, body)
+}
+
+export function setAgentListing(agentId: string, body: { listed: boolean }): Promise<AgentListingState> {
+  return api.post<AgentListingState>(`/agents/${agentId}/listing`, body)
+}
+
+export function getAgentListingAccess(agentId: string): Promise<AgentListingAccess> {
+  return api.get<AgentListingAccess>(`/agents/${agentId}/listing/access`)
+}
+
+export function setAgentListingAccess(
+  agentId: string,
+  subjects: ListingSubject[],
+): Promise<AgentListingAccess> {
+  return api.post<AgentListingAccess>(`/agents/${agentId}/listing/access`, { subjects })
 }
 
 export function createAgent(body: CreateAgentBody): Promise<Agent> {
@@ -256,7 +380,7 @@ export interface SessionListQuery {
   env?: Environment | null
   start?: string | null
   end?: string | null
-  /** 默认 true：只列出本人创建（或未记录创建者）的会话；false 可见同租户其他用户会话。 */
+  /** 默认 true：只列出本人创建（或未记录创建者）的会话；false 可见其他用户的会话。 */
   mine_only?: boolean
   /** 默认 true：过期会话仍返回并标记 `expired=true`。 */
   include_expired?: boolean
@@ -373,7 +497,7 @@ export type WorkerInstance = Schema<'WorkerInstanceResponse'>
 export type WorkerSummary = Schema<'WorkerSummaryResponse'>
 export type WorkerList = Schema<'WorkerListResponse'>
 
-/** Worker 池清单：平台级跨租户数据，仅平台管理员可读（服务端校验）。 */
+/** Worker 池清单：平台级数据，需要 worker:manage 权限点（服务端校验）。 */
 export function listWorkers(): Promise<WorkerList> {
   return api.get<WorkerList>('/workers')
 }

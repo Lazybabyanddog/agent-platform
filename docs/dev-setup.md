@@ -18,7 +18,7 @@ docker compose -f deploy/docker-compose.dev.yml ps
 | Redis | 6380 | 避开本机已有的 6379 |
 | RabbitMQ | 5672 / 15672 | 管理台 http://localhost:15672 （`agent/agent`） |
 
-`agent_app` 是非超级用户，RLS 才会真正生效；它由 `deploy/postgres/init/01-app-role.sql` 在首次初始化时创建。
+`agent_app` 是非超级用户应用角色，由 `deploy/postgres/init/01-app-role.sql` 在首次初始化时创建；部署为单组织，不再启用 RLS。
 
 ## 2. 创建 Python 环境并安装后端
 
@@ -48,17 +48,14 @@ cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
 ```bash
 # backend/
 alembic upgrade head
-alembic current        # 应为 0006_tool_call_tool_index (head)
+alembic current        # 应为 0023_drop_tenancy_org_rbac (head)
 ```
 
-当前共 6 个迁移，依次为 `0001_platform` → `0002_catalog` → `0003_agent` → `0004_execution` → `0005_insight` → `0006_tool_call_tool_index`。
+当前迁移链为 `0001_platform` → … → `0022_run_applied_skills` → `0023_drop_tenancy_org_rbac`（最新为 0023）。
 
-回退验证（可选）：
+> 迁移 `0023_drop_tenancy_org_rbac` 不可逆（去掉租户相关表/列/RLS 并新增 `platform.department` 与 `user_account.department_id`）。从多租户版本的开发库升级时请先备份或直接重建开发库，升级后再执行第 5 步 `bootstrap` 重建权限点与内置角色种子。
 
-```bash
-alembic downgrade -1
-alembic upgrade head
-```
+回退验证（可选）：仅 0023 之前的迁移支持回退；若当前为 head 则不可 `downgrade`。
 
 ## 5. 初始化内置数据（幂等，可重复执行）
 
@@ -67,25 +64,23 @@ alembic upgrade head
 python -m agent_platform.bootstrap
 ```
 
-默认创建：
+默认创建（单组织，无租户）：
 
-- 18 个权限点与 `platform_admin` / `tenant_admin` / `member` 三个内置角色；
-- 租户 `default`；
-- 管理员 `admin@example.com / ChangeMe123!`，并授予 `tenant_admin`。
+- 22 个权限点与 `admin` / `member` 两个内置角色及权限绑定（`admin` 自动拥有全部权限点）；
+- 管理员 `admin@example.com / ChangeMe123!`，并授予 `admin` 角色。
 
 可用环境变量覆盖：
 
 ```bash
-BOOTSTRAP_TENANT_CODE=acme \
-BOOTSTRAP_TENANT_NAME="Acme" \
 BOOTSTRAP_ADMIN_EMAIL=admin@acme.com \
 BOOTSTRAP_ADMIN_PASSWORD='S3cure-Pass!' \
+BOOTSTRAP_ADMIN_NAME='Admin' \
 python -m agent_platform.bootstrap
 # PowerShell 不支持行内赋值，请逐行设置后再执行：
-# $env:BOOTSTRAP_TENANT_CODE="acme"; $env:BOOTSTRAP_ADMIN_EMAIL="admin@acme.com"; python -m agent_platform.bootstrap
+# $env:BOOTSTRAP_ADMIN_EMAIL="admin@acme.com"; python -m agent_platform.bootstrap
 ```
 
-连续执行两次输出第二次为 `created_tenant=False created_user=False role_assigned=False`，不会产生重复数据。
+连续执行两次输出第二次为 `created_user=False role_assigned=False`，不会产生重复数据。
 
 ## 6. 启动后端
 
@@ -100,7 +95,7 @@ uvicorn agent_platform.main:app --reload --port 8010
 curl http://localhost:8010/healthz
 curl -X POST http://localhost:8010/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"tenant_code":"default","email":"admin@example.com","password":"ChangeMe123!"}'
+  -d '{"email":"admin@example.com","password":"ChangeMe123!"}'
 ```
 
 登录响应里的 `access_token` 用于后续请求：`Authorization: Bearer <token>`。Swagger UI 在 http://localhost:8010/docs 。
@@ -160,7 +155,9 @@ VITE_API_TARGET=http://localhost:8000 npm run dev
 ```
 
 控制台入口：Agent 列表 → Prompt 管理（列表 + 详情：模板/变量编辑、渲染预览、版本对比）→ 工具管理（列表 + 详情：契约编辑、版本历史、授权、测试调用、调用记录）→ 版本与快照（含两版本 diff）→ 发布与回滚 → 调试台（同步调用 + 轨迹）。
-首屏未登录时展示登录表单，使用第 5 步创建的管理员账号填写租户编码 `default`。
+首屏未登录时展示登录表单，使用第 5 步创建的管理员账号邮箱与密码登录（单组织部署，无需租户编码）。
+
+「系统管理」分组包含用户管理、部门管理、角色管理页面，由权限点 `user:manage` / `department:manage` / `role:manage` 控制可见性；「Worker 管理」由 `worker:manage` 控制；`member` 角色仅拥有 8 个只读/调用类权限点。
 
 Prompt 页面的手动路径：Prompt 管理 → 新建（编码 / 名称 / 描述）→ 详情页写三条消息（system / user / assistant）并声明两个变量（其一设置默认值）→「保存为新版本」生成 v1 → 变量区填值后「渲染预览」→ 改模板再保存 v2 → 版本对比选 v1 → v2。只有 `prompt:read` 的只读账号看不到新建与保存入口。
 
@@ -186,11 +183,11 @@ pytest tests/integration    # 需要 docker 依赖在线
 pytest tests/e2e            # 端到端验收：完整主链 / 回滚 / 越权阻断 / 审计追溯
 ```
 
-集成与端到端测试每个用例使用独立租户并在结束后清理，不会污染 `default` 租户；端到端的模型与工具上游是确定性替身，不需要外部 LLM 凭据。
+集成与端到端测试通过 `org_env` 清理业务数据（保留权限点与内置角色），不会污染本地开发数据；端到端的模型与工具上游是确定性替身，不需要外部 LLM 凭据。
 
 ## 常见问题
 
-- **RLS 查不到数据**：应用连接串用了超级用户。请确认 `DATABASE_URL` 里是 `agent_app`。
 - **Redis 连不上**：本机 6379 被占用时 compose 映射到 6380，`REDIS_URL` 需为 `redis://localhost:6380/0`。
 - **`alembic upgrade` 报权限不足**：`MIGRATION_DATABASE_URL` 必须是超级用户 `agent`。
-- **登录 403 tenant is suspended**：该租户被停用，用 `PATCH /api/v1/tenants/{id}/status` 改回 `ACTIVE`。
+- **登录被拒 / 403**：可能是账号被禁用（用户管理页重新启用），或缺少对应权限点（检查用户所分配角色的权限点，如 `user:manage`、`role:manage`、`worker:manage`）。
+- **`alembic downgrade` 报错**：`0023_drop_tenancy_org_rbac` 不可逆，无法回退；请重建开发库。

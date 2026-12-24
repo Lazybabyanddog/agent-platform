@@ -302,7 +302,7 @@ async function toggleGrant(): Promise<void> {
       ElMessage.success('已撤销授权，该工具不可被新的 Agent 版本绑定')
     } else {
       await grantTool(toolId.value)
-      ElMessage.success('已授权给本租户，可用于 Agent 绑定')
+      ElMessage.success('已授权，可用于 Agent 绑定')
     }
     grant.value = await getToolGrant(toolId.value)
     tool.value = await getTool(toolId.value)
@@ -456,7 +456,7 @@ onMounted(load)
       />
       <el-alert
         v-else-if="grant && !grant.granted"
-        title="该工具尚未授权给本租户：Agent 无法绑定它，但契约仍可编辑并保存新版本。"
+        title="该工具尚未授权：Agent 无法绑定它，但契约仍可编辑并保存新版本。"
         type="info"
         show-icon
         :closable="false"

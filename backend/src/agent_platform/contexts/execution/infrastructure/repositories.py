@@ -28,28 +28,28 @@ from agent_platform.contexts.execution.infrastructure.tables import (
 
 class RunRepository:
     async def create(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, **values: Any
+        self, session: AsyncSession, **values: Any
     ) -> Run:
-        run = Run(tenant_id=tenant_id, **values)
+        run = Run(**values)
         session.add(run)
         await session.flush()
         return run
 
     async def by_id(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> Run | None:
         return await session.scalar(
-            select(Run).where(Run.tenant_id == tenant_id, Run.id == run_id)
+            select(Run).where(Run.id == run_id)
         )
 
     async def count_for_agent(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, agent_id: uuid.UUID
+        self, session: AsyncSession, *, agent_id: uuid.UUID
     ) -> int:
         return int(
             await session.scalar(
                 select(func.count())
                 .select_from(Run)
-                .where(Run.tenant_id == tenant_id, Run.agent_id == agent_id)
+                .where(Run.agent_id == agent_id)
             )
             or 0
         )
@@ -58,14 +58,12 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         config_hash: str,
     ) -> Run | None:
         return await session.scalar(
             select(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.agent_id == agent_id,
                 Run.kind == RunKind.PREVIEW,
                 Run.config_hash == config_hash,
@@ -78,7 +76,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID | None = None,
         kind: RunKind | None = None,
         status: RunStatus | None = None,
@@ -88,7 +85,7 @@ class RunRepository:
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Run], int]:
-        conditions: list[Any] = [Run.tenant_id == tenant_id]
+        conditions: list[Any] = []
         if agent_id is not None:
             conditions.append(Run.agent_id == agent_id)
         if kind is not None:
@@ -123,14 +120,12 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         execution_session_id: uuid.UUID,
     ) -> list[Run]:
         """会话内的运行，按开始时间升序：历史轮次依此对齐。"""
         rows = await session.scalars(
             select(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.execution_session_id == execution_session_id,
             )
             .order_by(Run.started_at, Run.id)
@@ -154,7 +149,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str,
         now: datetime,
@@ -167,7 +161,6 @@ class RunRepository:
         stmt = (
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status.in_([RunStatus.PENDING, RunStatus.QUEUED]),
                 Run.cancel_requested_at.is_(None),
@@ -190,14 +183,12 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         now: datetime,
     ) -> None:
         await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status == RunStatus.PENDING,
             )
@@ -209,7 +200,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str,
         now: datetime,
@@ -219,7 +209,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status == RunStatus.RUNNING,
                 Run.worker_id == worker_id,
@@ -233,7 +222,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str,
         attempt_no: int,
@@ -245,7 +233,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.worker_id == worker_id,
                 Run.attempt_no == attempt_no,
@@ -265,7 +252,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str,
         attempt_no: int,
@@ -275,7 +261,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.worker_id == worker_id,
                 Run.attempt_no == attempt_no,
@@ -295,7 +280,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str,
         now: datetime,
@@ -305,7 +289,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status == RunStatus.WAITING,
                 Run.cancel_requested_at.is_(None),
@@ -326,7 +309,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         now: datetime,
         reason: str,
@@ -335,7 +317,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status.in_(
                     [RunStatus.PENDING, RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING]
@@ -356,7 +337,6 @@ class RunRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         now: datetime,
         reason: str,
@@ -364,7 +344,6 @@ class RunRepository:
         result = await session.execute(
             update(Run)
             .where(
-                Run.tenant_id == tenant_id,
                 Run.id == run_id,
                 Run.status.in_(
                     [RunStatus.PENDING, RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING]
@@ -409,7 +388,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         env: Environment,
         kind: RunKind,
@@ -417,7 +395,6 @@ class ExecutionSessionRepository:
     ) -> ExecutionSession | None:
         return await session.scalar(
             select(ExecutionSession).where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.agent_id == agent_id,
                 ExecutionSession.env == env,
                 ExecutionSession.kind == kind,
@@ -431,12 +408,10 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
     ) -> ExecutionSession | None:
         return await session.scalar(
             select(ExecutionSession).where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
                 ExecutionSession.deleted_at.is_(None),
             )
@@ -446,7 +421,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         env: Environment,
         kind: RunKind,
@@ -459,7 +433,6 @@ class ExecutionSessionRepository:
         title: str | None = None,
     ) -> ExecutionSession:
         row = ExecutionSession(
-            tenant_id=tenant_id,
             agent_id=agent_id,
             env=env,
             kind=kind,
@@ -482,7 +455,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
         now: datetime,
         stale_before: datetime,
@@ -496,7 +468,6 @@ class ExecutionSessionRepository:
         statement = (
             update(ExecutionSession)
             .where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
                 or_(
                     ExecutionSession.status == SessionStatus.IDLE,
@@ -526,7 +497,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
         now: datetime,
         expires_at: datetime,
@@ -534,7 +504,6 @@ class ExecutionSessionRepository:
         statement = (
             update(ExecutionSession)
             .where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
             )
             .values(
@@ -553,7 +522,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
         now: datetime,
     ) -> None:
@@ -561,7 +529,6 @@ class ExecutionSessionRepository:
         statement = (
             update(ExecutionSession)
             .where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
             )
             .values(
@@ -579,7 +546,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
         now: datetime,
         lease_expires_at: datetime,
@@ -587,7 +553,6 @@ class ExecutionSessionRepository:
         statement = (
             update(ExecutionSession)
             .where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
                 ExecutionSession.status == SessionStatus.BUSY,
             )
@@ -600,7 +565,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         session_id: uuid.UUID,
         title: str | None = None,
         now: datetime,
@@ -613,7 +577,6 @@ class ExecutionSessionRepository:
         statement = (
             update(ExecutionSession)
             .where(
-                ExecutionSession.tenant_id == tenant_id,
                 ExecutionSession.id == session_id,
             )
             .values(**values)
@@ -642,7 +605,6 @@ class ExecutionSessionRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         kind: RunKind | None = None,
         env: Environment | None = None,
@@ -655,7 +617,6 @@ class ExecutionSessionRepository:
         page_size: int = 20,
     ) -> tuple[list[tuple[ExecutionSession, int | None]], int]:
         conditions: list[Any] = [
-            ExecutionSession.tenant_id == tenant_id,
             ExecutionSession.agent_id == agent_id,
             # 已删除的会话不进列表，与其待回收的内容无关
             ExecutionSession.deleted_at.is_(None),
@@ -707,13 +668,11 @@ class ExecutionEventRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         type: str,
         payload: dict[str, Any],
     ) -> ExecutionEvent:
         event = ExecutionEvent(
-            tenant_id=tenant_id,
             run_id=run_id,
             seq=await self.next_seq(session, run_id=run_id),
             type=type,
@@ -724,23 +683,22 @@ class ExecutionEventRepository:
         return event
 
     async def list_for_run(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> list[ExecutionEvent]:
         return list(
             await session.scalars(
                 select(ExecutionEvent)
-                .where(ExecutionEvent.tenant_id == tenant_id, ExecutionEvent.run_id == run_id)
+                .where(ExecutionEvent.run_id == run_id)
                 .order_by(ExecutionEvent.seq)
             )
         )
 
     async def completed_output(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> str | None:
         payload = await session.scalar(
             select(ExecutionEvent.payload)
             .where(
-                ExecutionEvent.tenant_id == tenant_id,
                 ExecutionEvent.run_id == run_id,
                 ExecutionEvent.type == "run.completed",
             )
@@ -757,13 +715,11 @@ class CheckpointRepository:
         self,
         session: AsyncSession,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         thread_id: str,
         checkpoint_id: str,
     ) -> CheckpointRef:
         ref = CheckpointRef(
-            tenant_id=tenant_id,
             run_id=run_id,
             thread_id=thread_id,
             checkpoint_id=checkpoint_id,
@@ -773,11 +729,11 @@ class CheckpointRepository:
         return ref
 
     async def by_run(
-        self, session: AsyncSession, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, session: AsyncSession, *, run_id: uuid.UUID
     ) -> CheckpointRef | None:
         return await session.scalar(
             select(CheckpointRef).where(
-                CheckpointRef.tenant_id == tenant_id, CheckpointRef.run_id == run_id
+                CheckpointRef.run_id == run_id
             )
         )
 

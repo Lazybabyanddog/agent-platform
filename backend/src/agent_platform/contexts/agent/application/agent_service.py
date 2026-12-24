@@ -13,7 +13,12 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
-from agent_platform.contexts.agent.domain.enums import AgentStatus, AgentType, Environment
+from agent_platform.contexts.agent.domain.enums import (
+    AgentStatus,
+    AgentType,
+    Environment,
+    ListingSubjectType,
+)
 from agent_platform.contexts.agent.domain.snapshot import (
     SNAPSHOT_SCHEMA_VERSION,
     bindings_for_snapshot,
@@ -27,10 +32,15 @@ from agent_platform.contexts.agent.infrastructure.repositories import (
     AgentRepository,
     AgentVersionRepository,
     BindingRepository,
+    ListingRepository,
     PointerRepository,
     ReleaseRepository,
 )
-from agent_platform.contexts.agent.infrastructure.tables import Agent, AgentVersion
+from agent_platform.contexts.agent.infrastructure.tables import (
+    Agent,
+    AgentListing,
+    AgentVersion,
+)
 from agent_platform.contexts.catalog.domain.enums import (
     ModelStatus,
     PromptStatus,
@@ -71,10 +81,34 @@ from agent_platform.shared.hashing import config_hash
 
 @dataclass(frozen=True, slots=True)
 class AgentListItem:
-    """列表/详情条目：身份与三环境生效状态一起返回。"""
+    """列表/详情条目：身份、三环境生效状态与广场上架状态一起返回。"""
 
     agent: Agent
     environments: dict[str, dict[str, Any] | None]
+    listing: AgentListing | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PlazaAgentItem:
+    """广场卡片条目：展示身份、所属人、PROD 生效版本与上架时间。"""
+
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str | None
+    avatar_key: str | None
+    tags: list[str]
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+    prod_version_no: int
+    prod_released_at: datetime
+    listed_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ListingAccessSubject:
+    type: ListingSubjectType
+    id: uuid.UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,13 +168,13 @@ class AgentService:
                 details=[{"field": "config", "reason": "model_id and prompt_version_id are required"}],
             )
 
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = AgentRepository()
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await repo.by_code(session, code=code):
                 raise ConflictError(f"agent code {code!r} already exists")
             agent = await repo.create(
+
                 session,
-                tenant_id=actor.tenant_id,
                 code=code,
                 name=name,
                 description=description,
@@ -152,7 +186,6 @@ class AgentService:
             if model_id is not None and prompt_version_id is not None:
                 assembled = await self.assemble_snapshot(
                     session,
-                    tenant_id=actor.tenant_id,
                     agent_code=agent.code,
                     model_id=model_id,
                     prompt_version_id=prompt_version_id,
@@ -168,7 +201,6 @@ class AgentService:
                     )
                 await self._persist_version(
                     session,
-                    tenant_id=actor.tenant_id,
                     agent_id=agent.id,
                     assembled=assembled,
                     note="initial config",
@@ -185,19 +217,18 @@ class AgentService:
         name: str | None = None,
     ) -> Agent:
         """复制身份与最新配置；不复制发布、指针与运行记录。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = AgentRepository()
-            source = await repo.by_id(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+            source = await repo.by_id(session, agent_id=agent_id)
             if source is None:
                 raise NotFoundError("agent not found")
             if source.status == AgentStatus.ARCHIVED:
                 raise ConflictError("agent is archived", code="AGENT_ARCHIVED")
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await repo.by_code(session, code=code):
                 raise ConflictError(f"agent code {code!r} already exists")
 
             copied = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 code=code,
                 name=name or f"{source.name} (copy)",
                 description=source.description,
@@ -212,7 +243,6 @@ class AgentService:
             if latest is not None:
                 version = await AgentVersionRepository().create(
                     session,
-                    tenant_id=actor.tenant_id,
                     agent_id=copied.id,
                     version_no=1,
                     snapshot_schema_version=latest.snapshot_schema_version,
@@ -223,14 +253,12 @@ class AgentService:
                 )
                 await BindingRepository().create_many(
                     session,
-                    tenant_id=actor.tenant_id,
                     bindings=bindings_for_snapshot(
                         agent_version_id=version.id, snapshot=version.snapshot
                     ),
                 )
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.copied",
                 resource_type="agent",
                 resource_id=copied.id,
@@ -244,16 +272,23 @@ class AgentService:
             )
             return copied
 
-    async def activate(self, *, actor: ActorContext, agent_id: uuid.UUID) -> Agent:
+    async def _status_result(self, session, agent: Agent) -> AgentListItem:
+        environments = await self._environments_map(session, agent_ids=[agent.id])
+        listing = await ListingRepository().get(session, agent_id=agent.id)
+        return AgentListItem(
+            agent=agent, environments=environments[agent.id], listing=listing
+        )
+
+    async def activate(self, *, actor: ActorContext, agent_id: uuid.UUID) -> AgentListItem:
         """重新启用：只对发布过的 Agent 有效，且不改动发布指针。"""
-        async with session_scope(actor.tenant_id) as session:
-            agent = await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
             if agent.status == AgentStatus.ACTIVE:
-                return agent
+                return await self._status_result(session, agent)
             ensure_transition(agent.status, AgentStatus.ACTIVE)
             if (
                 await ReleaseRepository().count_for_agent(
-                    session, tenant_id=actor.tenant_id, agent_id=agent_id
+                    session, agent_id=agent_id
                 )
                 == 0
             ):
@@ -271,7 +306,6 @@ class AgentService:
             agent.status = AgentStatus.ACTIVE
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.activated",
                 resource_type="agent",
                 resource_id=agent.id,
@@ -279,19 +313,18 @@ class AgentService:
                 detail={"from": previous.value, "to": AgentStatus.ACTIVE.value},
             )
             await session.refresh(agent)
-            return agent
+            return await self._status_result(session, agent)
 
-    async def deactivate(self, *, actor: ActorContext, agent_id: uuid.UUID) -> Agent:
+    async def deactivate(self, *, actor: ActorContext, agent_id: uuid.UUID) -> AgentListItem:
         """停用：立即阻断新调用，发布记录与指针保持不变。"""
-        async with session_scope(actor.tenant_id) as session:
-            agent = await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
             if agent.status == AgentStatus.INACTIVE:
-                return agent
+                return await self._status_result(session, agent)
             ensure_transition(agent.status, AgentStatus.INACTIVE)
             agent.status = AgentStatus.INACTIVE
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.deactivated",
                 resource_type="agent",
                 resource_id=agent.id,
@@ -299,20 +332,19 @@ class AgentService:
                 detail={"to": AgentStatus.INACTIVE.value},
             )
             await session.refresh(agent)
-            return agent
+            return await self._status_result(session, agent)
 
-    async def archive(self, *, actor: ActorContext, agent_id: uuid.UUID) -> Agent:
+    async def archive(self, *, actor: ActorContext, agent_id: uuid.UUID) -> AgentListItem:
         """归档：保留编码与全部历史，终态不可回退。"""
-        async with session_scope(actor.tenant_id) as session:
-            agent = await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
             if agent.status == AgentStatus.ARCHIVED:
-                return agent
+                return await self._status_result(session, agent)
             ensure_transition(agent.status, AgentStatus.ARCHIVED)
             previous = agent.status
             agent.status = AgentStatus.ARCHIVED
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.archived",
                 resource_type="agent",
                 resource_id=agent.id,
@@ -320,7 +352,7 @@ class AgentService:
                 detail={"from": previous.value, "to": AgentStatus.ARCHIVED.value},
             )
             await session.refresh(agent)
-            return agent
+            return await self._status_result(session, agent)
 
     async def delete(self, *, actor: ActorContext, agent_id: uuid.UUID) -> None:
         """软删除：读取路径全部消失、编码立即释放，版本与运行历史原样保留。
@@ -328,23 +360,22 @@ class AgentService:
         不物理删除是为了让历史会话、审计与运行记录仍能回溯到当时的 Agent；
         调用侧由 `_resolve_release` 的 `AGENT_DELETED` 门禁明确拒绝。
         """
-        async with session_scope(actor.tenant_id) as session:
-            agent = await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
             counts = {
                 "versions": await AgentVersionRepository().count_for_agent(
                     session, agent_id=agent_id
                 ),
                 "releases": await ReleaseRepository().count_for_agent(
-                    session, tenant_id=actor.tenant_id, agent_id=agent_id
+                    session, agent_id=agent_id
                 ),
                 "runs": await RunRepository().count_for_agent(
-                    session, tenant_id=actor.tenant_id, agent_id=agent_id
+                    session, agent_id=agent_id
                 ),
             }
             agent.deleted_at = datetime.now(UTC)
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="agent.deleted",
                 resource_type="agent",
                 resource_id=agent.id,
@@ -358,8 +389,8 @@ class AgentService:
             )
 
     async def list(self, *, actor: ActorContext) -> list[Agent]:
-        async with session_scope(actor.tenant_id) as session:
-            return await AgentRepository().list(session, tenant_id=actor.tenant_id)
+        async with session_scope() as session:
+            return await AgentRepository().list(session)
 
     async def list_page(
         self,
@@ -369,66 +400,225 @@ class AgentService:
         agent_type: AgentType | None = None,
         tag: str | None = None,
         q: str | None = None,
+        listed: bool | None = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[AgentListItem], int]:
-        """一页 Agent 加三环境生效状态，固定两次查询。"""
-        async with session_scope(actor.tenant_id) as session:
+        """一页 Agent 加三环境生效状态与上架状态，固定三次查询。"""
+        async with session_scope() as session:
             repo = AgentRepository()
             offset = (page - 1) * page_size
             agents = await repo.list_page(
                 session,
-                tenant_id=actor.tenant_id,
                 status=status,
                 agent_type=agent_type,
                 tag=tag,
                 q=q,
+                listed=listed,
                 limit=page_size,
                 offset=offset,
             )
             total = await repo.count_page(
                 session,
-                tenant_id=actor.tenant_id,
                 status=status,
                 agent_type=agent_type,
                 tag=tag,
                 q=q,
+                listed=listed,
             )
-            environments = await self._environments_map(
-                session, tenant_id=actor.tenant_id, agent_ids=[item.id for item in agents]
-            )
+            agent_ids = [item.id for item in agents]
+            environments = await self._environments_map(session, agent_ids=agent_ids)
+            listings = await ListingRepository().get_map(session, agent_ids=agent_ids)
             return (
                 [
-                    AgentListItem(agent=item, environments=environments[item.id])
+                    AgentListItem(
+                        agent=item,
+                        environments=environments[item.id],
+                        listing=listings.get(item.id),
+                    )
                     for item in agents
                 ],
                 total,
             )
 
     async def get(self, *, actor: ActorContext, agent_id: uuid.UUID) -> Agent:
-        async with session_scope(actor.tenant_id) as session:
-            return await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            return await self._load(session, agent_id=agent_id)
 
     async def get_detail(self, *, actor: ActorContext, agent_id: uuid.UUID) -> AgentListItem:
-        async with session_scope(actor.tenant_id) as session:
-            agent = await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
             environments = await self._environments_map(
-                session, tenant_id=actor.tenant_id, agent_ids=[agent_id]
+                session, agent_ids=[agent_id]
             )
-            return AgentListItem(agent=agent, environments=environments[agent_id])
+            listing = await ListingRepository().get(session, agent_id=agent_id)
+            return AgentListItem(
+                agent=agent, environments=environments[agent_id], listing=listing
+            )
+
+    async def list_agent_plaza(
+        self,
+        *,
+        actor: ActorContext,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[PlazaAgentItem], int]:
+        """广场卡片：未删除 ∧ 已上架 ∧ PROD 指针存在 ∧ 非停用/归档 ∧ 可见范围命中。"""
+        async with session_scope() as session:
+            repo = ListingRepository()
+            offset = (page - 1) * page_size
+            rows = await repo.plaza_page(
+                session,
+                actor_type=actor.actor_type,
+                actor_id=actor.actor_id,
+                limit=page_size,
+                offset=offset,
+            )
+            total = await repo.plaza_count(
+                session, actor_type=actor.actor_type, actor_id=actor.actor_id
+            )
+            return (
+                [
+                    PlazaAgentItem(
+                        id=agent.id,
+                        code=agent.code,
+                        name=agent.name,
+                        description=agent.description,
+                        avatar_key=agent.avatar_key,
+                        tags=list(agent.tags),
+                        owner_id=agent.owner_id,
+                        owner_name=owner_name,
+                        prod_version_no=version.version_no,
+                        prod_released_at=release.released_at,
+                        listed_at=listing.listed_at,
+                    )
+                    for agent, listing, release, version, owner_name in rows
+                ],
+                total,
+            )
+
+    async def set_avatar(
+        self, *, actor: ActorContext, agent_id: uuid.UUID, avatar_key: str | None
+    ) -> AgentListItem:
+        """只替换展示头像，不改变发布时间、版本或上架状态。"""
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
+            previous = agent.avatar_key
+            agent.avatar_key = avatar_key
+            if previous != avatar_key:
+                await audit_service.record(
+                    session,
+                    action="agent.avatar_updated",
+                    resource_type="agent",
+                    resource_id=agent.id,
+                    actor=actor,
+                    detail={"from": previous, "to": avatar_key},
+                )
+                await session.refresh(agent)
+            return await self._status_result(session, agent)
+
+    async def set_listing(
+        self, *, actor: ActorContext, agent_id: uuid.UUID, listed: bool
+    ) -> AgentListing:
+        """上架/下架：只改展示域状态，不触碰 AgentStatus、发布记录与指针。"""
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
+            repo = ListingRepository()
+            existing = await repo.get(session, agent_id=agent_id)
+            now = datetime.now(UTC)
+            if listed:
+                pointer = await PointerRepository().get(
+                    session, agent_id=agent_id, env=Environment.PROD
+                )
+                if pointer is None:
+                    raise ConflictError(
+                        "agent is not published in PROD",
+                        code="AGENT_NOT_PUBLISHED_IN_PROD",
+                        details=[
+                            {
+                                "field": "listing",
+                                "reason": "publish the agent to PROD before listing it in the plaza",
+                            }
+                        ],
+                    )
+            if existing is not None and existing.listed == listed:
+                return existing
+            listed_at = now if listed else existing.listed_at if existing else None
+            listed_by = actor.actor_id if listed else existing.listed_by if existing else None
+            listing = await repo.save(
+                session,
+                agent_id=agent_id,
+                listed=listed,
+                listed_at=listed_at,
+                listed_by=listed_by,
+                updated_at=now,
+            )
+            await audit_service.record(
+                session,
+                action="agent.listed" if listed else "agent.unlisted",
+                resource_type="agent",
+                resource_id=agent.id,
+                actor=actor,
+                detail={"listed": listed, "listed_at": listed_at.isoformat() if listed_at else None},
+            )
+            return listing
+
+    async def set_listing_access(
+        self,
+        *,
+        actor: ActorContext,
+        agent_id: uuid.UUID,
+        subjects: list[ListingAccessSubject],
+    ) -> list[ListingAccessSubject]:
+        """整体替换可见范围；空列表表示恢复默认（对所有具备 agent:read 的成员可见）。"""
+        async with session_scope() as session:
+            agent = await self._load(session, agent_id=agent_id)
+            repo = ListingRepository()
+            listing = await repo.get(session, agent_id=agent_id)
+            if listing is None:
+                now = datetime.now(UTC)
+                await repo.save(
+                    session,
+                    agent_id=agent_id,
+                    listed=False,
+                    listed_at=None,
+                    listed_by=None,
+                    updated_at=now,
+                )
+            rows = await repo.replace_access(
+                session,
+                agent_id=agent_id,
+                subjects=[(item.type, item.id) for item in subjects],
+            )
+            await audit_service.record(
+                session,
+                action="agent.listing_access_updated",
+                resource_type="agent",
+                resource_id=agent.id,
+                actor=actor,
+                detail={"subjects": [{"type": item.type.value, "id": str(item.id)} for item in subjects]},
+            )
+            return [ListingAccessSubject(type=row.subject_type, id=row.subject_id) for row in rows]
+
+    async def get_listing_access(
+        self, *, actor: ActorContext, agent_id: uuid.UUID
+    ) -> list[ListingAccessSubject]:
+        async with session_scope() as session:
+            await self._load(session, agent_id=agent_id)
+            rows = await ListingRepository().list_access(session, agent_id=agent_id)
+            return [ListingAccessSubject(type=row.subject_type, id=row.subject_id) for row in rows]
 
     async def _environments_map(
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         agent_ids: list[uuid.UUID],
     ) -> dict[uuid.UUID, dict[str, dict[str, Any] | None]]:
         result: dict[uuid.UUID, dict[str, dict[str, Any] | None]] = {
             agent_id: {env.value: None for env in Environment} for agent_id in agent_ids
         }
         rows = await PointerRepository().list_with_release(
-            session, tenant_id=tenant_id, agent_ids=agent_ids
+            session, agent_ids=agent_ids
         )
         for pointer, release, version in rows:
             result[pointer.agent_id][pointer.env.value] = {
@@ -443,10 +633,10 @@ class AgentService:
         self, *, actor: ActorContext, agent_id: uuid.UUID, version_id: uuid.UUID
     ) -> AgentReadiness:
         """发布前体检：逐个绑定给可用性与原因，并附同摘要的最近预览。"""
-        async with session_scope(actor.tenant_id) as session:
-            await self._load(session, tenant_id=actor.tenant_id, agent_id=agent_id)
+        async with session_scope() as session:
+            await self._load(session, agent_id=agent_id)
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=version_id
+                session, version_id=version_id
             )
             if version is None or version.agent_id != agent_id:
                 raise NotFoundError("agent version not found")
@@ -454,18 +644,15 @@ class AgentService:
             snapshot = version.snapshot
             _, model_problems = await self._resolve_model(
                 session,
-                tenant_id=actor.tenant_id,
                 model_id=uuid.UUID(str(snapshot["model"]["model_id"])),
                 params=snapshot["model"].get("params"),
             )
             _, prompt_problems = await self._resolve_prompt(
                 session,
-                tenant_id=actor.tenant_id,
                 prompt_version_id=uuid.UUID(str(snapshot["prompt"]["prompt_version_id"])),
             )
             _, skill_problems = await self._resolve_skills(
                 session,
-                tenant_id=actor.tenant_id,
                 skills=[
                     {
                         "skill_version_id": item.get("skill_version_id"),
@@ -479,7 +666,6 @@ class AgentService:
             }
             _, tool_problems = await self._resolve_tools(
                 session,
-                tenant_id=actor.tenant_id,
                 tool_version_ids=[
                     uuid.UUID(str(item["tool_version_id"]))
                     for item in snapshot.get("tools", [])
@@ -534,7 +720,6 @@ class AgentService:
 
             run = await RunRepository().latest_preview_for_config(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 config_hash=version.config_hash,
             )
@@ -560,17 +745,17 @@ class AgentService:
             )
 
     async def list_versions(self, *, actor: ActorContext, agent_id: uuid.UUID) -> list[AgentVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             ) is None:
                 raise NotFoundError("agent not found")
             return await AgentVersionRepository().list_for_agent(session, agent_id=agent_id)
 
     async def get_version(self, *, actor: ActorContext, version_id: uuid.UUID) -> AgentVersion:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=version_id
+                session, version_id=version_id
             )
             if version is None:
                 raise NotFoundError("agent version not found")
@@ -584,11 +769,11 @@ class AgentService:
         target_version_id: uuid.UUID,
     ) -> dict[str, Any]:
         """对比两个版本的资源绑定与运行策略，用于发布前确认变更范围。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = AgentVersionRepository()
-            base = await repo.by_id(session, tenant_id=actor.tenant_id, version_id=base_version_id)
+            base = await repo.by_id(session, version_id=base_version_id)
             target = await repo.by_id(
-                session, tenant_id=actor.tenant_id, version_id=target_version_id
+                session, version_id=target_version_id
             )
             if base is None or target is None:
                 raise NotFoundError("agent version not found")
@@ -624,9 +809,9 @@ class AgentService:
         note: str | None = None,
         base_version_id: uuid.UUID | None = None,
     ) -> AgentVersion:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             agent = await AgentRepository().by_id(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
@@ -635,7 +820,6 @@ class AgentService:
 
             assembled = await self.assemble_snapshot(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_code=agent.code,
                 model_id=model_id,
                 prompt_version_id=prompt_version_id,
@@ -655,7 +839,7 @@ class AgentService:
             )
             if base_version_id is not None:
                 base = await AgentVersionRepository().by_id(
-                    session, tenant_id=actor.tenant_id, version_id=base_version_id
+                    session, version_id=base_version_id
                 )
                 if base is None or base.agent_id != agent_id:
                     raise ValidationFailedError.for_field(
@@ -679,7 +863,6 @@ class AgentService:
 
             return await self._persist_version(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 assembled=assembled,
                 note=note,
@@ -690,7 +873,6 @@ class AgentService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         agent_code: str,
         model_id: uuid.UUID,
         prompt_version_id: uuid.UUID,
@@ -709,18 +891,17 @@ class AgentService:
         normalized_policy = normalize_policy(policy, max_timeout_s=settings.sync_max_timeout_s)
 
         model_snapshot, problems = await self._resolve_model(
-            session, tenant_id=tenant_id, model_id=model_id, params=params
+            session, model_id=model_id, params=params
         )
         prompt_snapshot, prompt_problems = await self._resolve_prompt(
-            session, tenant_id=tenant_id, prompt_version_id=prompt_version_id
+            session, prompt_version_id=prompt_version_id
         )
         skill_snapshot, skill_problems = await self._resolve_skills(
-            session, tenant_id=tenant_id, skills=skills or []
+            session, skills=skills or []
         )
         # 显式工具与 Skill 带入的工具走同一解析与授权校验，为每个工具记录来源
         tool_snapshot, tool_problems = await self._merge_tools(
             session,
-            tenant_id=tenant_id,
             explicit_tool_version_ids=tool_version_ids or [],
             skills=skill_snapshot,
         )
@@ -745,7 +926,6 @@ class AgentService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         agent_id: uuid.UUID,
         assembled: AssembleResult,
         note: str | None,
@@ -757,7 +937,6 @@ class AgentService:
             async with session.begin_nested():
                 version = await repo.create(
                     session,
-                    tenant_id=tenant_id,
                     agent_id=agent_id,
                     version_no=version_no,
                     snapshot_schema_version=SNAPSHOT_SCHEMA_VERSION,
@@ -771,7 +950,6 @@ class AgentService:
 
         await BindingRepository().create_many(
             session,
-            tenant_id=tenant_id,
             bindings=bindings_for_snapshot(
                 agent_version_id=version.id, snapshot=version.snapshot
             ),
@@ -780,9 +958,9 @@ class AgentService:
 
     # ------------------------------------------------------------------
 
-    async def _load(self, session, *, tenant_id: uuid.UUID, agent_id: uuid.UUID) -> Agent:
+    async def _load(self, session, *, agent_id: uuid.UUID) -> Agent:
         agent = await AgentRepository().by_id(
-            session, tenant_id=tenant_id, agent_id=agent_id
+            session, agent_id=agent_id
         )
         if agent is None:
             raise NotFoundError("agent not found")
@@ -792,11 +970,10 @@ class AgentService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         model_id: uuid.UUID,
         params: dict[str, Any] | None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        model = await ModelRepository().by_id(session, tenant_id=tenant_id, model_id=model_id)
+        model = await ModelRepository().by_id(session, model_id=model_id)
         if model is None:
             return {}, [{"field": "model_id", "resource_id": str(model_id), "reason": "not found"}]
         if model.status != ModelStatus.ACTIVE:
@@ -806,7 +983,7 @@ class AgentService:
             )
         # 供应商停用只拒绝新绑定与发布；已发布版本走执行层，不受此校验影响
         provider = await ProviderRepository().by_id(
-            session, tenant_id=tenant_id, provider_id=model.provider_id
+            session, provider_id=model.provider_id
         )
         if provider is None:
             return (
@@ -845,10 +1022,10 @@ class AgentService:
         )
 
     async def _resolve_prompt(
-        self, session, *, tenant_id: uuid.UUID, prompt_version_id: uuid.UUID
+        self, session, *, prompt_version_id: uuid.UUID
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         version = await PromptVersionRepository().by_id(
-            session, tenant_id=tenant_id, version_id=prompt_version_id
+            session, version_id=prompt_version_id
         )
         if version is None:
             return (
@@ -862,7 +1039,7 @@ class AgentService:
                 ],
             )
         prompt = await PromptRepository().by_id(
-            session, tenant_id=tenant_id, prompt_id=version.prompt_id
+            session, prompt_id=version.prompt_id
         )
         if prompt is None or prompt.status != PromptStatus.ACTIVE:
             return (
@@ -888,7 +1065,7 @@ class AgentService:
         )
 
     async def _resolve_skills(
-        self, session, *, tenant_id: uuid.UUID, skills: list[dict[str, Any]]
+        self, session, *, skills: list[dict[str, Any]]
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """解析挂载的 Skill 版本：存在、启用、本租户已授权；正文与工具引用固化进快照。"""
         if not skills:
@@ -912,7 +1089,7 @@ class AgentService:
             mode = validate_load_mode(binding.get("mode"))
 
             version = await SkillVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=skill_version_id
+                session, version_id=skill_version_id
             )
             if version is None:
                 problems.append(
@@ -925,7 +1102,6 @@ class AgentService:
                 continue
             skill = await SkillRepository().by_id(
                 session,
-                tenant_id=tenant_id,
                 skill_id=version.skill_id,
                 include_deleted=True,
             )
@@ -960,7 +1136,7 @@ class AgentService:
                 continue
             if (
                 await SkillGrantRepository().get(
-                    session, tenant_id=tenant_id, skill_id=skill.id
+                    session, skill_id=skill.id
                 )
                 is None
             ):
@@ -1005,7 +1181,6 @@ class AgentService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         explicit_tool_version_ids: list[uuid.UUID],
         skills: list[dict[str, Any]],
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -1028,7 +1203,6 @@ class AgentService:
 
         resolved, problems = await self._resolve_tools(
             session,
-            tenant_id=tenant_id,
             tool_version_ids=[uuid.UUID(item) for item in order],
             source_map=source_map,
         )
@@ -1042,7 +1216,6 @@ class AgentService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         tool_version_ids: list[uuid.UUID],
         source_map: dict[str, list[str]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -1055,7 +1228,7 @@ class AgentService:
                 None,
             )
             version = await ToolVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=tool_version_id
+                session, version_id=tool_version_id
             )
             if version is None:
                 problems.append(_tool_problem(tool_version_id, skill_code, "not found"))
@@ -1063,7 +1236,6 @@ class AgentService:
             # 含墓碑一起取：已删除要给出可区分的原因，不能退化成"已停用/不存在"。
             tool = await ToolRepository().by_id(
                 session,
-                tenant_id=tenant_id,
                 tool_id=version.tool_id,
                 include_deleted=True,
             )
@@ -1081,7 +1253,7 @@ class AgentService:
                 )
                 continue
             if (
-                await ToolGrantRepository().get(session, tenant_id=tenant_id, tool_id=tool.id)
+                await ToolGrantRepository().get(session, tool_id=tool.id)
                 is None
             ):
                 problems.append(

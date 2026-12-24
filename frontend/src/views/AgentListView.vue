@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 
 import { ApiError, describeError } from '@/api/client'
 import {
@@ -11,6 +11,7 @@ import {
   deleteAgent,
   ENVIRONMENTS,
   listAgents,
+  setAgentListing,
   type Agent,
   type AgentEnvironmentState,
   type AgentStatus,
@@ -18,6 +19,9 @@ import {
   type Environment,
 } from '@/api/endpoints'
 import { useSessionStore } from '@/stores/session'
+import ListingAccessDialog from '@/components/ListingAccessDialog.vue'
+import AgentAvatarDialog from '@/components/AgentAvatarDialog.vue'
+import AgentAvatar from '@/components/AgentAvatar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +34,7 @@ const agents = ref<Agent[]>([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref<string | null>(null)
+let loadToken = 0
 
 const dialogVisible = ref(false)
 const creating = ref(false)
@@ -43,6 +48,51 @@ const canManage = computed(() => session.can('agent:manage'))
 /** 正在启停 / 删除的行，避免整表 loading 与重复点击。 */
 const togglingId = ref<string | null>(null)
 const deletingId = ref<string | null>(null)
+const listingId = ref<string | null>(null)
+const accessVisible = ref(false)
+const accessAgent = ref<Agent | null>(null)
+
+const avatarVisible = ref(false)
+const avatarAgent = ref<Agent | null>(null)
+
+function openAvatar(row: Agent): void {
+  avatarAgent.value = row
+  avatarVisible.value = true
+}
+
+function onAvatarSaved(updated: Agent): void {
+  const row = agents.value.find((item) => item.id === updated.id)
+  if (row) Object.assign(row, updated)
+  ElMessage.success(`${updated.name} 的头像已更新`)
+}
+
+function openAccess(row: Agent): void {
+  accessAgent.value = row
+  accessVisible.value = true
+}
+
+function listingUnavailable(row: Agent): boolean {
+  return Boolean(row.listing?.listed) && !envState(row, 'PROD')
+}
+
+async function toggleListing(row: Agent): Promise<void> {
+  const next = !Boolean(row.listing?.listed)
+  listingId.value = row.id
+  try {
+    await setAgentListing(row.id, { listed: next })
+    ElMessage.success(`${row.code} 已${next ? '上架' : '下架'}`)
+    await load()
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'AGENT_NOT_PUBLISHED_IN_PROD') {
+      ElMessage.warning('该 Agent 尚未发布到 PROD，无法上架；请先发布 PROD 版本')
+    } else {
+      ElMessage.error(describeError(err))
+    }
+    await load()
+  } finally {
+    listingId.value = null
+  }
+}
 
 const rules: FormRules = {
   code: [
@@ -100,13 +150,36 @@ function buildQuery(nextPage = page.value): Record<string, string> {
   return query
 }
 
-/** 筛选或分页条件写入地址栏，页面重挂载时按同一条件重建请求。 */
-function navigate(nextPage = page.value): void {
-  router.push({ query: buildQuery(nextPage) })
+function syncRouteQuery() {
+  page.value = parsePage(firstQuery('page'))
+  pageSize.value = [10, 20, 50].includes(Number(firstQuery('page_size')))
+    ? Number(firstQuery('page_size'))
+    : 20
+  statusFilter.value = STATUS_OPTIONS.includes(firstQuery('status') as AgentStatus)
+    ? (firstQuery('status') as AgentStatus)
+    : ''
+  typeFilter.value = TYPE_OPTIONS.includes(firstQuery('type') as AgentType)
+    ? (firstQuery('type') as AgentType)
+    : ''
+  tagFilter.value = firstQuery('tag')
+  keyword.value = firstQuery('q')
+}
+
+/** 筛选或分页条件写入地址栏，随后按同一条件请求列表。 */
+async function navigate(nextPage = page.value): Promise<void> {
+  try {
+    const current = router.currentRoute.value
+    if (current.name !== route.name) return
+    const nextQuery = buildQuery(nextPage)
+    const failure = await router.push({ query: nextQuery })
+    if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  } catch {
+    // 导航被取消或离开当前页面时，不发起列表请求。
+  }
 }
 
 function search(): void {
-  navigate(1)
+  void navigate(1)
 }
 
 function reset(): void {
@@ -115,16 +188,16 @@ function reset(): void {
   tagFilter.value = ''
   keyword.value = ''
   pageSize.value = 20
-  navigate(1)
+  void navigate(1)
 }
 
 function onPageChange(value: number): void {
-  navigate(value)
+  if (value !== page.value) void navigate(value)
 }
 
 function onSizeChange(value: number): void {
   pageSize.value = value
-  navigate(1)
+  void navigate(1)
 }
 
 function statusType(status: AgentStatus): 'success' | 'warning' | 'info' | 'danger' {
@@ -207,26 +280,29 @@ function formatTime(value: string): string {
   return new Date(value).toLocaleString()
 }
 
-async function load(): Promise<void> {
+async function load(query = buildQuery(page.value)): Promise<void> {
+  const token = ++loadToken
   loading.value = true
   error.value = null
   try {
     const result = await listAgents({
-      page: page.value,
-      page_size: pageSize.value,
-      status: statusFilter.value || undefined,
-      type: typeFilter.value || undefined,
-      tag: tagFilter.value.trim() || undefined,
-      q: keyword.value.trim() || undefined,
+      page: Number(query.page),
+      page_size: Number(query.page_size),
+      status: (query.status as AgentStatus) || undefined,
+      type: (query.type as AgentType) || undefined,
+      tag: query.tag || undefined,
+      q: query.q || undefined,
     })
+    if (token !== loadToken) return
     agents.value = result.items
     total.value = result.total
   } catch (err) {
+    if (token !== loadToken) return
     agents.value = []
     total.value = 0
     error.value = describeError(err)
   } finally {
-    loading.value = false
+    if (token === loadToken) loading.value = false
   }
 }
 
@@ -260,7 +336,7 @@ async function submit(): Promise<void> {
     if (err instanceof ApiError) {
       if (err.code === 'CONFLICT') {
         // 后端 CONFLICT 不带 details，按语义定位到编码字段。
-        codeError.value = '该编码在本租户已存在，请换一个'
+        codeError.value = '该编码已存在，请换一个'
         return
       }
       if (err.code === 'VALIDATION_FAILED') {
@@ -277,15 +353,26 @@ async function submit(): Promise<void> {
   }
 }
 
+function onRouteQueryChange(): void {
+  syncRouteQuery()
+  void load(buildQuery(parsePage(firstQuery('page'))))
+}
+
+watch(() => route.query, onRouteQueryChange, { deep: true })
 onMounted(load)
+onBeforeUnmount(() => {
+  loadToken += 1
+  loading.value = false
+})
 </script>
 
 <template>
   <div>
     <div class="page-head">
-      <h2 class="page-title">Agent 列表</h2>
+      <h2 class="page-title">Agent 管理</h2>
       <div class="actions">
         <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" plain @click="router.push('/plaza')">前往广场</el-button>
         <el-button v-if="canManage" type="primary" @click="openCreate">新建 Agent</el-button>
       </div>
     </div>
@@ -336,7 +423,11 @@ onMounted(load)
     <el-card shadow="never" class="table-card">
       <el-table v-loading="loading" :data="agents" stripe row-key="id">
         <el-table-column prop="code" label="编码" width="180" />
-        <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
+        <el-table-column label="名称" min-width="190" show-overflow-tooltip>
+          <template #default="{ row }">
+            <div class="agent-name"><AgentAvatar :avatar-key="row.avatar_key" :size="30" decorative />{{ row.name }}</div>
+          </template>
+        </el-table-column>
         <el-table-column label="类型" width="90">
           <template #default="{ row }">{{ row.type }}</template>
         </el-table-column>
@@ -385,10 +476,27 @@ onMounted(load)
             <span v-if="!row.tags.length" class="unpublished">—</span>
           </template>
         </el-table-column>
+        <el-table-column label="广场" width="198">
+          <template #default="{ row }">
+            <div class="listing-state">
+              <el-tag :type="Boolean(row.listing?.listed) ? 'success' : 'info'" size="small" effect="plain">
+                {{ Boolean(row.listing?.listed) ? '已上架' : '未上架' }}
+              </el-tag>
+              <el-tooltip
+                v-if="listingUnavailable(row)"
+                content="PROD 没有生效版本，广场暂不展示；请先发布 PROD"
+                placement="top"
+              >
+                <span class="listing-warning">待发布 PROD</span>
+              </el-tooltip>
+              <span v-else-if="Boolean(row.listing?.listed) && row.status === 'INACTIVE'" class="listing-note">停用中暂不展示</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="updated_at" label="更新时间" width="180">
           <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="310" fixed="right">
+        <el-table-column label="操作" width="480" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="router.push(`/agents/${row.id}`)">
               配置
@@ -401,6 +509,22 @@ onMounted(load)
             </el-button>
             <el-button link type="primary" @click="router.push(`/playground?agentId=${row.id}`)">
               调试
+            </el-button>
+            <el-button
+              v-if="canManage"
+              link
+              type="primary"
+              :loading="listingId === row.id"
+              :disabled="listingId === row.id || (!Boolean(row.listing?.listed) && !envState(row, 'PROD'))"
+              @click="toggleListing(row)"
+            >
+              {{ Boolean(row.listing?.listed) ? '下架' : '上架' }}
+            </el-button>
+            <el-button v-if="canManage" link type="primary" @click="openAvatar(row)">
+              头像
+            </el-button>
+            <el-button v-if="canManage" link type="primary" @click="openAccess(row)">
+              可见范围
             </el-button>
             <el-button
               v-if="canManage"
@@ -485,6 +609,18 @@ onMounted(load)
         <el-button type="primary" :loading="creating" @click="submit">创建</el-button>
       </template>
     </el-dialog>
+
+    <ListingAccessDialog
+      v-model="accessVisible"
+      :agent="accessAgent"
+      :listed="Boolean(accessAgent?.listing?.listed)"
+    />
+    <AgentAvatarDialog
+      v-if="canManage"
+      v-model="avatarVisible"
+      :agent="avatarAgent"
+      @saved="onAvatarSaved"
+    />
   </div>
 </template>
 
@@ -560,6 +696,12 @@ onMounted(load)
   margin-bottom: 12px;
 }
 
+.agent-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
 .tag-input {
   width: 100%;
 }

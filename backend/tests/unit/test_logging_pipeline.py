@@ -41,7 +41,7 @@ def test_event_carries_contract_fields(capsys: pytest.CaptureFixture[str]) -> No
     assert record["service"] == "api"
     assert record["environment"] == "dev"
     assert record["trace_id"] is None
-    assert record["tenant_id"] is None
+    assert record["actor_id"] is None
     assert record["run_id"] is None
 
 

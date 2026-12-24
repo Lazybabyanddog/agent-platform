@@ -19,26 +19,20 @@ SCHEMA = "execution"
 
 
 def upgrade() -> None:
-    op.add_column(
-        "execution_session",
-        sa.Column("title", sa.String(length=120), nullable=True),
-        schema=SCHEMA,
+    # 全新库重放时旧版 DDL 已含这些列；已升级过的库走增量补齐。
+    op.execute(
+        f"alter table {SCHEMA}.execution_session add column if not exists title varchar(120)"
     )
-    op.add_column(
-        "execution_session",
-        sa.Column("turn_count", sa.Integer(), nullable=False, server_default="0"),
-        schema=SCHEMA,
+    op.execute(
+        f"alter table {SCHEMA}.execution_session "
+        "add column if not exists turn_count integer not null default 0"
     )
-    op.add_column(
-        "execution_session",
-        sa.Column("created_by", sa.Uuid(as_uuid=True), nullable=True),
-        schema=SCHEMA,
+    op.execute(
+        f"alter table {SCHEMA}.execution_session add column if not exists created_by uuid"
     )
-    op.create_index(
-        "ix_execution_session_tenant_agent_owner_active",
-        "execution_session",
-        ["tenant_id", "agent_id", "kind", "created_by", "last_active_at"],
-        schema=SCHEMA,
+    op.execute(
+        "create index if not exists ix_execution_session_tenant_agent_owner_active "
+        f"on {SCHEMA}.execution_session (tenant_id, agent_id, kind, created_by, last_active_at)"
     )
 
 

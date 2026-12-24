@@ -44,6 +44,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   MODEL_ERROR: '模型调用失败',
   TOOL_ERROR: '工具调用失败',
   SKILL_VERSION_UNCHANGED: '与最新版本没有差异，无需保存新版本',
+  AGENT_NOT_PUBLISHED_IN_PROD: '该 Agent 尚未发布到 PROD，无法上架',
   INTERNAL_ERROR: '服务内部错误，请联系管理员',
   HTTP_ERROR: '请求失败',
 }
@@ -142,6 +143,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 export const api = {
   get: <T>(path: string, query?: RequestOptions['query']) => request<T>(path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
+  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }

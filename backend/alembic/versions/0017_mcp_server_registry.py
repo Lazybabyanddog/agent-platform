@@ -16,7 +16,8 @@ from __future__ import annotations
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role, tenant_policies
+from _legacy_rls import grant_app_role, tenant_policies
+from _legacy_schema_ddl import create_legacy_tables
 
 revision = "0017_mcp_server_registry"
 down_revision = "0016_secret_code_category"
@@ -34,7 +35,7 @@ FK_NAME = "fk_tool_mcp_server_id"
 def upgrade() -> None:
     # 全新库已按最新 metadata 通过 create_all 建好，这里对已升级过的库做增量补齐。
     bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.{name}"] for name in TABLES])
+    create_legacy_tables(op, SCHEMA, TABLES)
 
     # 存量工具没有来源接入点：列可空，导入之外的路径不会写它，行为不变。
     op.execute(f"alter table {SCHEMA}.tool add column if not exists mcp_server_id uuid")

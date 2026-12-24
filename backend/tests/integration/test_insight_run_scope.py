@@ -12,7 +12,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class OkModel:
@@ -50,7 +50,7 @@ async def _published_agent(api_client, headers: dict[str, str]) -> tuple[dict, d
 
 
 async def test_metrics_exclude_preview_by_default(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch)
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -110,7 +110,7 @@ async def test_metrics_exclude_preview_by_default(
 
 
 async def test_metrics_count_distinct_sessions(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch)
     agent, _, _ = await _published_agent(api_client, admin_headers)
@@ -134,7 +134,7 @@ async def test_metrics_count_distinct_sessions(
 
 
 async def test_trace_exposes_kind_and_binding(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str], monkeypatch
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str], monkeypatch
 ) -> None:
     use_model(monkeypatch)
     agent, version, release = await _published_agent(api_client, admin_headers)

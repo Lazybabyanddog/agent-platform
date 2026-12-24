@@ -361,10 +361,10 @@ class InvocationService:
         self, *, actor: ActorContext, agent_id: uuid.UUID, env: Environment
     ) -> tuple[AgentRelease, AgentVersion]:
         """受理时一次性固定发布记录与版本，后续步骤不再读指针。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             # 这里要区分"从未存在"与"已软删除"，所以包含已删除行一起取。
             agent = await AgentRepository().by_id_including_deleted(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id
+                session, agent_id=agent_id
             )
             if agent is None:
                 raise NotFoundError("agent not found")
@@ -387,14 +387,14 @@ class InvocationService:
                     details=[{"field": "status", "current": agent.status.value}],
                 )
             found = await PointerRepository().get_with_release(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id, env=env
+                session, agent_id=agent_id, env=env
             )
             if found is None:
                 raise NotFoundError("agent is not published in this environment")
 
             _, release, _ = found
             version = await AgentVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=release.agent_version_id
+                session, version_id=release.agent_version_id
             )
             if version is None:
                 raise NotFoundError("agent version not found")
@@ -403,11 +403,10 @@ class InvocationService:
     async def _reference_problems(
         self, *, actor: ActorContext, snapshot: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             # 调用路径不复检模型/供应商状态：已发布版本按快照继续运行（D7）
             return await agent_release_service.reference_problems(
                 session,
-                tenant_id=actor.tenant_id,
                 snapshot=snapshot,
                 check_model_status=False,
             )
@@ -429,10 +428,9 @@ class InvocationService:
         preview_snapshot: dict[str, Any] | None,
         applied_skills: list[dict[str, Any]] | None = None,
     ) -> uuid.UUID:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 agent_release_id=release_id,
                 agent_version_id=version_id,
@@ -462,9 +460,9 @@ class InvocationService:
         thread_id: str,
         history_token_limit: int,
     ) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None:
                 return
@@ -474,7 +472,6 @@ class InvocationService:
             if result.checkpoint_id:
                 await CheckpointRepository().record(
                     session,
-                    tenant_id=actor.tenant_id,
                     run_id=run_id,
                     thread_id=thread_id,
                     checkpoint_id=result.checkpoint_id,
@@ -482,7 +479,6 @@ class InvocationService:
             if getattr(result, "history_trimmed", 0):
                 await ExecutionEventRepository().append(
                     session,
-                    tenant_id=actor.tenant_id,
                     run_id=run_id,
                     type="session.history_trimmed",
                     payload={
@@ -493,7 +489,6 @@ class InvocationService:
                 )
             await ExecutionEventRepository().append(
                 session,
-                tenant_id=actor.tenant_id,
                 run_id=run_id,
                 type="run.completed",
                 payload={
@@ -505,9 +500,9 @@ class InvocationService:
     async def _finish_failed(
         self, *, actor: ActorContext, run_id: uuid.UUID, error: dict[str, Any]
     ) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None:
                 return
@@ -520,7 +515,6 @@ class InvocationService:
             )
             await ExecutionEventRepository().append(
                 session,
-                tenant_id=actor.tenant_id,
                 run_id=run_id,
                 type="run.failed",
                 payload=error,
@@ -569,10 +563,9 @@ class InvocationService:
         )
 
         trace_id = get_trace_id() or str(uuid.uuid4())
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().create(
                 session,
-                tenant_id=actor.tenant_id,
                 agent_id=agent_id,
                 agent_release_id=release_id,
                 agent_version_id=version_id,
@@ -595,11 +588,9 @@ class InvocationService:
             # Transactional Outbox：run 与投递意图同事务，保证至少一次投递
             await record_event(
                 session,
-                tenant_id=actor.tenant_id,
                 event_type="run.dispatch",
                 payload={
                     "run_id": str(run_id),
-                    "tenant_id": str(actor.tenant_id),
                     "trace_id": trace_id,
                 },
                 trace_id=trace_id,
@@ -616,21 +607,20 @@ class InvocationService:
     async def execute_pending_run(
         self,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         resume_value: dict | None = None,
     ) -> None:
         """Worker 领取任务后执行：读 run + 快照，执行 graph，落终态。"""
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None or run.agent_version_id is None:
                 return
             snapshot = _snapshot_cache.get(run.agent_version_id)
             if snapshot is None:
                 version = await AgentVersionRepository().by_id(
-                    session, tenant_id=tenant_id, version_id=run.agent_version_id
+                    session, version_id=run.agent_version_id
                 )
                 if version is None:
                     error = {
@@ -638,7 +628,6 @@ class InvocationService:
                         "message": "agent version not found",
                     }
                     await self._finish_fenced(
-                        tenant_id=tenant_id,
                         run_id=run_id,
                         worker_id=run.worker_id,
                         attempt_no=run.attempt_no,
@@ -659,7 +648,6 @@ class InvocationService:
             attempt_no = run.attempt_no
 
         actor = ActorContext(
-            tenant_id=tenant_id,
             actor_type=caller_type.value,
             actor_id=caller_id,
         )
@@ -683,7 +671,6 @@ class InvocationService:
                     "details": {"reason": "model_unavailable", "message": str(exc)},
                 }
                 await self._finish_fenced(
-                    tenant_id=tenant_id,
                     run_id=run_id,
                     worker_id=worker_id,
                     attempt_no=attempt_no,
@@ -691,7 +678,7 @@ class InvocationService:
                     error=error,
                 )
                 await self._release_session(
-                    tenant_id=tenant_id, execution_session_id=execution_session_id
+                    execution_session_id=execution_session_id
                 )
                 return
 
@@ -735,10 +722,9 @@ class InvocationService:
                 interrupt_payload = (
                     exc.payload if isinstance(exc.payload, dict) else {"value": exc.payload}
                 )
-                async with session_scope(tenant_id) as session:
+                async with session_scope() as session:
                     await RunRepository().mark_waiting(
                         session,
-                        tenant_id=tenant_id,
                         run_id=run_id,
                         worker_id=worker_id,
                         attempt_no=attempt_no,
@@ -754,7 +740,6 @@ class InvocationService:
                     "details": exc.details,
                 }
                 await self._finish_fenced(
-                    tenant_id=tenant_id,
                     run_id=run_id,
                     worker_id=worker_id,
                     attempt_no=attempt_no,
@@ -762,12 +747,11 @@ class InvocationService:
                     error=error,
                 )
                 await self._release_session(
-                    tenant_id=tenant_id, execution_session_id=execution_session_id
+                    execution_session_id=execution_session_id
                 )
                 return
 
             await self._finish_fenced(
-                tenant_id=tenant_id,
                 run_id=run_id,
                 worker_id=worker_id,
                 attempt_no=attempt_no,
@@ -777,13 +761,12 @@ class InvocationService:
                 history_token_limit=int(policy.get("history_token_limit") or 4000),
             )
             await self._release_session(
-                tenant_id=tenant_id, execution_session_id=execution_session_id
+                execution_session_id=execution_session_id
             )
 
     async def _finish_fenced(
         self,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         worker_id: str | None,
         attempt_no: int,
@@ -794,10 +777,9 @@ class InvocationService:
         history_token_limit: int = 4000,
     ) -> bool:
         """fencing 写入终态：仅当前所有权（worker + attempt）匹配时生效。"""
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             ok = await RunRepository().finish_if_owner(
                 session,
-                tenant_id=tenant_id,
                 run_id=run_id,
                 worker_id=worker_id or "",
                 attempt_no=attempt_no,
@@ -811,7 +793,6 @@ class InvocationService:
                 if result.checkpoint_id:
                     await CheckpointRepository().record(
                         session,
-                        tenant_id=tenant_id,
                         run_id=run_id,
                         thread_id=thread_id or str(run_id),
                         checkpoint_id=result.checkpoint_id,
@@ -819,7 +800,6 @@ class InvocationService:
                 if result.history_trimmed:
                     await ExecutionEventRepository().append(
                         session,
-                        tenant_id=tenant_id,
                         run_id=run_id,
                         type="session.history_trimmed",
                         payload={
@@ -830,7 +810,6 @@ class InvocationService:
                     )
                 await ExecutionEventRepository().append(
                     session,
-                    tenant_id=tenant_id,
                     run_id=run_id,
                     type="run.completed",
                     payload={
@@ -844,7 +823,6 @@ class InvocationService:
             elif status == RunStatus.FAILED and error is not None:
                 await ExecutionEventRepository().append(
                     session,
-                    tenant_id=tenant_id,
                     run_id=run_id,
                     type="run.failed",
                     payload=error,
@@ -852,22 +830,21 @@ class InvocationService:
             return True
 
     async def _release_session(
-        self, *, tenant_id: uuid.UUID, execution_session_id: uuid.UUID | None
+        self, *, execution_session_id: uuid.UUID | None
     ) -> None:
         if execution_session_id is None:
             return
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             await ExecutionSessionRepository().release_idle(
                 session,
-                tenant_id=tenant_id,
                 session_id=execution_session_id,
                 now=datetime.now(UTC),
             )
 
     async def get_run(self, *, actor: ActorContext, run_id: uuid.UUID) -> Run:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None:
                 raise NotFoundError("run not found")
@@ -880,9 +857,9 @@ class InvocationService:
         run_id: uuid.UUID,
         reason: str = "cancelled by user",
     ) -> Run:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None:
                 raise NotFoundError("run not found")
@@ -894,7 +871,6 @@ class InvocationService:
             ):
                 await RunRepository().mark_cancelled(
                     session,
-                    tenant_id=actor.tenant_id,
                     run_id=run_id,
                     now=now,
                     reason=reason,
@@ -903,7 +879,6 @@ class InvocationService:
                 # RUNNING 由 Worker 在协作点检查标志后置 CANCELLED
                 await RunRepository().request_cancel(
                     session,
-                    tenant_id=actor.tenant_id,
                     run_id=run_id,
                     now=now,
                     reason=reason,
@@ -911,15 +886,15 @@ class InvocationService:
             # bulk update 不改 identity map，强制刷新后再读，避免返回陈旧状态
             session.expire_all()
             return await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
 
     async def resume_run(
         self, *, actor: ActorContext, run_id: uuid.UUID, resume_value: dict[str, Any]
     ) -> Run:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=actor.tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None:
                 raise NotFoundError("run not found")
@@ -927,11 +902,9 @@ class InvocationService:
                 raise ConflictError("run is not waiting for input")
             await record_event(
                 session,
-                tenant_id=actor.tenant_id,
                 event_type="run.resume",
                 payload={
                     "run_id": str(run_id),
-                    "tenant_id": str(actor.tenant_id),
                     "resume_value": resume_value,
                 },
                 trace_id=run.trace_id,
@@ -972,16 +945,15 @@ async def default_model_factory(
         LangChainModelAdapter,
     )
 
-    async with session_scope(actor.tenant_id) as session:
+    async with session_scope() as session:
         model = await ModelRepository().by_id(
             session,
-            tenant_id=actor.tenant_id,
             model_id=uuid.UUID(str(snapshot["model"]["model_id"])),
         )
         if model is None:
             raise ResourceUnavailableError("model is no longer available")
         provider = await ProviderRepository().by_id(
-            session, tenant_id=actor.tenant_id, provider_id=model.provider_id
+            session, provider_id=model.provider_id
         )
         if provider is None:
             raise ResourceUnavailableError("model provider is no longer available")
@@ -989,7 +961,6 @@ async def default_model_factory(
     api_key = "not-configured"
     if provider.secret_ref_id is not None:
         api_key = await secret_service.resolve_for(
-            tenant_id=actor.tenant_id,
             use=SecretUse.MODEL,
             secret_id=provider.secret_ref_id,
         )
@@ -1007,7 +978,7 @@ def default_tool_factory(actor: ActorContext) -> ToolPort:
 def default_recorder_factory(actor: ActorContext) -> TraceRecorder:
     from agent_platform.contexts.insight.application.recorder import InsightCallRecorder
 
-    return InsightCallRecorder(tenant_id=actor.tenant_id)
+    return InsightCallRecorder()
 
 
 invocation_service = InvocationService()

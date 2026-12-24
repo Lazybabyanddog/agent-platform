@@ -160,13 +160,12 @@ class SkillService:
         tags: list[str] | None = None,
     ) -> SkillView:
         description = validate_description(description)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = SkillRepository()
-            if await repo.by_code(session, tenant_id=actor.tenant_id, code=code):
+            if await repo.by_code(session, code=code):
                 raise ConflictError(f"skill code {code!r} already exists")
             skill = await repo.create(
                 session,
-                tenant_id=actor.tenant_id,
                 code=code,
                 name=name,
                 description=description,
@@ -176,7 +175,6 @@ class SkillService:
             )
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="skill.created",
                 resource_type="skill",
                 resource_id=skill.id,
@@ -186,18 +184,18 @@ class SkillService:
             return _to_view(skill, None, granted=False, reference_count=0)
 
     async def list_skills(self, *, actor: ActorContext) -> list[SkillView]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = SkillRepository()
-            skills = await repo.list_skills(session, tenant_id=actor.tenant_id)
+            skills = await repo.list_skills(session)
             versions = await SkillVersionRepository().latest_for_skills(
                 session, skill_ids=[skill.id for skill in skills]
             )
-            grants = await SkillGrantRepository().list_grants(session, tenant_id=actor.tenant_id)
+            grants = await SkillGrantRepository().list_grants(session)
             granted_skill_ids = {grant.skill_id for grant in grants}
             views: list[SkillView] = []
             for skill in skills:
                 count = await repo.count_agent_version_references(
-                    session, tenant_id=actor.tenant_id, skill_id=skill.id
+                    session, skill_id=skill.id
                 )
                 views.append(
                     _to_view(
@@ -210,20 +208,20 @@ class SkillService:
             return views
 
     async def get(self, *, actor: ActorContext, skill_id: uuid.UUID) -> SkillView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = SkillRepository()
-            skill = await repo.by_id(session, tenant_id=actor.tenant_id, skill_id=skill_id)
+            skill = await repo.by_id(session, skill_id=skill_id)
             if skill is None:
                 raise NotFoundError("skill not found")
             version = await SkillVersionRepository().latest(session, skill_id=skill.id)
             granted = (
                 await SkillGrantRepository().get(
-                    session, tenant_id=actor.tenant_id, skill_id=skill.id
+                    session, skill_id=skill.id
                 )
                 is not None
             )
             count = await repo.count_agent_version_references(
-                session, tenant_id=actor.tenant_id, skill_id=skill.id
+                session, skill_id=skill.id
             )
             return _to_view(skill, version, granted=granted, reference_count=count)
 
@@ -232,9 +230,9 @@ class SkillService:
     ) -> SkillView:
         if status == SkillStatus.DRAFT:
             raise ValidationFailedError.for_field("status", "cannot change status back to DRAFT")
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = SkillRepository()
-            skill = await repo.by_id(session, tenant_id=actor.tenant_id, skill_id=skill_id)
+            skill = await repo.by_id(session, skill_id=skill_id)
             if skill is None:
                 raise NotFoundError("skill not found")
             if skill.status != status:
@@ -244,7 +242,6 @@ class SkillService:
                 await session.flush()
                 await audit_service.record(
                     session,
-                    tenant_id=actor.tenant_id,
                     action="skill.status_changed",
                     resource_type="skill",
                     resource_id=skill.id,
@@ -254,12 +251,12 @@ class SkillService:
             version = await SkillVersionRepository().latest(session, skill_id=skill.id)
             granted = (
                 await SkillGrantRepository().get(
-                    session, tenant_id=actor.tenant_id, skill_id=skill.id
+                    session, skill_id=skill.id
                 )
                 is not None
             )
             count = await repo.count_agent_version_references(
-                session, tenant_id=actor.tenant_id, skill_id=skill.id
+                session, skill_id=skill.id
             )
             return _to_view(skill, version, granted=granted, reference_count=count)
 
@@ -268,10 +265,10 @@ class SkillService:
     async def list_versions(
         self, *, actor: ActorContext, skill_id: uuid.UUID
     ) -> list[SkillVersion]:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await SkillRepository().by_id(
-                    session, tenant_id=actor.tenant_id, skill_id=skill_id
+                    session, skill_id=skill_id
                 )
                 is None
             ):
@@ -281,9 +278,9 @@ class SkillService:
     async def get_version(
         self, *, actor: ActorContext, version_id: uuid.UUID
     ) -> SkillVersion:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             version = await SkillVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=version_id
+                session, version_id=version_id
             )
             if version is None:
                 raise NotFoundError("skill version not found")
@@ -301,16 +298,15 @@ class SkillService:
     ) -> SkillVersion:
         body_text = validate_body(body)
         mode = validate_load_mode(load_mode)
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             skill = await SkillRepository().by_id(
-                session, tenant_id=actor.tenant_id, skill_id=skill_id
+                session, skill_id=skill_id
             )
             if skill is None:
                 raise NotFoundError("skill not found")
 
             resolved = await self._resolve_tool_refs(
                 session,
-                tenant_id=actor.tenant_id,
                 tool_version_ids=tool_version_ids,
             )
             refs = normalize_tool_refs(resolved)
@@ -336,7 +332,6 @@ class SkillService:
                 async with session.begin_nested():
                     version = await repo.create(
                         session,
-                        tenant_id=actor.tenant_id,
                         skill_id=skill_id,
                         version_no=version_no,
                         body=body_text,
@@ -356,7 +351,6 @@ class SkillService:
                 await session.flush()
             await audit_service.record(
                 session,
-                tenant_id=actor.tenant_id,
                 action="skill.version_created",
                 resource_type="skill",
                 resource_id=skill.id,
@@ -369,7 +363,6 @@ class SkillService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         tool_version_ids: list[uuid.UUID],
     ) -> list[dict[str, Any]]:
         """校验被引用工具版本存在、未删除、启用且本租户已授权。"""
@@ -380,7 +373,7 @@ class SkillService:
                 continue
             seen.add(tool_version_id)
             version = await ToolVersionRepository().by_id(
-                session, tenant_id=tenant_id, version_id=tool_version_id
+                session, version_id=tool_version_id
             )
             if version is None:
                 raise ValidationFailedError(
@@ -395,7 +388,6 @@ class SkillService:
                 )
             tool = await ToolRepository().by_id(
                 session,
-                tenant_id=tenant_id,
                 tool_id=version.tool_id,
                 include_deleted=True,
             )
@@ -436,7 +428,7 @@ class SkillService:
                 )
             if (
                 await ToolGrantRepository().get(
-                    session, tenant_id=tenant_id, tool_id=tool.id
+                    session, tool_id=tool.id
                 )
                 is None
             ):
@@ -471,13 +463,13 @@ class SkillService:
         base_version_id: uuid.UUID,
         target_version_id: uuid.UUID,
     ) -> SkillVersionDiff:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             repo = SkillVersionRepository()
             base = await repo.by_id(
-                session, tenant_id=actor.tenant_id, version_id=base_version_id
+                session, version_id=base_version_id
             )
             target = await repo.by_id(
-                session, tenant_id=actor.tenant_id, version_id=target_version_id
+                session, version_id=target_version_id
             )
             if base is None or target is None:
                 raise NotFoundError("skill version not found")
@@ -497,14 +489,14 @@ class SkillService:
         self, *, actor: ActorContext, skill_id: uuid.UUID, version_id: uuid.UUID
     ) -> SkillInjectionPreview:
         """注入预览：只读，不发起执行、不产生运行记录。"""
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             skill = await SkillRepository().by_id(
-                session, tenant_id=actor.tenant_id, skill_id=skill_id
+                session, skill_id=skill_id
             )
             if skill is None:
                 raise NotFoundError("skill not found")
             version = await SkillVersionRepository().by_id(
-                session, tenant_id=actor.tenant_id, version_id=version_id
+                session, version_id=version_id
             )
             if version is None or version.skill_id != skill_id:
                 raise NotFoundError("skill version not found")
@@ -520,7 +512,6 @@ class SkillService:
                 tool_version_id = uuid.UUID(str(ref["tool_version_id"]))
                 failure = await self._tool_ref_problem(
                     session,
-                    tenant_id=actor.tenant_id,
                     tool_id=uuid.UUID(str(ref["tool_id"])),
                     tool_version_id=tool_version_id,
                 )
@@ -578,17 +569,16 @@ class SkillService:
         self,
         session,
         *,
-        tenant_id: uuid.UUID,
         tool_id: uuid.UUID,
         tool_version_id: uuid.UUID,
     ) -> str | None:
         version = await ToolVersionRepository().by_id(
-            session, tenant_id=tenant_id, version_id=tool_version_id
+            session, version_id=tool_version_id
         )
         if version is None:
             return "not found"
         tool = await ToolRepository().by_id(
-            session, tenant_id=tenant_id, tool_id=tool_id, include_deleted=True
+            session, tool_id=tool_id, include_deleted=True
         )
         if tool is None:
             return "not found"
@@ -597,7 +587,7 @@ class SkillService:
         if tool.status != ToolStatus.ACTIVE:
             return "tool is disabled"
         if (
-            await ToolGrantRepository().get(session, tenant_id=tenant_id, tool_id=tool.id)
+            await ToolGrantRepository().get(session, tool_id=tool.id)
             is None
         ):
             return "tool is not granted"
@@ -606,16 +596,16 @@ class SkillService:
     # ---------------------------------------------------------- 授权与引用方
 
     async def get_grant(self, *, actor: ActorContext, skill_id: uuid.UUID) -> SkillGrantView:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await SkillRepository().by_id(
-                    session, tenant_id=actor.tenant_id, skill_id=skill_id
+                    session, skill_id=skill_id
                 )
                 is None
             ):
                 raise NotFoundError("skill not found")
             grant = await SkillGrantRepository().get(
-                session, tenant_id=actor.tenant_id, skill_id=skill_id
+                session, skill_id=skill_id
             )
             if grant is None:
                 return SkillGrantView(granted=False, granted_at=None, granted_by=None)
@@ -624,32 +614,32 @@ class SkillService:
             )
 
     async def grant(self, *, actor: ActorContext, skill_id: uuid.UUID) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await SkillRepository().by_id(
-                    session, tenant_id=actor.tenant_id, skill_id=skill_id
+                    session, skill_id=skill_id
                 )
                 is None
             ):
                 raise NotFoundError("skill not found")
             repo = SkillGrantRepository()
-            if await repo.get(session, tenant_id=actor.tenant_id, skill_id=skill_id) is not None:
-                raise ConflictError("skill is already granted to this tenant")
+            if await repo.get(session, skill_id=skill_id) is not None:
+                raise ConflictError("skill is already granted")
             await repo.create(
-                session, tenant_id=actor.tenant_id, skill_id=skill_id, granted_by=actor.actor_id
+                session, skill_id=skill_id, granted_by=actor.actor_id
             )
 
     async def revoke(self, *, actor: ActorContext, skill_id: uuid.UUID) -> None:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await SkillRepository().by_id(
-                    session, tenant_id=actor.tenant_id, skill_id=skill_id
+                    session, skill_id=skill_id
                 )
                 is None
             ):
                 raise NotFoundError("skill not found")
             deleted = await SkillGrantRepository().delete(
-                session, tenant_id=actor.tenant_id, skill_id=skill_id
+                session, skill_id=skill_id
             )
             if deleted == 0:
                 raise NotFoundError("skill grant not found")
@@ -661,17 +651,16 @@ class SkillService:
         skill_id: uuid.UUID,
         version_id: uuid.UUID | None = None,
     ) -> SkillReferences:
-        async with session_scope(actor.tenant_id) as session:
+        async with session_scope() as session:
             if (
                 await SkillRepository().by_id(
-                    session, tenant_id=actor.tenant_id, skill_id=skill_id
+                    session, skill_id=skill_id
                 )
                 is None
             ):
                 raise NotFoundError("skill not found")
             items = await SkillRepository().list_references(
                 session,
-                tenant_id=actor.tenant_id,
                 skill_id=skill_id,
                 version_id=version_id,
             )

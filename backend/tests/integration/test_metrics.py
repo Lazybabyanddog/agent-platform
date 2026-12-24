@@ -25,7 +25,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class OkModel:
@@ -79,7 +79,7 @@ async def _invoke(api_client, headers: dict[str, str], agent_id: str) -> dict:
 
 async def test_metrics_match_run_table(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -110,17 +110,16 @@ async def test_metrics_match_run_table(
     assert body["p95_latency_ms"] is not None
     assert body["p50_latency_ms"] <= body["p95_latency_ms"]
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         total = await session.scalar(
             select(func.count())
             .select_from(Run)
-            .where(Run.tenant_id == tenant_env.tenant_id, Run.agent_id == uuid.UUID(agent["id"]))
+            .where(Run.agent_id == uuid.UUID(agent["id"]))
         )
         succeeded = await session.scalar(
             select(func.count())
             .select_from(Run)
             .where(
-                Run.tenant_id == tenant_env.tenant_id,
                 Run.agent_id == uuid.UUID(agent["id"]),
                 Run.status == RunStatus.SUCCESS,
             )
@@ -129,7 +128,6 @@ async def test_metrics_match_run_table(
             select(func.count())
             .select_from(Run)
             .where(
-                Run.tenant_id == tenant_env.tenant_id,
                 Run.agent_id == uuid.UUID(agent["id"]),
                 Run.status == RunStatus.FAILED,
             )
@@ -294,7 +292,7 @@ async def test_metrics_overview_rejects_inverted_window(
 
 async def test_overview_attributes_llm_calls_to_run_window(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -308,10 +306,9 @@ async def test_overview_attributes_llm_calls_to_run_window(
     started_at = datetime.fromisoformat(detail.json()["started_at"])
 
     # 造一条"晚一天才开始"的模型调用，挂在这次运行下
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         session.add(
             LLMCall(
-                tenant_id=tenant_env.tenant_id,
                 run_id=uuid.UUID(invoked["run_id"]),
                 trace_id=invoked["trace_id"],
                 span_id="llm-late",

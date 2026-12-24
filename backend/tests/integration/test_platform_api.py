@@ -12,11 +12,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from agent_platform.settings import get_settings
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.security import decrypt_secret
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
-pytestmark = pytest.mark.usefixtures("tenant_env")
+pytestmark = pytest.mark.usefixtures("org_env")
 
 
 def _bearer(token: str) -> dict[str, str]:
@@ -24,49 +24,46 @@ def _bearer(token: str) -> dict[str, str]:
 
 
 async def test_login_returns_token_and_identity(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     me = await api_client.get("/api/v1/auth/me", headers=admin_headers)
     assert me.status_code == 200, me.text
     body = me.json()
-    assert body["tenant_id"] == str(tenant_env.tenant_id)
-    assert body["actor_id"] == str(tenant_env.user_id)
-    assert "tenant_admin" in body["roles"]
+    assert "tenant_id" not in body
+    assert body["actor_id"] == str(org_env.user_id)
+    assert "admin" in body["roles"]
     assert "agent:publish" in body["permissions"]
 
 
 async def test_wrong_password_is_rejected_and_audited(
-    api_client, tenant_env: TenantEnv
+    api_client, org_env: OrgEnv
 ) -> None:
     response = await api_client.post(
         "/api/v1/auth/login",
         json={
-            "tenant_code": tenant_env.tenant_code,
-            "email": tenant_env.email,
+            "email": org_env.email,
             "password": "definitely-wrong",
         },
     )
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         count = await session.scalar(
             text(
                 "select count(*) from platform.audit_log "
-                "where tenant_id = :tid and action = 'auth.login_failed' and result = 'FAILURE'"
-            ),
-            {"tid": tenant_env.tenant_id},
+                "where action = 'auth.login_failed' and result = 'FAILURE'"
+            )
         )
     assert count >= 1
 
 
-async def test_expired_token_is_rejected(api_client, tenant_env: TenantEnv) -> None:
+async def test_expired_token_is_rejected(api_client, org_env: OrgEnv) -> None:
     settings = get_settings()
     now = datetime.now(UTC) - timedelta(hours=2)
     token = jwt.encode(
         {
-            "sub": str(tenant_env.user_id),
-            "tid": str(tenant_env.tenant_id),
+            "sub": str(org_env.user_id),
             "typ": "USER",
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(minutes=1)).timestamp()),
@@ -79,26 +76,25 @@ async def test_expired_token_is_rejected(api_client, tenant_env: TenantEnv) -> N
 
 
 async def test_disabled_user_is_rejected(
-    api_client, tenant_env: TenantEnv
+    api_client, org_env: OrgEnv
 ) -> None:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await session.execute(
             text("update platform.user_account set status = 'DISABLED' where id = :uid"),
-            {"uid": tenant_env.user_id},
+            {"uid": org_env.user_id},
         )
     response = await api_client.post(
         "/api/v1/auth/login",
         json={
-            "tenant_code": tenant_env.tenant_code,
-            "email": tenant_env.email,
-            "password": tenant_env.password,
+            "email": org_env.email,
+            "password": org_env.password,
         },
     )
     assert response.status_code == 401
 
 
 async def test_api_key_plaintext_appears_once_and_disable_takes_effect(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     created = await api_client.post(
         "/api/v1/api-keys",
@@ -144,7 +140,7 @@ async def test_api_key_scope_outside_is_forbidden(
 
 
 async def test_secret_is_masked_everywhere(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     value = "sk-live-very-secret-value-0001"
     created = await api_client.post(
@@ -170,20 +166,19 @@ async def test_secret_is_masked_everywhere(
     assert rotated.json()["key_version"] == 2
     assert "sk-live-rotated-0002" not in rotated.text
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         ciphertext = await session.scalar(
             text("select ciphertext from platform.secret_ref where name = 'openai'")
         )
     assert value not in ciphertext
     assert decrypt_secret(ciphertext) == "sk-live-rotated-0002"
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         detail = await session.scalar(
             text(
                 "select coalesce(string_agg(detail::text, ' '), '') from platform.audit_log "
-                "where tenant_id = :tid and resource_type = 'secret'"
-            ),
-            {"tid": tenant_env.tenant_id},
+                "where resource_type = 'secret'"
+            )
         )
     assert value not in (detail or "")
 
@@ -210,7 +205,7 @@ async def _create_secret(
 
 
 async def test_secret_code_and_name_are_unique_and_rotate_accepts_code(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     code = f"dup-{uuid.uuid4().hex[:6]}"
     await _create_secret(api_client, admin_headers, code=code)
@@ -249,7 +244,7 @@ async def test_secret_code_and_name_are_unique_and_rotate_accepts_code(
 
 
 async def test_secret_list_filters_by_category(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     llm_code = f"llm-{uuid.uuid4().hex[:6]}"
     mcp_code = f"mcp-{uuid.uuid4().hex[:6]}"
@@ -264,7 +259,7 @@ async def test_secret_list_filters_by_category(
 
 
 async def test_secret_usages_lists_provider_and_tool_references(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     llm_code = f"used-{uuid.uuid4().hex[:6]}"
     llm_secret = await _create_secret(api_client, admin_headers, code=llm_code, category="llm")
@@ -323,7 +318,7 @@ async def test_secret_usages_lists_provider_and_tool_references(
 
 
 async def test_secret_category_change_is_blocked_by_references(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     code = f"switch-{uuid.uuid4().hex[:6]}"
     await _create_secret(api_client, admin_headers, code=code, category="llm")
@@ -355,7 +350,7 @@ async def test_secret_category_change_is_blocked_by_references(
 
 
 async def test_tool_requires_matching_secret_category(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     llm_code = f"llm-{uuid.uuid4().hex[:6]}"
     await _create_secret(api_client, admin_headers, code=llm_code, category="llm")
@@ -400,8 +395,8 @@ async def test_tool_requires_matching_secret_category(
     assert auth["secret_ref_id"]
 
 
-async def test_audit_log_is_append_only_and_tenant_scoped(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+async def test_audit_log_is_append_only(
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     await api_client.post(
         "/api/v1/api-keys", headers=admin_headers, json={"name": "audited", "scopes": []}
@@ -411,15 +406,13 @@ async def test_audit_log_is_append_only_and_tenant_scoped(
     assert logs.status_code == 200, logs.text
     body = logs.json()
     assert body["total"] >= 1
-    assert {entry["tenant_id"] for entry in body["items"]} == {str(tenant_env.tenant_id)}
     assert any(entry["action"] == "api_key.created" for entry in body["items"])
 
     # 应用角色没有 audit_log 的 update/delete 权限
     with pytest.raises(DBAPIError):
-        async with session_scope(tenant_env.tenant_id) as session:
+        async with session_scope() as session:
             await session.execute(
-                text("update platform.audit_log set action = 'tampered' where tenant_id = :tid"),
-                {"tid": tenant_env.tenant_id},
+                text("update platform.audit_log set action = 'tampered'")
             )
 
     # 没有更新/删除审计记录的路由
@@ -429,54 +422,44 @@ async def test_audit_log_is_append_only_and_tenant_scoped(
     }
 
 
-async def test_audit_log_is_invisible_to_other_tenant(
-    api_client, tenant_env: TenantEnv, admin_headers: dict[str, str]
+async def test_audit_log_supports_filters(
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
-    from agent_platform.bootstrap import bootstrap
-    from tests.integration.conftest import purge_tenant
-
-    suffix = uuid.uuid4().hex[:8]
-    other = await bootstrap(
-        tenant_code=f"o{suffix}",
-        tenant_name="Other Tenant",
-        admin_email=f"other-{suffix}@example.com",
-        admin_password="Passw0rd!456",
+    await api_client.post(
+        "/api/v1/api-keys", headers=admin_headers, json={"name": "filtered", "scopes": []}
     )
-    try:
-        login = await api_client.post(
-            "/api/v1/auth/login",
-            json={
-                "tenant_code": f"o{suffix}",
-                "email": f"other-{suffix}@example.com",
-                "password": "Passw0rd!456",
-            },
-        )
-        other_headers = _bearer(login.json()["access_token"])
-        logs = await api_client.get("/api/v1/audit-logs", headers=other_headers)
-        assert logs.status_code == 200
-        assert logs.json()["items"] == []
-    finally:
-        await purge_tenant(tenant_id=other.tenant_id, user_id=other.user_id)
+    logs = await api_client.get(
+        "/api/v1/audit-logs",
+        headers=admin_headers,
+        params={"actor_id": str(org_env.user_id), "action": "api_key.created"},
+    )
+    assert logs.status_code == 200, logs.text
+    items = logs.json()["items"]
+    assert items
+    assert all(
+        item["actor_id"] == str(org_env.user_id) and item["action"] == "api_key.created"
+        for item in items
+    )
 
 
 async def test_member_without_audit_permission_is_forbidden(
-    api_client, tenant_env: TenantEnv
+    api_client, org_env: OrgEnv, admin_headers: dict[str, str]
 ) -> None:
     email = f"member-{uuid.uuid4().hex[:8]}@example.com"
-    registered = await api_client.post(
-        "/api/v1/auth/register",
+    created = await api_client.post(
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": email,
             "password": "MemberPass123!",
             "display_name": "Member",
         },
     )
-    assert registered.status_code == 201, registered.text
+    assert created.status_code == 201, created.text
 
     login = await api_client.post(
         "/api/v1/auth/login",
-        json={"tenant_code": tenant_env.tenant_code, "email": email, "password": "MemberPass123!"},
+        json={"email": email, "password": "MemberPass123!"},
     )
     assert login.status_code == 200, login.text
     headers = _bearer(login.json()["access_token"])
@@ -484,17 +467,3 @@ async def test_member_without_audit_permission_is_forbidden(
     assert (await api_client.get("/api/v1/auth/me", headers=headers)).status_code == 200
     forbidden = await api_client.get("/api/v1/audit-logs", headers=headers)
     assert forbidden.status_code == 403
-
-    async with system_session_scope() as session:
-        await session.execute(
-            text("delete from platform.membership where user_id = :uid"),
-            {"uid": registered.json()["user_id"]},
-        )
-        await session.execute(
-            text("delete from platform.user_role where user_id = :uid"),
-            {"uid": registered.json()["user_id"]},
-        )
-        await session.execute(
-            text("delete from platform.user_account where id = :uid"),
-            {"uid": registered.json()["user_id"]},
-        )

@@ -18,7 +18,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class BlockingModel:
@@ -62,7 +62,7 @@ async def _publish(api_client, headers: dict[str, str], agent_id: str, version_i
 
 async def test_in_flight_run_keeps_its_snapshot_when_new_version_is_published(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -115,10 +115,9 @@ async def test_in_flight_run_keeps_its_snapshot_when_new_version_is_published(
 
     # 运行中的执行只用了受理时固定的 v1 快照
     assert blocking.requests[0].messages[0].content == "You are a support agent."
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=uuid.UUID(body["run_id"]),
         )
         assert run is not None
@@ -136,10 +135,9 @@ async def test_in_flight_run_keeps_its_snapshot_when_new_version_is_published(
     assert second.status_code == 200, second.text
     assert second.json()["output"] == "v2-answer"
     assert recording.requests[0].messages[0].content == "You are a support agent. Be brief."
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         run = await RunRepository().by_id(
             session,
-            tenant_id=tenant_env.tenant_id,
             run_id=uuid.UUID(second.json()["run_id"]),
         )
         assert run is not None

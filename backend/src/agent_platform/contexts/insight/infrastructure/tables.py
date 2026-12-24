@@ -30,12 +30,11 @@ SCHEMA = "insight"
 class LLMCall(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "llm_call"
     __table_args__ = (
-        Index("ix_llm_call_tenant_run_started", "tenant_id", "run_id", "started_at"),
-        Index("ix_llm_call_tenant_trace", "tenant_id", "trace_id"),
+        Index("ix_llm_call_run_started", "run_id", "started_at"),
+        Index("ix_llm_call_trace", "trace_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("execution.run.id", ondelete="CASCADE"),
@@ -66,13 +65,12 @@ class LLMCall(Base, IdMixin, CreatedAtMixin):
 class ToolCall(Base, IdMixin, CreatedAtMixin):
     __tablename__ = "tool_call"
     __table_args__ = (
-        Index("ix_tool_call_tenant_run_started", "tenant_id", "run_id", "started_at"),
-        Index("ix_tool_call_tenant_trace", "tenant_id", "trace_id"),
-        Index("ix_tool_call_tenant_tool_started", "tenant_id", "tool_id", "started_at"),
+        Index("ix_tool_call_run_started", "run_id", "started_at"),
+        Index("ix_tool_call_trace", "trace_id"),
+        Index("ix_tool_call_tool_started", "tool_id", "started_at"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("execution.run.id", ondelete="CASCADE"),
@@ -109,12 +107,11 @@ class NodeSpan(Base, IdMixin, CreatedAtMixin):
 
     __tablename__ = "node_span"
     __table_args__ = (
-        Index("ix_node_span_tenant_run_seq", "tenant_id", "run_id", "seq"),
-        Index("ix_node_span_tenant_trace", "tenant_id", "trace_id"),
+        Index("ix_node_span_run_seq", "run_id", "seq"),
+        Index("ix_node_span_trace", "trace_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("execution.run.id", ondelete="CASCADE"),
@@ -144,17 +141,15 @@ class RunMetricBucket(Base, IdMixin, TimestampMixin):
     __tablename__ = "run_metric_bucket"
     __table_args__ = (
         UniqueConstraint(
-            "tenant_id",
             "agent_id",
             "bucket_start",
             "bucket_minutes",
             name="uq_run_metric_bucket_key",
         ),
-        Index("ix_run_metric_bucket_tenant_start", "tenant_id", "bucket_start"),
+        Index("ix_run_metric_bucket_start", "bucket_start"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     agent_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     # 桶左边界，按 bucket_minutes 对齐
     bucket_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

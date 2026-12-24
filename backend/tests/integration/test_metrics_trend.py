@@ -25,7 +25,7 @@ from tests.integration.agent_helpers import (
     create_model,
     create_prompt_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 
 
 class OkModel:
@@ -69,7 +69,7 @@ async def _published_agent(api_client, headers: dict[str, str]) -> dict:
 
 async def test_trend_reads_preaggregated_buckets(
     api_client,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -108,14 +108,13 @@ async def test_trend_reads_preaggregated_buckets(
     window_end = now + timedelta(hours=1)
 
     written = await metrics_aggregation_service.aggregate(
-        tenant_id=tenant_env.tenant_id, start=window_start, end=window_end
+        start=window_start, end=window_end
     )
     assert written >= 1
 
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         before = await RunMetricBucketRepository().list_buckets(
             session,
-            tenant_id=tenant_env.tenant_id,
             agent_id=agent_id,
             start=window_start,
             end=window_end,
@@ -123,12 +122,11 @@ async def test_trend_reads_preaggregated_buckets(
 
     # 重跑聚合：按桶覆盖，不产生重复行
     await metrics_aggregation_service.aggregate(
-        tenant_id=tenant_env.tenant_id, start=window_start, end=window_end
+        start=window_start, end=window_end
     )
-    async with session_scope(tenant_env.tenant_id) as session:
+    async with session_scope() as session:
         after = await RunMetricBucketRepository().list_buckets(
             session,
-            tenant_id=tenant_env.tenant_id,
             agent_id=agent_id,
             start=window_start,
             end=window_end,

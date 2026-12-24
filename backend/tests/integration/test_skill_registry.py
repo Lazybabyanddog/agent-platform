@@ -12,7 +12,7 @@ from agent_platform.contexts.platform.infrastructure.tables import (
     Permission as PermissionRow,
 )
 from agent_platform.contexts.platform.infrastructure.tables import Role, RolePermission
-from agent_platform.shared.db import system_session_scope
+from agent_platform.shared.db import session_scope
 from tests.integration.agent_helpers import (
     add_tool_version,
     create_agent,
@@ -21,7 +21,7 @@ from tests.integration.agent_helpers import (
     create_prompt_version,
     create_tool_version,
 )
-from tests.integration.conftest import TenantEnv
+from tests.integration.conftest import OrgEnv
 from tests.integration.skill_helpers import (
     add_skill_version,
     create_draft_skill,
@@ -31,7 +31,7 @@ from tests.integration.skill_helpers import (
 
 async def test_skill_versions_are_immutable_and_unchanged_save_is_rejected(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
 ) -> None:
     high = await create_tool_version(api_client, admin_headers, risk_level="HIGH")
@@ -215,7 +215,7 @@ async def test_skill_version_validates_tools_body_load_mode_and_resources(
 
 async def test_skill_preview_diff_and_references(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
 ) -> None:
     tool_a = await create_tool_version(api_client, admin_headers)
@@ -328,7 +328,7 @@ async def test_skill_preview_diff_and_references(
 
 async def test_skill_references_include_published_environment(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
 ) -> None:
     model = await create_model(api_client, admin_headers)
@@ -378,23 +378,22 @@ async def test_skill_references_include_published_environment(
 
 async def test_skill_endpoints_require_permission_and_seed_is_idempotent(
     api_client: httpx.AsyncClient,
-    tenant_env: TenantEnv,
+    org_env: OrgEnv,
     admin_headers: dict[str, str],
 ) -> None:
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         await ensure_platform_defaults(session)
         await ensure_platform_defaults(session)
 
-    async with system_session_scope() as session:
+    async with session_scope() as session:
         pairs = (
             await session.execute(
                 select(Role.code, PermissionRow.code)
                 .join(RolePermission, RolePermission.role_id == Role.id)
                 .join(PermissionRow, PermissionRow.id == RolePermission.permission_id)
-                .where(Role.tenant_id.is_(None))
             )
         ).all()
-    admin_codes = [code for role_code, code in pairs if role_code == "tenant_admin"]
+    admin_codes = [code for role_code, code in pairs if role_code == "admin"]
     assert "skill:read" in admin_codes
     assert "skill:manage" in admin_codes
     assert len(admin_codes) == len(set(admin_codes))
@@ -402,26 +401,42 @@ async def test_skill_endpoints_require_permission_and_seed_is_idempotent(
     email = f"skill-member-{uuid.uuid4().hex[:8]}@example.com"
     password = "MemberPass123!"
     registered = await api_client.post(
-        "/api/v1/auth/register",
+        "/api/v1/users",
+        headers=admin_headers,
         json={
-            "tenant_code": tenant_env.tenant_code,
             "email": email,
             "password": password,
             "display_name": "Skill Member",
         },
     )
     assert registered.status_code == 201, registered.text
-    user_id = registered.json()["user_id"]
+    user_id = registered.json()["id"]
     try:
+        # 内置 member 角色可读不可写；另建一个不含 skill:read 的自定义角色验证读权限
         login = await api_client.post(
             "/api/v1/auth/login",
-            json={"tenant_code": tenant_env.tenant_code, "email": email, "password": password},
+            json={"email": email, "password": password},
         )
         assert login.status_code == 200, login.text
         member_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-
         listed = await api_client.get("/api/v1/skills", headers=member_headers)
-        assert listed.status_code == 403, listed.text
+        assert listed.status_code == 200, listed.text
+
+        no_skill = await api_client.post(
+            "/api/v1/roles",
+            headers=admin_headers,
+            json={"code": f"no-skill-{uuid.uuid4().hex[:6]}", "name": "无 Skill 权限"},
+        )
+        assert no_skill.status_code == 201, no_skill.text
+        assigned = await api_client.put(
+            f"/api/v1/users/{user_id}/roles",
+            headers=admin_headers,
+            json={"role_ids": [no_skill.json()["id"]]},
+        )
+        assert assigned.status_code == 200, assigned.text
+        forbidden_list = await api_client.get("/api/v1/skills", headers=member_headers)
+        assert forbidden_list.status_code == 403, forbidden_list.text
+
         created = await api_client.post(
             "/api/v1/skills",
             headers=member_headers,
@@ -435,10 +450,7 @@ async def test_skill_endpoints_require_permission_and_seed_is_idempotent(
     finally:
         from sqlalchemy import text
 
-        async with system_session_scope() as session:
-            await session.execute(
-                text("delete from platform.membership where user_id = :uid"), {"uid": user_id}
-            )
+        async with session_scope() as session:
             await session.execute(
                 text("delete from platform.user_role where user_id = :uid"), {"uid": user_id}
             )

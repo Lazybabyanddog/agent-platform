@@ -39,12 +39,11 @@ SCHEMA = "catalog"
 
 
 class ModelProvider(Base, IdMixin, TimestampMixin):
-    """供应商。tenant_id 为 NULL 时表示平台级共享供应商。"""
+    """供应商：平台级配置。"""
 
     __tablename__ = "model_provider"
     __table_args__ = ({"schema": SCHEMA},)
 
-    tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     adapter: Mapped[str] = mapped_column(String(64), nullable=False, default="openai_compatible")
     base_url: Mapped[str] = mapped_column(String(512), nullable=False)
@@ -61,11 +60,10 @@ class ModelProvider(Base, IdMixin, TimestampMixin):
 class Model(Base, IdMixin, TimestampMixin):
     __tablename__ = "model"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "code", name="uq_model_tenant_id_code"),
+        UniqueConstraint("code", name="uq_model_code"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     provider_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.model_provider.id", ondelete="RESTRICT"), nullable=False
     )
@@ -86,12 +84,11 @@ class ModelProbe(Base, IdMixin, CreatedAtMixin):
 
     __tablename__ = "model_probe"
     __table_args__ = (
-        Index("ix_model_probe_tenant_created", "tenant_id", "created_at"),
-        Index("ix_model_probe_tenant_model", "tenant_id", "model_id"),
+        Index("ix_model_probe_created", "created_at"),
+        Index("ix_model_probe_model", "model_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     provider_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(f"{SCHEMA}.model_provider.id", ondelete="CASCADE"),
@@ -114,11 +111,10 @@ class ModelProbe(Base, IdMixin, CreatedAtMixin):
 class Prompt(Base, IdMixin, TimestampMixin):
     __tablename__ = "prompt"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "code", name="uq_prompt_tenant_id_code"),
+        UniqueConstraint("code", name="uq_prompt_code"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -136,7 +132,6 @@ class PromptVersion(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     prompt_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.prompt.id", ondelete="CASCADE"), nullable=False
     )
@@ -158,8 +153,7 @@ class McpServer(Base, IdMixin, TimestampMixin):
     __table_args__ = (
         # 与 tool 一致：唯一性只约束未删除的行，删除后同一 code 可立即复用。
         Index(
-            "uq_mcp_server_tenant_id_code_active",
-            "tenant_id",
+            "uq_mcp_server_code_active",
             "code",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
@@ -172,7 +166,6 @@ class McpServer(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -197,12 +190,11 @@ class McpServerProbe(Base, IdMixin, CreatedAtMixin):
 
     __tablename__ = "mcp_server_probe"
     __table_args__ = (
-        Index("ix_mcp_server_probe_tenant_created", "tenant_id", "created_at"),
-        Index("ix_mcp_server_probe_tenant_server", "tenant_id", "server_id"),
+        Index("ix_mcp_server_probe_created", "created_at"),
+        Index("ix_mcp_server_probe_server", "server_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     server_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey(f"{SCHEMA}.mcp_server.id", ondelete="CASCADE"),
@@ -229,8 +221,7 @@ class Tool(Base, IdMixin, TimestampMixin):
     __table_args__ = (
         # 编码在删除后立即释放，唯一性只约束未删除的行。
         Index(
-            "uq_tool_tenant_id_code_active",
-            "tenant_id",
+            "uq_tool_code_active",
             "code",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
@@ -244,7 +235,6 @@ class Tool(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -269,7 +259,6 @@ class ToolVersion(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     tool_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.tool.id", ondelete="CASCADE"), nullable=False
     )
@@ -282,15 +271,14 @@ class ToolVersion(Base, IdMixin, CreatedAtMixin):
 
 
 class ToolGrant(Base, IdMixin, CreatedAtMixin):
-    """租户内对某个工具的调用授权；没有授权不允许被 Agent 引用。"""
+    """平台内对某个工具的调用授权；没有授权不允许被 Agent 引用。"""
 
     __tablename__ = "tool_grant"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "tool_id", name="uq_tool_grant_tenant_id_tool_id"),
+        UniqueConstraint("tool_id", name="uq_tool_grant_tool_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     tool_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.tool.id", ondelete="CASCADE"), nullable=False
     )
@@ -307,8 +295,7 @@ class Skill(Base, IdMixin, TimestampMixin):
     __tablename__ = "skill"
     __table_args__ = (
         Index(
-            "uq_skill_tenant_id_code_active",
-            "tenant_id",
+            "uq_skill_code_active",
             "code",
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
@@ -321,7 +308,6 @@ class Skill(Base, IdMixin, TimestampMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     # 面向模型的触发描述：必填且不得为空白，模型只能依据它判断何时使用该 Skill
@@ -354,7 +340,6 @@ class SkillVersion(Base, IdMixin, CreatedAtMixin):
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     skill_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.skill.id", ondelete="CASCADE"), nullable=False
     )
@@ -372,15 +357,14 @@ class SkillVersion(Base, IdMixin, CreatedAtMixin):
 
 
 class SkillGrant(Base, IdMixin, CreatedAtMixin):
-    """租户内对某个 Skill 的使用授权；没有授权不允许被 Agent 引用。"""
+    """平台内对某个 Skill 的使用授权；没有授权不允许被 Agent 引用。"""
 
     __tablename__ = "skill_grant"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "skill_id", name="uq_skill_grant_tenant_id_skill_id"),
+        UniqueConstraint("skill_id", name="uq_skill_grant_skill_id"),
         {"schema": SCHEMA},
     )
 
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     skill_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.skill.id", ondelete="CASCADE"), nullable=False
     )

@@ -10,7 +10,8 @@ from __future__ import annotations
 from alembic import op
 
 from agent_platform.shared.metadata import metadata
-from agent_platform.shared.rls import grant_app_role, tenant_policies
+from _legacy_schema_ddl import LEGACY_SCHEMA_DDL
+from _legacy_rls import grant_app_role, tenant_policies
 
 revision = "0001_platform"
 down_revision = None
@@ -49,8 +50,8 @@ APPEND_ONLY_TABLES = ["audit_log"]
 
 def upgrade() -> None:
     op.execute(f"create schema if not exists {SCHEMA}")
-    bind = op.get_bind()
-    metadata.create_all(bind, tables=[metadata.tables[f"{SCHEMA}.{name}"] for name in TABLES])
+    for ddl in LEGACY_SCHEMA_DDL[SCHEMA]:
+        op.execute(ddl)
 
     for statement in grant_app_role(SCHEMA, append_only_tables=APPEND_ONLY_TABLES):
         op.execute(statement)

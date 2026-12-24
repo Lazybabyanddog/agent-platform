@@ -28,7 +28,7 @@ from agent_platform.contexts.execution.infrastructure.repositories import (
     WorkerInstanceRepository,
 )
 from agent_platform.settings import get_settings
-from agent_platform.shared.db import dispose_engines, session_scope, system_session_scope
+from agent_platform.shared.db import dispose_engines, session_scope
 from agent_platform.shared.logging import configure_logging, get_logger
 from agent_platform.shared.messaging.outbox import record_event
 
@@ -81,22 +81,20 @@ class TaskWorker:
         body = json.loads(message.body)
         inner = body.get("payload") or {}
         run_id = uuid.UUID(inner["run_id"])
-        tenant_id = uuid.UUID(body["tenant_id"])
         trace_id = body.get("trace_id") or inner.get("trace_id")
         resume_value = inner.get("resume_value")
 
         if resume_value is not None:
             await self._handle_resume(
-                tenant_id=tenant_id, run_id=run_id, resume_value=resume_value
+                run_id=run_id, resume_value=resume_value
             )
             return
 
         now = datetime.now(UTC)
         lease_expires_at = now + timedelta(seconds=self._settings.worker_lease_ttl_s)
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             claimed = await RunRepository().claim(
                 session,
-                tenant_id=tenant_id,
                 run_id=run_id,
                 worker_id=self._worker_id,
                 now=now,
@@ -109,20 +107,19 @@ class TaskWorker:
         self._running.add(run_id)
         try:
             await self._execute_with_monitor(
-                tenant_id=tenant_id, run_id=run_id, trace_id=trace_id
+                run_id=run_id, trace_id=trace_id
             )
         finally:
             self._running.discard(run_id)
 
     async def _handle_resume(
-        self, *, tenant_id: uuid.UUID, run_id: uuid.UUID, resume_value: dict
+        self, *, run_id: uuid.UUID, resume_value: dict
     ) -> None:
         now = datetime.now(UTC)
         lease_expires_at = now + timedelta(seconds=self._settings.worker_lease_ttl_s)
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             claimed = await RunRepository().claim_resume(
                 session,
-                tenant_id=tenant_id,
                 run_id=run_id,
                 worker_id=self._worker_id,
                 now=now,
@@ -135,7 +132,6 @@ class TaskWorker:
         self._running.add(run_id)
         try:
             await self._execute_with_monitor(
-                tenant_id=tenant_id,
                 run_id=run_id,
                 resume_value=resume_value,
             )
@@ -145,7 +141,6 @@ class TaskWorker:
     async def _execute_with_monitor(
         self,
         *,
-        tenant_id: uuid.UUID,
         run_id: uuid.UUID,
         trace_id: str | None = None,
         resume_value: dict | None = None,
@@ -153,7 +148,6 @@ class TaskWorker:
         """执行 + 监控循环：周期续约租约、检查取消标志。"""
         exec_task = asyncio.create_task(
             invocation_service.execute_pending_run(
-                tenant_id=tenant_id,
                 run_id=run_id,
                 resume_value=resume_value,
             )
@@ -161,7 +155,7 @@ class TaskWorker:
         try:
             while not exec_task.done():
                 await asyncio.sleep(self._settings.worker_lease_renew_interval_s)
-                stop = await self._renew_and_check(tenant_id=tenant_id, run_id=run_id)
+                stop = await self._renew_and_check(run_id=run_id)
                 if stop:
                     exec_task.cancel()
                     break
@@ -173,21 +167,20 @@ class TaskWorker:
             raise
 
     async def _renew_and_check(
-        self, *, tenant_id: uuid.UUID, run_id: uuid.UUID
+        self, *, run_id: uuid.UUID
     ) -> bool:
         """续约 run 与会话租约，返回 True 表示已请求取消、应停止执行。"""
         now = datetime.now(UTC)
         lease_expires_at = now + timedelta(seconds=self._settings.worker_lease_ttl_s)
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             run = await RunRepository().by_id(
-                session, tenant_id=tenant_id, run_id=run_id
+                session, run_id=run_id
             )
             if run is None or run.status.value != "RUNNING":
                 return False
             if run.cancel_requested_at is not None:
                 await RunRepository().mark_cancelled(
                     session,
-                    tenant_id=tenant_id,
                     run_id=run_id,
                     now=now,
                     reason=run.cancel_reason or "cancelled by user",
@@ -195,7 +188,6 @@ class TaskWorker:
                 return True
             await RunRepository().renew_lease(
                 session,
-                tenant_id=tenant_id,
                 run_id=run_id,
                 worker_id=self._worker_id,
                 now=now,
@@ -208,7 +200,6 @@ class TaskWorker:
 
                 await ExecutionSessionRepository().renew_lease(
                     session,
-                    tenant_id=tenant_id,
                     session_id=run.execution_session_id,
                     now=now,
                     lease_expires_at=lease_expires_at,
@@ -239,7 +230,7 @@ class TaskWorker:
                 memory_usage = psutil.virtual_memory().percent
             except Exception:  # noqa: BLE001
                 pass
-        async with system_session_scope() as session:
+        async with session_scope() as session:
             repo = WorkerInstanceRepository()
             await repo.upsert(
                 session,
@@ -260,17 +251,15 @@ class TaskWorker:
     async def recover_expired(self) -> int:
         """失效任务恢复：扫描租约过期的执行中任务，重新投递。"""
         now = datetime.now(UTC)
-        async with system_session_scope() as session:
+        async with session_scope() as session:
             expired = await RunRepository().list_expired_running(session, now=now)
             recovered = 0
             for run in expired:
                 await record_event(
                     session,
-                    tenant_id=run.tenant_id,
                     event_type="run.dispatch",
                     payload={
                         "run_id": str(run.id),
-                        "tenant_id": str(run.tenant_id),
                         "trace_id": run.trace_id,
                     },
                     trace_id=run.trace_id,

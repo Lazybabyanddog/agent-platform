@@ -1,4 +1,4 @@
-"""请求级上下文：trace_id / request_id / 租户 / 调用者。
+"""请求级上下文：trace_id / request_id / 调用者。
 
 全部用 contextvars 承载，禁止通过函数参数层层传递身份信息。
 """
@@ -14,9 +14,8 @@ import structlog
 
 @dataclass(frozen=True, slots=True)
 class ActorContext:
-    """已认证的调用者。tenant_id 只来自认证结果，永不来自请求体。"""
+    """已认证的调用者。身份与权限只来自认证结果，永不来自请求体。"""
 
-    tenant_id: uuid.UUID
     actor_type: str  # USER | API_KEY | SYSTEM
     actor_id: uuid.UUID
     permissions: frozenset[str] = frozenset()
@@ -25,10 +24,6 @@ class ActorContext:
 
     def has_permission(self, permission: str) -> bool:
         return permission in self.permissions
-
-    @property
-    def is_admin(self) -> bool:
-        return bool(self.roles & {"platform_admin", "tenant_admin"})
 
 
 _trace_id: ContextVar[str | None] = ContextVar("trace_id", default=None)
@@ -53,12 +48,12 @@ def get_request_id() -> str | None:
 
 
 def set_actor(actor: ActorContext | None) -> None:
-    """设置调用者，并同步到日志上下文，避免每处调用点手工绑定 tenant_id。"""
+    """设置调用者，并同步到日志上下文，避免每处调用点手工绑定 actor_id。"""
     _actor.set(actor)
     if actor is None:
-        structlog.contextvars.unbind_contextvars("tenant_id")
+        structlog.contextvars.unbind_contextvars("actor_id")
     else:
-        structlog.contextvars.bind_contextvars(tenant_id=str(actor.tenant_id))
+        structlog.contextvars.bind_contextvars(actor_id=str(actor.actor_id))
 
 
 def get_actor() -> ActorContext | None:
@@ -72,8 +67,3 @@ def require_actor() -> ActorContext:
 
         raise UnauthorizedError("authentication required")
     return actor
-
-
-def current_tenant_id() -> uuid.UUID | None:
-    actor = _actor.get()
-    return actor.tenant_id if actor else None

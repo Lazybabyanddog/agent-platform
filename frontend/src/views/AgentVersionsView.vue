@@ -209,7 +209,7 @@ onMounted(load)
   <div>
     <div class="page-head">
       <div>
-        <el-button link type="primary" @click="router.push('/agents')">← 返回列表</el-button>
+        <el-button link type="primary" @click="router.push('/agents')">← 返回 Agent 管理</el-button>
         <h2 class="page-title">
           版本与快照
           <span v-if="agent" class="agent-chip">{{ agent.code }} · {{ agent.name }}</span>

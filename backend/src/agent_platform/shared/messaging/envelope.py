@@ -22,7 +22,6 @@ def utcnow() -> datetime:
 class EventEnvelope:
     event_id: uuid.UUID
     event_type: str
-    tenant_id: uuid.UUID
     occurred_at: datetime
     payload: dict[str, Any]
     schema_version: int = EVENT_SCHEMA_VERSION
@@ -34,7 +33,6 @@ class EventEnvelope:
             "event_id": str(self.event_id),
             "event_type": self.event_type,
             "event_version": self.schema_version,
-            "tenant_id": str(self.tenant_id),
             "occurred_at": self.occurred_at.isoformat(),
             "trace_id": self.trace_id,
             "payload": self.payload,

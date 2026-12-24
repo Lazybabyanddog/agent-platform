@@ -77,8 +77,7 @@ runner 启动日志应包含 `worker.started`（含 `worker_id`、`max_concurren
 队列声明带 `x-dead-letter-exchange=agent_platform.tasks.dlx`：处理抛异常且未被 ack 的消息
 在 `message.process()` 退出后进 DLQ，避免无限重投打满 CPU。
 
-消息体是 `EventEnvelope.to_dict()` 的整体 JSON，消费端从 `body.payload.run_id` 取任务 id、
-`body.tenant_id` 取租户；`run.resume` 额外带 `payload.resume_value`。
+消息体是 `EventEnvelope.to_dict()` 的整体 JSON，消费端从 `body.payload.run_id` 取任务 id；`run.resume` 额外带 `payload.resume_value`。
 
 管理台核对：http://localhost:15672 （`agent/agent`）→ Queues and Streams →
 `agent_platform.tasks` 的 `Consumers` 应 ≥ 1，`Ready`/`Unacked` 在任务完成后应为 0；
@@ -111,7 +110,7 @@ cd backend
 # agent 需已发布到 DEV；未发布时用 --publish-version-id 指定版本
 conda run -n agent-platform python scripts/async_run_smoke.py --agent-code support-bot
 
-# 或直接用 uuid，并顺带检查 outbox 积压（需超级用户 DSN，绕过 RLS）
+# 或直接用 uuid，并顺带检查 outbox 积压（需超级用户 DSN）
 python scripts/async_run_smoke.py --agent-id <uuid> --check-db `
   --db-url "postgresql+asyncpg://agent:agent@localhost:5432/agent_platform"
 
@@ -191,7 +190,7 @@ from execution.worker_instance;
 | run 停在 `QUEUED` | 管理台 `agent_platform.tasks` 无消费者 → runner 未启动或连接失败；runner 日志找 `worker.started` |
 | run 停 `RUNNING` 且不结束 | 执行超时或模型/工具阻塞；`worker_instance.running_count` 与 `lease_expires_at` 确认 Worker 存活 |
 | 任务反复被重跑 | 租约过期重投（`attempt_no` 递增）；常见原因是 Worker 卡在续约循环之外，或 `WORKER_LEASE_TTL_S` 小于实际执行环境抖动 |
-| 消息进 DLQ | 队列 `agent_platform.tasks.dlq` 有堆积：消息体缺 `payload.run_id` / `tenant_id`，或 JSON 解析失败；`last_error` 与 runner 异常栈对照 |
+| 消息进 DLQ | 队列 `agent_platform.tasks.dlq` 有堆积：消息体缺 `payload.run_id`，或 JSON 解析失败；`last_error` 与 runner 异常栈对照 |
 | 取消不生效 | `RUNNING` 取消靠 Worker 在 `WORKER_LEASE_RENEW_INTERVAL_S` 周期检查；标志已落库（`cancel_requested_at`）但 Worker 不在线时不会变 `CANCELLED` |
 | 发布到 PROD 后异步报无发布 | 异步受理只认目标环境指针，`environments[env]` 为 null 直接拒绝；先 `POST /agents/{id}/releases` |
 | `TASK_ROUTING_KEYS` 解析报错 | 该字段是 `list[str]`，环境变量必须是 JSON 数组 `["run.dispatch","run.resume"]` |

@@ -11,15 +11,12 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
-
 from agent_platform.contexts.execution.domain.enums import RunStatus
-from agent_platform.contexts.execution.infrastructure.tables import Run
 from agent_platform.contexts.insight.infrastructure.repositories import (
     RunMetricBucketRepository,
     RunMetricsAggregationRepository,
 )
-from agent_platform.shared.db import session_scope, system_session_scope
+from agent_platform.shared.db import session_scope
 from agent_platform.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,7 +34,6 @@ class MetricsAggregationService:
     async def aggregate(
         self,
         *,
-        tenant_id: uuid.UUID,
         start: datetime,
         end: datetime,
     ) -> int:
@@ -46,9 +42,9 @@ class MetricsAggregationService:
         if window_start >= end:
             return 0
 
-        async with session_scope(tenant_id) as session:
+        async with session_scope() as session:
             rows = await RunMetricsAggregationRepository().hourly_buckets(
-                session, tenant_id=tenant_id, start=window_start, end=end
+                session, start=window_start, end=end
             )
             grouped: dict[uuid.UUID, list[dict[str, Any]]] = defaultdict(list)
             for row in rows:
@@ -70,7 +66,6 @@ class MetricsAggregationService:
             for agent_id, buckets in grouped.items():
                 written += await RunMetricBucketRepository().replace_buckets(
                     session,
-                    tenant_id=tenant_id,
                     agent_id=agent_id,
                     start=window_start,
                     end=end,
@@ -79,32 +74,14 @@ class MetricsAggregationService:
         return written
 
     async def aggregate_recent(self, *, lookback_minutes: int) -> int:
-        """遍历窗口内有运行结束的租户并逐个重算。"""
+        """按全局时间窗口重算最近的小时桶；失败只记录日志，不中断调度。"""
         end = datetime.now(UTC)
         start = floor_to_hour(end - timedelta(minutes=lookback_minutes))
-
-        async with system_session_scope() as session:
-            tenant_ids = list(
-                (
-                    await session.scalars(
-                        select(Run.tenant_id)
-                        .where(
-                            Run.status.in_(TERMINAL_STATUSES),
-                            Run.started_at >= start,
-                            Run.started_at < end,
-                        )
-                        .distinct()
-                    )
-                ).all()
-            )
-
-        written = 0
-        for tenant_id in tenant_ids:
-            try:
-                written += await self.aggregate(tenant_id=tenant_id, start=start, end=end)
-            except Exception:  # noqa: BLE001 - 单租户失败不影响其他租户
-                logger.warning("metrics.aggregate_failed", tenant_id=str(tenant_id), exc_info=True)
-        return written
+        try:
+            return await self.aggregate(start=start, end=end)
+        except Exception:  # noqa: BLE001 - 聚合失败不影响调度器
+            logger.warning("metrics.aggregate_failed", exc_info=True)
+            return 0
 
 
 metrics_aggregation_service = MetricsAggregationService()
