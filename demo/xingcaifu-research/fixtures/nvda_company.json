@@ -1,0 +1,39 @@
+{
+  "as_of": "2026-12-20",
+  "source": "星财富模拟公司数据库 (MOCK)",
+  "source_type": "MOCK_FIXTURE",
+  "url": "https://mock.xingcaifu.local/company/nvda",
+  "symbol": "NVDA",
+  "fiscal_period": "FY2027 Q3 (截至 2026-10-25)",
+  "profile": {
+    "facts": [
+      {"ref_id": "CO-P-001", "fact": "NVIDIA 主营构成：数据中心占比", "value": 88.6, "unit": "%", "source": "星财富模拟公司数据库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/profile", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-P-002", "fact": "NVIDIA 主营构成：游戏与专业可视化占比", "value": 8.1, "unit": "%", "source": "星财富模拟公司数据库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/profile", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-P-003", "fact": "NVIDIA 主营构成：汽车与机器人占比", "value": 3.3, "unit": "%", "source": "星财富模拟公司数据库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/profile", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-P-004", "fact": "NVIDIA 前五大客户收入集中度", "value": 47.0, "unit": "%", "source": "星财富模拟公司数据库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/profile", "source_type": "MOCK_FIXTURE"}
+    ]
+  },
+  "financial": {
+    "facts": [
+      {"ref_id": "CO-F-001", "fact": "FY2027 Q3 总营收", "value": 57.8, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-002", "fact": "FY2027 Q3 营收同比增长", "value": 62.0, "unit": "%", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-003", "fact": "FY2027 Q3 数据中心营收", "value": 51.2, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-004", "fact": "FY2027 Q3 毛利率", "value": 73.4, "unit": "%", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-005", "fact": "FY2027 Q3 净利润", "value": 31.9, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-006", "fact": "FY2027 Q3 经营现金流", "value": 28.6, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-007", "fact": "期末现金及现金等价物", "value": 62.4, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-008", "fact": "期末存货", "value": 8.9, "unit": "B USD", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-F-009", "fact": "期末存货同比增长", "value": 45.0, "unit": "%", "source": "星财富模拟财报库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/company/nvda/financial/q3", "source_type": "MOCK_FIXTURE"}
+    ]
+  },
+  "valuation": {
+    "facts": [
+      {"ref_id": "CO-V-001", "fact": "NVDA 滚动市盈率 (TTM PE)", "value": 46.2, "unit": "x", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-V-002", "fact": "NVDA 预期市盈率 (Forward PE)", "value": 32.8, "unit": "x", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-V-003", "fact": "NVDA 市销率 (PS)", "value": 24.1, "unit": "x", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-V-004", "fact": "NVDA EV/EBITDA", "value": 38.5, "unit": "x", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-V-005", "fact": "NVDA 自由现金流收益率", "value": 1.9, "unit": "%", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "CO-V-006", "fact": "模拟一致预期目标价", "value": 205.0, "unit": "USD", "source": "星财富模拟估值库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/company/nvda/valuation", "source_type": "MOCK_FIXTURE"}
+    ]
+  }
+}

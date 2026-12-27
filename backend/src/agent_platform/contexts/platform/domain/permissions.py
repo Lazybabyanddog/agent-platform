@@ -36,6 +36,12 @@ class Permission(StrEnum):
     RUN_DELETE = "run:delete"
     INSIGHT_READ_CONTENT = "insight:read_content"
 
+    EVALUATION_READ = "evaluation:read"
+    EVALUATION_DATASET_MANAGE = "evaluation:dataset:manage"
+    EVALUATION_SCORER_MANAGE = "evaluation:scorer:manage"
+    EVALUATION_RUN_MANAGE = "evaluation:run:manage"
+    EVALUATION_REVIEW = "evaluation:review"
+
 
 ROLE_ADMIN = "admin"
 ROLE_MEMBER = "member"

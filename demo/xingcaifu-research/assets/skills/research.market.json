@@ -1,0 +1,7 @@
+{
+  "code": "research.market",
+  "name": "市场行情分析",
+  "description": "当任务需要分析标的近期价格走势、成交量、涨跌幅、波动率或相对板块表现时使用本 Skill；覆盖最新报价、历史月线与市场概览。",
+  "tools": ["research.quote", "research.kline", "research.market_overview"],
+  "body": "【研究目标】用可回溯的数据描述标的近期市场表现，不给出无依据的价格预测。\n\n【执行步骤】\n1. 调用 research.quote 获取最新收盘价、总市值、52 周高低、近 3/12 个月涨跌幅与成交量。\n2. 调用 research.kline（start_date=2026-07-01, end_date=2026-12-31）获取月线收盘价与成交量，识别趋势、回撤与放量区间；若返回 NO_DATA，记录该区间无数据，不重试。\n3. 调用 research.market_overview 获取基准与半导体板块涨跌幅、相对超额收益及年化波动率。\n\n【输出模板】\n### 行情表现\n- 最新价格与区间位置：[ref_id]\n- 涨跌幅、成交量与趋势判断：[ref_id]\n- 相对板块强弱与波动特征：[ref_id]\n\n【证据规范】每个数字必须附对应工具返回的 ref_id；基于走势的解读若没有直接数据支撑，须显式标注「推断」。\n【数据声明】本 Skill 使用确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 演示，不构成投资建议。"
+}

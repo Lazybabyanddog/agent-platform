@@ -1,0 +1,7 @@
+{
+  "code": "research.news",
+  "name": "新闻舆情分析",
+  "description": "当任务需要梳理近期重大新闻、监管与出口管制动态、产业链消息、市场情绪或公司公告时使用本 Skill；覆盖新闻检索与公告查询。",
+  "tools": ["research.financial_news", "research.announcements"],
+  "body": "【研究目标】按时间与影响方向整理近期事件，识别正面/负面/中性舆情，不臆造新闻。\n\n【执行步骤】\n1. 调用 research.financial_news（start_date=2026-10-01, end_date=2026-12-31）一次取全近期新闻，按财报、政策、产业链、竞争格局、资本开支、监管、市场情绪分类。\n2. 调用 research.announcements（start_date=2026-11-01, end_date=2026-12-31）核对业绩指引、回购与产能协议等正式披露。\n3. 若按关键词或分类筛选返回 NO_DATA，明确说明该维度无命中，不重复换参穷举。\n\n【输出模板】\n### 近期重大新闻\n- 事件时间线（日期｜类别｜标题｜影响方向｜ref_id）\n- 公告核对与情绪总结：[ref_id]\n\n【证据规范】每条事件必须附 ref_id；对事件未来影响的判断须标注「推断」。\n【数据声明】本 Skill 使用确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 演示，不构成投资建议。"
+}

@@ -1,0 +1,22 @@
+{
+  "as_of": "2026-12-20",
+  "source": "星财富模拟资讯库 (MOCK)",
+  "source_type": "MOCK_FIXTURE",
+  "url": "https://mock.xingcaifu.local/news/nvda",
+  "symbol": "NVDA",
+  "news": [
+    {"date": "2026-11-18", "category": "财报", "sentiment": "正面", "title": "NVIDIA 公布 FY2027 Q3 财报，数据中心收入再创新高", "summary": "季度营收 57.8B USD，同比增长 62%，毛利率 73.4%；管理层指引下季度需求仍受超大规模云厂商资本开支拉动。", "ref_id": "NW-N-001", "fact": "FY2027 Q3 财报超一致预期", "value": "营收 57.8B USD / 同比 +62%", "unit": "USD", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/news/nvda/001", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-11-25", "category": "政策", "sentiment": "负面", "title": "模拟：出口管制实施细则更新，高端加速卡对华交付窗口收窄", "summary": "新的性能阈值与许可证要求可能影响部分中国市场订单交付节奏；公司表示正在评估合规替代方案。", "ref_id": "NW-N-002", "fact": "出口管制更新影响对华交付", "value": "中国市场收入占比约 12%", "unit": "%", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-11-25", "url": "https://mock.xingcaifu.local/news/nvda/002", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-02", "category": "产业链", "sentiment": "中性", "title": "模拟：CoWoS 先进封装产能扩张，2027 年供给仍偏紧", "summary": "代工与封装合作伙伴上调扩产计划，但 HBM4 与先进基板良率仍是交付瓶颈。", "ref_id": "NW-N-003", "fact": "CoWoS 产能扩张与 HBM4 瓶颈并存", "value": "2027 年供需缺口约 8%", "unit": "%", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-12-02", "url": "https://mock.xingcaifu.local/news/nvda/003", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-06", "category": "竞争格局", "sentiment": "负面", "title": "模拟：超大规模云厂商自研 ASIC 新一代上线，推理场景分流", "summary": "两家主要客户扩大自研加速器部署，在部分内部推理负载上降低对通用 GPU 的采购增速。", "ref_id": "NW-N-004", "fact": "客户自研 ASIC 在推理场景分流", "value": "2027 年推理算力自研占比预计 22%", "unit": "%", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-12-06", "url": "https://mock.xingcaifu.local/news/nvda/004", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-10", "category": "资本开支", "sentiment": "正面", "title": "模拟：四大云服务商上调 2027 年 AI 资本开支指引", "summary": "合计资本开支指引上修至 320B USD，其中算力集群与网络互联为主要增量。", "ref_id": "NW-N-005", "fact": "四大云厂商 2027 资本开支指引", "value": 320.0, "unit": "B USD", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-12-10", "url": "https://mock.xingcaifu.local/news/nvda/005", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-14", "category": "监管", "sentiment": "负面", "title": "模拟：反垄断机构就互联生态与排他性协议启动问询", "summary": "监管关注 NVLink/软件栈与云服务商捆绑条款，后续可能要求开放部分互联规范。", "ref_id": "NW-N-006", "fact": "反垄断问询涉及互联生态", "value": "问询处于早期阶段", "unit": "TEXT", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-12-14", "url": "https://mock.xingcaifu.local/news/nvda/006", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-18", "category": "市场情绪", "sentiment": "中性", "title": "模拟：机构下调 2027 年营收增速一致预期至 34%", "summary": "估值高企背景下部分机构转向谨慎，关注供给约束与 client ROI 验证。", "ref_id": "NW-N-007", "fact": "2027 营收增速一致预期下修", "value": 34.0, "unit": "%", "source": "星财富模拟资讯库 (MOCK)", "as_of": "2026-12-18", "url": "https://mock.xingcaifu.local/news/nvda/007", "source_type": "MOCK_FIXTURE"}
+  ],
+  "announcements": [
+    {"date": "2026-11-18", "title": "FY2027 Q3 业绩公告与下季度指引", "ref_id": "NW-A-001", "fact": "下季度营收指引中值", "value": 61.5, "unit": "B USD", "source": "星财富模拟公告库 (MOCK)", "as_of": "2026-11-18", "url": "https://mock.xingcaifu.local/news/nvda/ann/001", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-11-19", "title": "季度股息上调与股票回购计划扩展", "ref_id": "NW-A-002", "fact": "新增股票回购授权", "value": 50.0, "unit": "B USD", "source": "星财富模拟公告库 (MOCK)", "as_of": "2026-11-19", "url": "https://mock.xingcaifu.local/news/nvda/ann/002", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-03", "title": "与先进封装伙伴签署 2027 年产能预留协议", "ref_id": "NW-A-003", "fact": "产能预留协议覆盖周期", "value": "2027 全年", "unit": "TEXT", "source": "星财富模拟公告库 (MOCK)", "as_of": "2026-12-03", "url": "https://mock.xingcaifu.local/news/nvda/ann/003", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-12", "title": "提交 10-Q 季报，披露客户集中度与存货明细", "ref_id": "NW-A-004", "fact": "10-Q 披露前五大客户收入集中度", "value": 47.0, "unit": "%", "source": "星财富模拟公告库 (MOCK)", "as_of": "2026-12-12", "url": "https://mock.xingcaifu.local/news/nvda/ann/004", "source_type": "MOCK_FIXTURE"}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "code": "research.risk",
+  "name": "风险识别",
+  "description": "当任务需要识别并结构化列出未来 6—12 个月的估值风险、经营风险、市场风险与政策风险时使用本 Skill；基于已有估值、新闻与产业链证据做交叉验证。",
+  "tools": ["research.valuation_metrics", "research.financial_news", "research.industry"],
+  "body": "【研究目标】输出可核验的四类风险清单，每条风险须绑定具体证据 ref_id 与观察指标，不制造无来源的恐慌结论。\n\n【执行步骤】\n1. 复用 research.valuation_metrics 的高估值指标（PE、PS、FCF 收益率）支撑估值风险。\n2. 复用 research.financial_news 的政策、监管、ASIC 分流与资本开支消息支撑经营/市场/政策风险。\n3. 复用 research.industry 的供应链集中度与功率/互联约束支撑经营风险。\n4. 按「风险类别｜触发条件｜影响路径｜证据 ref_id｜观察指标」整理，明确时间窗口为未来 6—12 个月。\n\n【输出模板】\n### 6–12 个月风险清单\n- 估值风险：[ref_id]\n- 经营风险：[ref_id]\n- 市场风险：[ref_id]\n- 政策风险：[ref_id]\n\n【证据规范】四类风险必须齐全；对发生概率或幅度的判断须标注「推断」。\n【数据声明】本 Skill 使用确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 演示，不构成投资建议。"
+}

@@ -1,0 +1,38 @@
+{
+  "as_of": "2026-12-20",
+  "source": "星财富模拟行情库 (MOCK)",
+  "source_type": "MOCK_FIXTURE",
+  "url": "https://mock.xingcaifu.local/market/nvda",
+  "symbol": "NVDA",
+  "quote": {
+    "symbol": "NVDA",
+    "exchange": "NASDAQ",
+    "currency": "USD",
+    "as_of": "2026-12-20",
+    "facts": [
+      {"ref_id": "MK-Q-001", "fact": "NVDA 最新收盘价", "value": 178.40, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-002", "fact": "NVDA 总市值", "value": 4.36, "unit": "T USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-003", "fact": "NVDA 52 周最高价", "value": 196.20, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-004", "fact": "NVDA 52 周最低价", "value": 108.30, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-005", "fact": "NVDA 近 3 个月涨跌幅", "value": 18.6, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-006", "fact": "NVDA 近 12 个月涨跌幅", "value": 62.4, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-Q-007", "fact": "NVDA 当日成交量", "value": 212400000, "unit": "shares", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/quote", "source_type": "MOCK_FIXTURE"}
+    ]
+  },
+  "kline": [
+    {"date": "2026-07-20", "open": 128.50, "close": 134.20, "high": 137.10, "low": 126.80, "volume": 186000000, "ref_id": "MK-K-001", "fact": "2026-07 月度收盘价", "value": 134.20, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-07-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-08-20", "open": 134.60, "close": 145.80, "high": 148.90, "low": 132.40, "volume": 198000000, "ref_id": "MK-K-002", "fact": "2026-08 月度收盘价", "value": 145.80, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-08-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-09-20", "open": 146.10, "close": 152.30, "high": 156.00, "low": 143.70, "volume": 204000000, "ref_id": "MK-K-003", "fact": "2026-09 月度收盘价", "value": 152.30, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-09-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-10-20", "open": 153.00, "close": 161.90, "high": 166.40, "low": 150.20, "volume": 219000000, "ref_id": "MK-K-004", "fact": "2026-10 月度收盘价", "value": 161.90, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-10-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-11-20", "open": 162.40, "close": 171.50, "high": 178.30, "low": 159.80, "volume": 231000000, "ref_id": "MK-K-005", "fact": "2026-11 月度收盘价", "value": 171.50, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-11-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-20", "open": 172.10, "close": 178.40, "high": 184.60, "low": 169.90, "volume": 212400000, "ref_id": "MK-K-006", "fact": "2026-12 月度收盘价", "value": 178.40, "unit": "USD", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/nvda/kline", "source_type": "MOCK_FIXTURE"}
+  ],
+  "overview": {
+    "facts": [
+      {"ref_id": "MK-O-001", "fact": "纳斯达克 100 指数近 3 个月涨跌幅", "value": 9.2, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/overview", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-O-002", "fact": "半导体板块近 3 个月涨跌幅", "value": 15.4, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/overview", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-O-003", "fact": "NVDA 相对半导体板块近 3 个月超额收益", "value": 3.2, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/overview", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "MK-O-004", "fact": "NVDA 近 20 日年化波动率", "value": 41.8, "unit": "%", "source": "星财富模拟行情库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/market/overview", "source_type": "MOCK_FIXTURE"}
+    ]
+  }
+}

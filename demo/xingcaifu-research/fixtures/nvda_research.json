@@ -1,0 +1,31 @@
+{
+  "as_of": "2026-12-20",
+  "source": "星财富模拟研究资料库 (MOCK)",
+  "source_type": "MOCK_FIXTURE",
+  "url": "https://mock.xingcaifu.local/research/nvda",
+  "symbol": "NVDA",
+  "reports": [
+    {"date": "2026-11-22", "institution": "模拟机构 A", "rating": "买入", "target_price": 215.0, "title": "算力需求延续，关注 2027 供给兑现", "summary": "上调 2027 年收入预测，认为 Rubin 平台与网络业务构成第二增长曲线；主要风险为估值与供应链。", "ref_id": "RS-R-001", "fact": "模拟机构 A 目标价", "value": 215.0, "unit": "USD", "source": "星财富模拟研究资料库 (MOCK)", "as_of": "2026-11-22", "url": "https://mock.xingcaifu.local/research/nvda/r001", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-05", "institution": "模拟机构 B", "rating": "增持", "target_price": 198.0, "title": "高估值下的斜率再校准", "summary": "认可数据中心需求，但提示客户自研 ASIC 与资本开支回报率验证可能压低估值倍数。", "ref_id": "RS-R-002", "fact": "模拟机构 B 目标价", "value": 198.0, "unit": "USD", "source": "星财富模拟研究资料库 (MOCK)", "as_of": "2026-12-05", "url": "https://mock.xingcaifu.local/research/nvda/r002", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-15", "institution": "模拟机构 C", "rating": "中性", "target_price": 176.0, "title": "等待供给与政策能见度改善", "summary": "认为股价已充分反映 2027 年乐观预期，出口管制与反垄断问询构成下行尾部风险。", "ref_id": "RS-R-003", "fact": "模拟机构 C 目标价", "value": 176.0, "unit": "USD", "source": "星财富模拟研究资料库 (MOCK)", "as_of": "2026-12-15", "url": "https://mock.xingcaifu.local/research/nvda/r003", "source_type": "MOCK_FIXTURE"},
+    {"date": "2026-12-17", "institution": "模拟机构 D", "rating": "买入", "target_price": 225.0, "title": "推理与主权 AI 打开增量空间", "summary": "看好推理算力与企业/主权 AI 采购，预计网络与软件订阅提高客户粘性。", "ref_id": "RS-R-004", "fact": "模拟机构 D 目标价", "value": 225.0, "unit": "USD", "source": "星财富模拟研究资料库 (MOCK)", "as_of": "2026-12-17", "url": "https://mock.xingcaifu.local/research/nvda/r004", "source_type": "MOCK_FIXTURE"}
+  ],
+  "industry": {
+    "facts": [
+      {"ref_id": "RS-I-001", "fact": "AI 加速卡市场中 NVIDIA 份额", "value": 76.0, "unit": "%", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-002", "fact": "上游 TSMC CoWoS 先进封装产能同比增幅", "value": 85.0, "unit": "%", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-003", "fact": "HBM3e/HBM4 主要供应商 CR3 集中度", "value": 92.0, "unit": "%", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-004", "fact": "下游超大规模云厂商占 AI 加速器需求比重", "value": 64.0, "unit": "%", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-005", "fact": "AI 数据中心单机柜功率密度阈值", "value": 120.0, "unit": "kW", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-006", "fact": "高速互联（NVLink/InfiniBand）在网络 BOM 中占比", "value": 28.0, "unit": "%", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"},
+      {"ref_id": "RS-I-007", "fact": "2027 年全球 AI 加速器市场规模预测", "value": 285.0, "unit": "B USD", "source": "星财富模拟产业链库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/industry", "source_type": "MOCK_FIXTURE"}
+    ]
+  },
+  "peers": [
+    {"peer": "AMD MI355X", "ref_id": "RS-P-001", "fact": "AMD MI355X 在 AI 加速器市场份额", "value": 11.5, "unit": "%", "source": "星财富模拟竞争对比库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/peers", "source_type": "MOCK_FIXTURE", "note": "性价比与开放生态具优势，软件栈成熟度仍落后"},
+    {"peer": "Google TPU v6", "ref_id": "RS-P-002", "fact": "Google TPU v6 部署范围", "value": "内部云与部分外部客户", "unit": "TEXT", "source": "星财富模拟竞争对比库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/peers", "source_type": "MOCK_FIXTURE", "note": "自研自用为主，外供规模有限"},
+    {"peer": "AWS Trainium3", "ref_id": "RS-P-003", "fact": "AWS Trainium3 在 AWS 内部训练负载占比", "value": 26.0, "unit": "%", "source": "星财富模拟竞争对比库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/peers", "source_type": "MOCK_FIXTURE", "note": "成本优势明显，生态兼容性逐步完善"},
+    {"peer": "Broadcom 定制 ASIC", "ref_id": "RS-P-004", "fact": "Broadcom 定制 ASIC 相关 AI 收入增速", "value": 48.0, "unit": "%", "source": "星财富模拟竞争对比库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/peers", "source_type": "MOCK_FIXTURE", "note": "绑定超大规模客户定制需求，分流推理负载"},
+    {"peer": "Intel Gaudi 3", "ref_id": "RS-P-005", "fact": "Intel Gaudi 3 在 AI 加速器市场份额", "value": 2.0, "unit": "%", "source": "星财富模拟竞争对比库 (MOCK)", "as_of": "2026-12-20", "url": "https://mock.xingcaifu.local/research/nvda/peers", "source_type": "MOCK_FIXTURE", "note": "份额较小，主要定位性价比推理"}
+  ]
+}

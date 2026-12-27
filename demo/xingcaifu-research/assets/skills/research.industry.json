@@ -1,0 +1,7 @@
+{
+  "code": "research.industry",
+  "name": "行业产业链分析",
+  "description": "当任务需要分析行业竞争格局、上下游产业链、AI 芯片供需瓶颈或同业竞品对比时使用本 Skill；覆盖研报摘要、产业链研究与竞品对比。",
+  "tools": ["research.reports", "research.industry", "research.peers"],
+  "body": "【研究目标】从上游供给、下游需求、竞品替代和机构观点四方面描述行业结构，并做观点交叉验证。\n\n【执行步骤】\n1. 调用 research.industry（segment=全链）一次获取市场份额、CoWoS/HBM 供给、云厂商需求、功率与互联约束。\n2. 调用 research.peers 获取 AMD、TPU、Trainium、Broadcom ASIC、Gaudi 的份额与定位。\n3. 调用 research.reports 获取模拟机构评级与目标价，比较乐观与谨慎观点的分歧点。\n\n【输出模板】\n### 竞争格局与 AI 芯片产业链\n- 上游供给与瓶颈：[ref_id]\n- 下游需求与市场规模：[ref_id]\n- 竞品替代与份额变化：[ref_id]\n- 机构观点交叉验证（买入/增持/中性分歧）：[ref_id]\n\n【证据规范】份额、目标价与产能数字须附 ref_id；观点分歧的解读标注「推断」。\n【数据声明】本 Skill 使用确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 演示，不构成投资建议。"
+}

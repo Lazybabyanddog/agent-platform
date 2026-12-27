@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from agent_platform.contexts.agent.api.routes import router as agent_router
 from agent_platform.contexts.catalog.api.routes import router as catalog_router
+from agent_platform.contexts.evaluation.api.routes import router as evaluation_router
 from agent_platform.contexts.execution.api.routes import router as execution_router
 from agent_platform.contexts.insight.api.routes import router as insight_router
 from agent_platform.contexts.platform.api.routes import router as platform_router
@@ -16,3 +17,4 @@ api_router.include_router(catalog_router)
 api_router.include_router(agent_router)
 api_router.include_router(execution_router)
 api_router.include_router(insight_router)
+api_router.include_router(evaluation_router)

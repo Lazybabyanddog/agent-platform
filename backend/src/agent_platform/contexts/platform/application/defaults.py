@@ -39,6 +39,11 @@ PERMISSION_DEFS = {
     "run:read": ("运行记录查看", "run", "read"),
     "run:delete": ("会话删除", "run", "delete"),
     "insight:read_content": ("轨迹内容查看", "insight", "read_content"),
+    "evaluation:read": ("评估查看", "evaluation", "read"),
+    "evaluation:dataset:manage": ("评估数据集管理", "evaluation", "dataset:manage"),
+    "evaluation:scorer:manage": ("评分器管理", "evaluation", "scorer:manage"),
+    "evaluation:run:manage": ("评估运行管理", "evaluation", "run:manage"),
+    "evaluation:review": ("评估人工复核", "evaluation", "review"),
 }
 
 BUILTIN_ROLES = {

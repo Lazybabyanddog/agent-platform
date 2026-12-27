@@ -1,0 +1,7 @@
+{
+  "code": "research.report",
+  "name": "研究报告生成",
+  "description": "当所有分析章节已完成、需要汇总证据、交叉验证并生成带来源附录的完整投研报告时使用本 Skill；负责落盘与导出演示。",
+  "tools": ["research.save_report", "research.export_pdf", "research.query_job"],
+  "body": "【研究目标】输出结构完整、来源可追溯、明确区分事实与推断的研究报告，并按 run_id 幂等落盘。\n\n【执行步骤】\n1. 按以下必需章节汇总前序分析：行情表现 / 财务与估值 / 竞争格局与 AI 芯片产业链 / 近期重大新闻 / 6–12 个月风险清单 / 结论 / 来源附录。\n2. 核对正文每个关键数字与事件的 ref_id 均能在工具输出中找到，并在「来源附录」逐条列出 ref_id｜事实摘要｜source｜as_of｜url。\n3. 调用 research.save_report，将其 run_id 参数设为调用输入中的 report_key（客户端生成的稳定报告标识），并传入完整 Markdown 正文，幂等保存报告；若需演示长任务契约，可调用 research.export_pdf 提交导出，再用 research.query_job 轮询至 DONE 终态。\n4. 在最终回复中给出报告全文或摘要，并注明保存路径。\n\n【输出模板】\n## 星财富 AI 投研分析报告（演示用模拟数据）\n### 行情表现 ... ### 财务与估值 ... ### 竞争格局与 AI 芯片产业链 ... ### 近期重大新闻 ... ### 6–12 个月风险清单 ... ### 结论 ... ### 来源附录\n\n【证据规范】正文每个关键数字与事件必须附 [ref_id]；无来源支撑的判断标注「推断」；严禁编造 ref_id 或来源链接。\n【数据声明】本报告基于确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 能力演示，不构成任何投资建议。"
+}

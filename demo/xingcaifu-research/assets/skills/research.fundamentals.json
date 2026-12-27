@@ -1,0 +1,7 @@
+{
+  "code": "research.fundamentals",
+  "name": "公司基本面研究",
+  "description": "当任务需要整理公司财报、营收利润、毛利率、现金流、存货、估值倍数或客户集中度时使用本 Skill；覆盖公司画像、财务报告与估值指标。",
+  "tools": ["research.company_profile", "research.financial_report", "research.valuation_metrics"],
+  "body": "【研究目标】用财报与估值数据刻画经营质量与定价水平，区分已披露事实与估值判断。\n\n【执行步骤】\n1. 调用 research.company_profile 获取主营构成与前五大客户集中度。\n2. 调用 research.financial_report（period=FY2027 Q3）一次取全营收、数据中心收入、毛利率、净利润、经营现金流、现金与存货；关注存货增速与收入增速的背离。\n3. 调用 research.valuation_metrics 获取 TTM PE、Forward PE、PS、EV/EBITDA、自由现金流收益率与一致预期目标价。\n\n【输出模板】\n### 财务与估值\n- 收入结构与增长质量：[ref_id]\n- 盈利能力、现金流与存货信号：[ref_id]\n- 估值倍数与隐含预期：[ref_id]\n\n【证据规范】所有财务与估值数字须附 ref_id；对估值是否偏贵的结论须标注「推断」并说明依据。\n【数据声明】本 Skill 使用确定性模拟数据（source_type=MOCK_FIXTURE），仅用于 Agent Runtime 演示，不构成投资建议。"
+}

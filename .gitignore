@@ -17,3 +17,6 @@ frontend/dist/
 # 本地 AI 工具配置
 .codebuddy/
 .pi/
+
+# 星财富投研 Demo 运行期产物（报告、轨迹与幂等缓存）
+demo/xingcaifu-research/output/

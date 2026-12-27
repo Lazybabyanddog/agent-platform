@@ -1,0 +1,25 @@
+{
+  "as_of": "2026-12-20",
+  "source": "星财富模拟报告配置库 (MOCK)",
+  "source_type": "MOCK_FIXTURE",
+  "url": "https://mock.xingcaifu.local/report/meta",
+  "required_sections": [
+    "行情表现",
+    "财务与估值",
+    "竞争格局与 AI 芯片产业链",
+    "近期重大新闻",
+    "6–12 个月风险清单",
+    "结论",
+    "来源附录"
+  ],
+  "risk_categories": ["估值风险", "经营风险", "市场风险", "政策风险"],
+  "key_metrics": [
+    {"ref_id": "MK-Q-001", "label": "最新收盘价", "expected_value": "178.40", "unit": "USD"},
+    {"ref_id": "CO-F-001", "label": "FY2027 Q3 总营收", "expected_value": "57.8", "unit": "B USD"},
+    {"ref_id": "CO-F-004", "label": "FY2027 Q3 毛利率", "expected_value": "73.4", "unit": "%"},
+    {"ref_id": "CO-V-001", "label": "滚动市盈率", "expected_value": "46.2", "unit": "x"},
+    {"ref_id": "RS-I-001", "label": "AI 加速卡市场份额", "expected_value": "76.0", "unit": "%"},
+    {"ref_id": "NW-N-005", "label": "四大云厂商 2027 资本开支指引", "expected_value": "320.0", "unit": "B USD"}
+  ],
+  "disclaimer": "本报告基于确定性模拟数据生成，仅用于 Agent Runtime 能力演示，不构成任何投资建议。"
+}
