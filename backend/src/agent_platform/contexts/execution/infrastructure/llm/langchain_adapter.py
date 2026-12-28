@@ -12,6 +12,7 @@ from typing import Any
 import openai
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
 
 from agent_platform.contexts.execution.domain.enums import ModelErrorCode
 from agent_platform.contexts.execution.domain.ports import (
@@ -115,7 +116,7 @@ class LangChainModelAdapter:
         return ChatOpenAI(
             model=model_name,
             base_url=self._base_url,
-            api_key=self._api_key,
+            api_key=SecretStr(self._api_key) if self._api_key else None,
             timeout=self._timeout_s,
             max_retries=0,
             http_async_client=self._http_async_client,
@@ -136,13 +137,13 @@ class LangChainModelAdapter:
 
     async def chat(self, request: ModelRequest) -> ModelResponse:
         model_name = request.model_name
-        client = self._client(model_name, request.params)
+        active_client: Any = self._client(model_name, request.params)
         messages = _to_lc_messages(request.messages)
         started = time.perf_counter()
         try:
             if request.tools:
-                client = client.bind_tools(_tool_schemas(request))
-            message: AIMessage = await client.ainvoke(messages)
+                active_client = active_client.bind_tools(_tool_schemas(request))
+            message: AIMessage = await active_client.ainvoke(messages)
         except openai.RateLimitError as exc:
             self._log_upstream_error(model_name, ModelErrorCode.RATE_LIMITED, started, exc)
             raise ModelPortError(ModelErrorCode.RATE_LIMITED, str(exc)) from exc

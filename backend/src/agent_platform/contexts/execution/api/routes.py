@@ -275,7 +275,7 @@ async def get_session_history(
                 ],
                 run_id=turn.run_id,
                 trace_id=turn.trace_id,
-                status=turn.status,
+                status=RunStatus(turn.status) if turn.status is not None else None,
                 error=turn.error,
                 started_at=turn.started_at,
             )

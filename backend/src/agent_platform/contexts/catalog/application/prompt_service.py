@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -33,10 +34,10 @@ class VersionDiff:
     base_version_no: int
     target_version_no: int
     identical: bool
-    message_changes: list[dict[str, Any]] = field(default_factory=list)
-    variables_added: list[str] = field(default_factory=list)
-    variables_removed: list[str] = field(default_factory=list)
-    variables_changed: list[dict[str, Any]] = field(default_factory=list)
+    message_changes: builtins.list[dict[str, Any]] = field(default_factory=list)
+    variables_added: builtins.list[str] = field(default_factory=list)
+    variables_removed: builtins.list[str] = field(default_factory=list)
+    variables_changed: builtins.list[dict[str, Any]] = field(default_factory=list)
 
 
 class PromptService:
@@ -47,8 +48,8 @@ class PromptService:
         code: str,
         name: str,
         description: str | None = None,
-        messages: list[dict[str, Any]] | None = None,
-        variables: list[dict[str, Any]] | None = None,
+        messages: builtins.list[dict[str, Any]] | None = None,
+        variables: builtins.list[dict[str, Any]] | None = None,
         note: str | None = None,
     ) -> tuple[Prompt, PromptVersion | None]:
         async with session_scope() as session:
@@ -74,7 +75,7 @@ class PromptService:
                 )
             return prompt, version
 
-    async def list(self, *, actor: ActorContext) -> list[Prompt]:
+    async def list(self, *, actor: ActorContext) -> builtins.list[Prompt]:
         async with session_scope() as session:
             return await PromptRepository().list(session)
 
@@ -126,8 +127,8 @@ class PromptService:
         *,
         actor: ActorContext,
         prompt_id: uuid.UUID,
-        messages: list[dict[str, Any]],
-        variables: list[dict[str, Any]],
+        messages: builtins.list[dict[str, Any]],
+        variables: builtins.list[dict[str, Any]],
         note: str | None = None,
     ) -> PromptVersion:
         validate_messages_variables(messages, variables)
@@ -148,7 +149,7 @@ class PromptService:
 
     async def list_versions(
         self, *, actor: ActorContext, prompt_id: uuid.UUID
-    ) -> list[PromptVersion]:
+    ) -> builtins.list[PromptVersion]:
         async with session_scope() as session:
             return await PromptVersionRepository().list_for_prompt(session, prompt_id=prompt_id)
 
@@ -182,7 +183,7 @@ class PromptService:
         actor: ActorContext,
         version_id: uuid.UUID,
         values: dict[str, Any] | None,
-    ) -> list[dict[str, str]]:
+    ) -> builtins.list[dict[str, str]]:
         version = await self.get_version(actor=actor, version_id=version_id)
         return render_messages(version.messages, version.variables, values)
 
@@ -193,8 +194,8 @@ class PromptService:
         session,
         *,
         prompt_id: uuid.UUID,
-        messages: list[dict[str, Any]],
-        variables: list[dict[str, Any]],
+        messages: builtins.list[dict[str, Any]],
+        variables: builtins.list[dict[str, Any]],
         note: str | None,
         actor: ActorContext,
     ) -> PromptVersion:
@@ -217,7 +218,7 @@ class PromptService:
 
 
 def _diff_versions(base: PromptVersion, target: PromptVersion) -> VersionDiff:
-    changes: list[dict[str, Any]] = []
+    changes: builtins.list[dict[str, Any]] = []
     base_messages, target_messages = base.messages, target.messages
     for index in range(max(len(base_messages), len(target_messages))):
         before = base_messages[index] if index < len(base_messages) else None

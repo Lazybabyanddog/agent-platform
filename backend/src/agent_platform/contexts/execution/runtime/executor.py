@@ -28,8 +28,8 @@ try:
     from langgraph.errors import GraphInterrupt
     from langgraph.types import Command
 except ImportError:  # pragma: no cover - 依赖版本兜底
-    GraphInterrupt = None  # type: ignore[assignment]
-    Command = None  # type: ignore[assignment]
+    GraphInterrupt = None  # type: ignore[assignment, misc]
+    Command = None  # type: ignore[assignment, misc]
 
 
 class RunInterrupted(Exception):

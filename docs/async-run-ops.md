@@ -22,6 +22,10 @@
 
 `python -m agent_platform.workers.session_purge` 与异步执行无关，可独立启停。
 
+离线评估（`/evaluation/runs`）额外依赖评估协调器：启动 `python -m agent_platform.workers.evaluation_coordinator`
+（排障可加 `--once` 单次推进四步状态机；也可用 `pwsh -File scripts\start-worker.ps1 -Role evaluation-coordinator`）。
+未启动协调器时，评估批次停在 `PENDING` 且评估单元不派发。
+
 ## 2. 启动顺序
 
 ```powershell

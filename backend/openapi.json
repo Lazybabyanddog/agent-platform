@@ -3859,7 +3859,7 @@
           "plaza"
         ],
         "summary": "List Plaza Agents",
-        "description": "Agent 广场：仅返回未删除、已上架、PROD 已发布且非停用/归档的 Agent，并按当前成员的可见范围配置过滤。卡片展示 PROD 当前生效版本与发布时间。",
+        "description": "Agent 广场：仅返回未删除、已上架、PROD 已发布且非停用/归档的 Agent，并按当前成员的可见范围配置过滤。卡片展示名称、描述、发布时间与内置头像键。",
         "operationId": "list_plaza_agents_api_v1_plaza_agents_get",
         "parameters": [
           {
@@ -3975,6 +3975,60 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/{agent_id}/avatar": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Set Agent Avatar",
+        "description": "幂等替换 Agent 的内置头像；仅传 avatar_key，null 清除，不发布或改变其它资料。",
+        "operationId": "set_agent_avatar_api_v1_agents__agent_id__avatar_put",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAvatarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -5426,6 +5480,18 @@
             "description": "运行标识片段"
           },
           {
+            "name": "exclude_evaluation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否排除评估派发的执行运行",
+              "default": false,
+              "title": "Exclude Evaluation"
+            },
+            "description": "是否排除评估派发的执行运行"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -5873,6 +5939,1207 @@
         }
       }
     },
+    "/api/v1/evaluation/datasets": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Datasets",
+        "operationId": "list_datasets_api_v1_evaluation_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Datasets Api V1 Evaluation Datasets Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Dataset",
+        "operationId": "create_dataset_api_v1_evaluation_datasets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/datasets/{dataset_id}": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Dataset",
+        "operationId": "read_dataset_api_v1_evaluation_datasets__dataset_id__get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/datasets/{dataset_id}/cases": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Case",
+        "operationId": "create_case_api_v1_evaluation_datasets__dataset_id__cases_post",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Cases",
+        "operationId": "list_cases_api_v1_evaluation_datasets__dataset_id__cases_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaseResponse"
+                  },
+                  "title": "Response List Cases Api V1 Evaluation Datasets  Dataset Id  Cases Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/datasets/{dataset_id}/cases/{case_id}": {
+      "put": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Edit Case",
+        "operationId": "edit_case_api_v1_evaluation_datasets__dataset_id__cases__case_id__put",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/datasets/{dataset_id}/versions": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Dataset Version",
+        "operationId": "create_dataset_version_api_v1_evaluation_datasets__dataset_id__versions_post",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Dataset Versions",
+        "operationId": "list_dataset_versions_api_v1_evaluation_datasets__dataset_id__versions_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetVersionResponse"
+                  },
+                  "title": "Response List Dataset Versions Api V1 Evaluation Datasets  Dataset Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/datasets/{dataset_id}/versions/{version_id}": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Dataset Version",
+        "operationId": "read_dataset_version_api_v1_evaluation_datasets__dataset_id__versions__version_id__get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/scorers": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Scorers",
+        "operationId": "list_scorers_api_v1_evaluation_scorers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScorerListItemResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Scorers Api V1 Evaluation Scorers Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Scorer",
+        "operationId": "create_scorer_api_v1_evaluation_scorers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScorerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/scorers/{scorer_id}": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Scorer",
+        "operationId": "read_scorer_api_v1_evaluation_scorers__scorer_id__get",
+        "parameters": [
+          {
+            "name": "scorer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scorer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Edit Scorer",
+        "operationId": "edit_scorer_api_v1_evaluation_scorers__scorer_id__patch",
+        "parameters": [
+          {
+            "name": "scorer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scorer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScorerEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/scorers/{scorer_id}/versions": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Scorer Version",
+        "operationId": "create_scorer_version_api_v1_evaluation_scorers__scorer_id__versions_post",
+        "parameters": [
+          {
+            "name": "scorer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scorer Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Scorer Versions",
+        "operationId": "list_scorer_versions_api_v1_evaluation_scorers__scorer_id__versions_get",
+        "parameters": [
+          {
+            "name": "scorer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scorer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScorerVersionResponse"
+                  },
+                  "title": "Response List Scorer Versions Api V1 Evaluation Scorers  Scorer Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/scorers/{scorer_id}/versions/{version_id}": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Scorer Version",
+        "operationId": "read_scorer_version_api_v1_evaluation_scorers__scorer_id__versions__version_id__get",
+        "parameters": [
+          {
+            "name": "scorer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scorer Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Create Evaluation Run",
+        "description": "受理离线评估运行：冻结候选快照、校验差异维度与 Prompt 变量并创建待执行矩阵。",
+        "operationId": "create_evaluation_run_api_v1_evaluation_runs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalRunCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Evaluation Runs",
+        "operationId": "list_evaluation_runs_api_v1_evaluation_runs_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EvalRunStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvalRunResponse"
+                  },
+                  "title": "Response List Evaluation Runs Api V1 Evaluation Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Evaluation Run",
+        "operationId": "read_evaluation_run_api_v1_evaluation_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}/units": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "List Evaluation Units",
+        "operationId": "list_evaluation_units_api_v1_evaluation_runs__run_id__units_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "candidate_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Candidate Id"
+            }
+          },
+          {
+            "name": "case_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Case Key"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UnitStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "failure_category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failure Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnitResultResponse"
+                  },
+                  "title": "Response List Evaluation Units Api V1 Evaluation Runs  Run Id  Units Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}/cancel": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Cancel Evaluation Run",
+        "operationId": "cancel_evaluation_run_api_v1_evaluation_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}/rerun": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Rerun Evaluation Run",
+        "operationId": "rerun_evaluation_run_api_v1_evaluation_runs__run_id__rerun_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}/report": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Read Evaluation Report",
+        "description": "读取评估报告：终态 ready=true；非终态 ready=false 并给出实时进度与快照指标。",
+        "operationId": "read_evaluation_report_api_v1_evaluation_runs__run_id__report_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Snapshot"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/reports/compare": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Compare Evaluation Reports",
+        "operationId": "compare_evaluation_reports_api_v1_evaluation_reports_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCompareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/runs/{run_id}/reviews": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Submit Evaluation Review",
+        "operationId": "submit_evaluation_review_api_v1_evaluation_runs__run_id__reviews_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -5901,6 +7168,50 @@
   },
   "components": {
     "schemas": {
+      "AgentAvatarRequest": {
+        "properties": {
+          "avatar_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "spark",
+                  "assistant",
+                  "guide",
+                  "compass",
+                  "insight",
+                  "support",
+                  "code",
+                  "tools",
+                  "data",
+                  "document",
+                  "translate",
+                  "idea"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Key",
+            "description": "内置头像键；null 清除头像。仅替换展示资料，不生成版本或触发发布。"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "avatar_key"
+        ],
+        "title": "AgentAvatarRequest"
+      },
       "AgentConfigRequest": {
         "properties": {
           "model_id": {
@@ -6395,6 +7706,17 @@
               }
             ],
             "title": "Description"
+          },
+          "avatar_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Key"
           },
           "type": {
             "type": "string",
@@ -7027,6 +8349,607 @@
         ],
         "title": "BindingReadiness"
       },
+      "CandidateOverridesRequest": {
+        "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "prompt_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version Id"
+          },
+          "skill_version_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Version Ids"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
+          },
+          "tool_version_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Version Ids"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "runtime_context": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Context"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CandidateOverridesRequest"
+      },
+      "CandidateReportGroup": {
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "candidate_key": {
+            "type": "string",
+            "title": "Candidate Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "config_hash": {
+            "type": "string",
+            "title": "Config Hash"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "prompt_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version Id"
+          },
+          "skill_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skill Codes"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "tuning": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "candidate_key",
+          "label",
+          "config_hash",
+          "model_id",
+          "prompt_version_id",
+          "skill_codes",
+          "validation",
+          "tuning",
+          "overall",
+          "cost"
+        ],
+        "title": "CandidateReportGroup"
+      },
+      "CandidateRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "agent_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version Id"
+          },
+          "base_agent_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Agent Version Id"
+          },
+          "overrides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateOverridesRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "CandidateRequest"
+      },
+      "CandidateSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "base_agent_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Agent Version Id"
+          },
+          "agent_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version Id"
+          },
+          "config_hash": {
+            "type": "string",
+            "title": "Config Hash"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "model_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Code"
+          },
+          "prompt_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version Id"
+          },
+          "tool_version_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tool Version Ids"
+          },
+          "skill_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skill Codes"
+          },
+          "input_overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Overrides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "label",
+          "base_agent_version_id",
+          "agent_version_id",
+          "config_hash",
+          "model_id",
+          "model_code",
+          "prompt_version_id",
+          "tool_version_ids",
+          "skill_codes",
+          "input_overrides"
+        ],
+        "title": "CandidateSummaryResponse"
+      },
+      "CaseRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          },
+          "expected_behavior": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Expected Behavior"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tags"
+          },
+          "scenarios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Scenarios"
+          },
+          "partitions": {
+            "items": {
+              "$ref": "#/components/schemas/Partition"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Partitions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "input",
+          "expected_behavior",
+          "tags",
+          "scenarios",
+          "partitions"
+        ],
+        "title": "CaseRequest"
+      },
+      "CaseResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          },
+          "expected_behavior": {
+            "type": "string",
+            "title": "Expected Behavior"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "scenarios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          },
+          "partitions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partitions"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_id",
+          "key",
+          "input",
+          "expected_behavior",
+          "tags",
+          "scenarios",
+          "partitions",
+          "status",
+          "source_run_id",
+          "created_at"
+        ],
+        "title": "CaseResponse"
+      },
+      "CaseStatus": {
+        "type": "string",
+        "enum": [
+          "CONFIRMED",
+          "PENDING"
+        ],
+        "title": "CaseStatus"
+      },
+      "CaseVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Version Id"
+          },
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "content_hash": {
+            "type": "string",
+            "title": "Content Hash"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input"
+          },
+          "expected_behavior": {
+            "type": "string",
+            "title": "Expected Behavior"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "scenarios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          },
+          "partitions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partitions"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_version_id",
+          "case_id",
+          "key",
+          "content_hash",
+          "input",
+          "expected_behavior",
+          "tags",
+          "scenarios",
+          "partitions",
+          "source_run_id"
+        ],
+        "title": "CaseVersionResponse"
+      },
       "ComponentDiff": {
         "properties": {
           "changed": {
@@ -7063,6 +8986,214 @@
           "changed"
         ],
         "title": "ComponentDiff"
+      },
+      "CostSummary": {
+        "properties": {
+          "execution_run_count": {
+            "type": "integer",
+            "title": "Execution Run Count"
+          },
+          "llm_call_count": {
+            "type": "integer",
+            "title": "Llm Call Count"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "total_tokens": {
+            "type": "integer",
+            "title": "Total Tokens"
+          },
+          "rate_limited_calls": {
+            "type": "integer",
+            "title": "Rate Limited Calls"
+          },
+          "avg_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Latency Ms"
+          },
+          "p50_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Latency Ms"
+          },
+          "p95_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "execution_run_count",
+          "llm_call_count",
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "rate_limited_calls",
+          "avg_latency_ms",
+          "p50_latency_ms",
+          "p95_latency_ms"
+        ],
+        "title": "CostSummary"
+      },
+      "DatasetRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 96,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.\\-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DatasetRequest"
+      },
+      "DatasetResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "created_at"
+        ],
+        "title": "DatasetResponse"
+      },
+      "DatasetVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Id"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          },
+          "content_hash": {
+            "type": "string",
+            "title": "Content Hash"
+          },
+          "case_count": {
+            "type": "integer",
+            "title": "Case Count"
+          },
+          "tuning_count": {
+            "type": "integer",
+            "title": "Tuning Count"
+          },
+          "validation_count": {
+            "type": "integer",
+            "title": "Validation Count"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_id",
+          "version_no",
+          "content_hash",
+          "case_count",
+          "tuning_count",
+          "validation_count",
+          "pending_count",
+          "created_at"
+        ],
+        "title": "DatasetVersionResponse"
       },
       "DepartmentCreateRequest": {
         "properties": {
@@ -7207,6 +9338,557 @@
           "count"
         ],
         "title": "ErrorCountItem"
+      },
+      "EvalReportResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvalRunStatus"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "snapshot": {
+            "type": "boolean",
+            "title": "Snapshot"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "dataset_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Version Id"
+          },
+          "scorer_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scorer Version Id"
+          },
+          "scorer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer Type"
+          },
+          "diff_dimensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diff Dimensions"
+          },
+          "allow_multi_diff": {
+            "type": "boolean",
+            "title": "Allow Multi Diff"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          },
+          "reuse_source": {
+            "type": "string",
+            "title": "Reuse Source"
+          },
+          "max_units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Units"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/UnitProgressResponse"
+          },
+          "tag_note": {
+            "type": "string",
+            "title": "Tag Note"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "tuning": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "by_candidate": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateReportGroup"
+            },
+            "type": "array",
+            "title": "By Candidate"
+          },
+          "by_tag": {
+            "items": {
+              "$ref": "#/components/schemas/TagReportGroup"
+            },
+            "type": "array",
+            "title": "By Tag"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostSummary"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/ReportFailureItem"
+            },
+            "type": "array",
+            "title": "Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "ready",
+          "snapshot",
+          "revision",
+          "dataset_version_id",
+          "scorer_version_id",
+          "scorer_type",
+          "diff_dimensions",
+          "allow_multi_diff",
+          "source_run_id",
+          "reuse_source",
+          "max_units",
+          "max_tokens",
+          "created_at",
+          "finished_at",
+          "progress",
+          "tag_note",
+          "overall",
+          "validation",
+          "tuning",
+          "by_candidate",
+          "by_tag",
+          "cost",
+          "failures"
+        ],
+        "title": "EvalReportResponse"
+      },
+      "EvalRunCreateRequest": {
+        "properties": {
+          "dataset_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Version Id"
+          },
+          "scorer_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scorer Version Id"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Candidates"
+          },
+          "input_overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Overrides"
+          },
+          "unique_input_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Input Keys"
+          },
+          "allow_multi_diff": {
+            "type": "boolean",
+            "title": "Allow Multi Diff",
+            "default": false
+          },
+          "env": {
+            "type": "string",
+            "pattern": "^(DEV|TEST|PROD)$",
+            "title": "Env",
+            "default": "DEV"
+          },
+          "max_units": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Units"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dataset_version_id",
+          "scorer_version_id",
+          "candidates"
+        ],
+        "title": "EvalRunCreateRequest"
+      },
+      "EvalRunResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvalRunStatus"
+          },
+          "dataset_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dataset Version Id"
+          },
+          "scorer_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scorer Version Id"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          },
+          "allow_multi_diff": {
+            "type": "boolean",
+            "title": "Allow Multi Diff"
+          },
+          "diff_dimensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diff Dimensions"
+          },
+          "diff_detail": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diff Detail"
+          },
+          "input_overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Overrides"
+          },
+          "unique_input_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unique Input Keys"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "max_units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Units"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "cancel_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Requested At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/UnitProgressResponse"
+          },
+          "failure_counts": {
+            "$ref": "#/components/schemas/FailureCountsResponse"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateSummaryResponse"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel"
+          },
+          "can_rerun": {
+            "type": "boolean",
+            "title": "Can Rerun"
+          },
+          "coordinator_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinator Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "dataset_version_id",
+          "scorer_version_id",
+          "source_run_id",
+          "allow_multi_diff",
+          "diff_dimensions",
+          "diff_detail",
+          "input_overrides",
+          "unique_input_keys",
+          "env",
+          "max_units",
+          "max_tokens",
+          "cancel_requested_at",
+          "started_at",
+          "finished_at",
+          "revision",
+          "error",
+          "summary",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "progress",
+          "failure_counts",
+          "can_cancel",
+          "can_rerun"
+        ],
+        "title": "EvalRunResponse"
+      },
+      "EvalRunStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "SUCCESS",
+          "FAILED",
+          "CANCELLED"
+        ],
+        "title": "EvalRunStatus"
+      },
+      "FailureCountsResponse": {
+        "properties": {
+          "rate_limit": {
+            "type": "integer",
+            "title": "Rate Limit"
+          },
+          "execution_error": {
+            "type": "integer",
+            "title": "Execution Error"
+          },
+          "scoring_error": {
+            "type": "integer",
+            "title": "Scoring Error"
+          },
+          "trace_missing": {
+            "type": "integer",
+            "title": "Trace Missing"
+          },
+          "budget_exceeded": {
+            "type": "integer",
+            "title": "Budget Exceeded"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rate_limit",
+          "execution_error",
+          "scoring_error",
+          "trace_missing",
+          "budget_exceeded",
+          "cancelled"
+        ],
+        "title": "FailureCountsResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -8545,6 +11227,14 @@
         ],
         "title": "ParamsValidateResponse"
       },
+      "Partition": {
+        "type": "string",
+        "enum": [
+          "TUNING",
+          "VALIDATION"
+        ],
+        "title": "Partition"
+      },
       "PermissionResponse": {
         "properties": {
           "id": {
@@ -8604,6 +11294,17 @@
               }
             ],
             "title": "Description"
+          },
+          "avatar_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Key"
           },
           "tags": {
             "items": {
@@ -9677,6 +12378,440 @@
         "title": "ProviderUpdateRequest",
         "description": "供应商可变更字段；未出现的字段保持不变。\n\n``base_url`` 与凭据引用会立即影响全部已发布版本，接口响应通过\n``impact_notice`` 声明该影响范围。"
       },
+      "ReportCompareGroup": {
+        "properties": {
+          "group_key": {
+            "type": "string",
+            "title": "Group Key"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "candidate_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "tuning": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_key",
+          "run_id",
+          "candidate_key",
+          "label",
+          "validation",
+          "tuning",
+          "cost"
+        ],
+        "title": "ReportCompareGroup"
+      },
+      "ReportCompareRequest": {
+        "properties": {
+          "run_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Run Ids"
+          },
+          "candidate_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Keys"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_ids"
+        ],
+        "title": "ReportCompareRequest"
+      },
+      "ReportCompareResponse": {
+        "properties": {
+          "compatible": {
+            "type": "boolean",
+            "title": "Compatible"
+          },
+          "mismatches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mismatches"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCompareGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "unique_failures": {
+            "items": {
+              "$ref": "#/components/schemas/ReportUniqueFailure"
+            },
+            "type": "array",
+            "title": "Unique Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compatible"
+        ],
+        "title": "ReportCompareResponse"
+      },
+      "ReportFailureItem": {
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "candidate_key": {
+            "type": "string",
+            "title": "Candidate Key"
+          },
+          "case_key": {
+            "type": "string",
+            "title": "Case Key"
+          },
+          "case_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Version Id"
+          },
+          "partitions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partitions"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UnitStatus"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "verdict_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "input_values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Values"
+          },
+          "expected_behavior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Behavior"
+          },
+          "actual_output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Output"
+          },
+          "output_source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Source"
+          },
+          "execution_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Run Id"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit_id",
+          "candidate_key",
+          "case_key",
+          "case_version_id",
+          "partitions",
+          "tags",
+          "status",
+          "failure_category",
+          "verdict_status",
+          "score",
+          "passed",
+          "input_values",
+          "expected_behavior",
+          "actual_output",
+          "output_source",
+          "execution_run_id",
+          "trace_id",
+          "evidence",
+          "reason"
+        ],
+        "title": "ReportFailureItem"
+      },
+      "ReportMetricBlock": {
+        "properties": {
+          "total_units": {
+            "type": "integer",
+            "title": "Total Units"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "failed_verdict": {
+            "type": "integer",
+            "title": "Failed Verdict"
+          },
+          "valid_count": {
+            "type": "integer",
+            "title": "Valid Count"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          },
+          "avg_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Score"
+          },
+          "rate_limited": {
+            "type": "integer",
+            "title": "Rate Limited"
+          },
+          "execution_error": {
+            "type": "integer",
+            "title": "Execution Error"
+          },
+          "scoring_error": {
+            "type": "integer",
+            "title": "Scoring Error"
+          },
+          "trace_missing": {
+            "type": "integer",
+            "title": "Trace Missing"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "budget_exceeded": {
+            "type": "integer",
+            "title": "Budget Exceeded"
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_units",
+          "passed",
+          "failed_verdict",
+          "valid_count",
+          "pass_rate",
+          "avg_score",
+          "rate_limited",
+          "execution_error",
+          "scoring_error",
+          "trace_missing",
+          "cancelled",
+          "budget_exceeded",
+          "in_progress"
+        ],
+        "title": "ReportMetricBlock",
+        "description": "一组单元的结果口径：分母 valid_count 仅含 verdict_status=VALID 的通过+未通过。"
+      },
+      "ReportUniqueFailure": {
+        "properties": {
+          "case_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Version Id"
+          },
+          "case_key": {
+            "type": "string",
+            "title": "Case Key"
+          },
+          "group_key": {
+            "type": "string",
+            "title": "Group Key"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "candidate_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_version_id",
+          "case_key",
+          "group_key",
+          "run_id",
+          "candidate_key"
+        ],
+        "title": "ReportUniqueFailure"
+      },
       "ResumeRequest": {
         "properties": {
           "resume_value": {
@@ -10670,6 +13805,424 @@
         ],
         "title": "RuntimeContextDiff",
         "description": "运行时上下文只比较「需要哪些事实」，不比较事实值。"
+      },
+      "ScorerEditRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScorerType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          },
+          "prompt_template": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template"
+          },
+          "check_scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Scope"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "max_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScorerEditRequest"
+      },
+      "ScorerListItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ScorerType"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules"
+          },
+          "check_scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Check Scope"
+          },
+          "min_score": {
+            "type": "integer",
+            "title": "Min Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "latest_version_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version No"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "type",
+          "rules",
+          "check_scope",
+          "min_score",
+          "max_score",
+          "created_at"
+        ],
+        "title": "ScorerListItemResponse"
+      },
+      "ScorerRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 96,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.\\-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ScorerType"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules"
+          },
+          "prompt_template": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Prompt Template"
+          },
+          "check_scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Check Scope"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "min_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Score",
+            "default": 60
+          },
+          "max_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Max Score",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "type",
+          "prompt_template",
+          "check_scope"
+        ],
+        "title": "ScorerRequest"
+      },
+      "ScorerResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ScorerType"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules"
+          },
+          "prompt_template": {
+            "type": "string",
+            "title": "Prompt Template"
+          },
+          "check_scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Check Scope"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "min_score": {
+            "type": "integer",
+            "title": "Min Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "type",
+          "rules",
+          "prompt_template",
+          "check_scope",
+          "model_id",
+          "min_score",
+          "max_score",
+          "created_at"
+        ],
+        "title": "ScorerResponse"
+      },
+      "ScorerType": {
+        "type": "string",
+        "enum": [
+          "RULE",
+          "LLM_JUDGE",
+          "TRAJECTORY",
+          "HUMAN"
+        ],
+        "title": "ScorerType"
+      },
+      "ScorerVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "scorer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scorer Id"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          },
+          "content_hash": {
+            "type": "string",
+            "title": "Content Hash"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ScorerType"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules"
+          },
+          "prompt_template": {
+            "type": "string",
+            "title": "Prompt Template"
+          },
+          "check_scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Check Scope"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "min_score": {
+            "type": "integer",
+            "title": "Min Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scorer_id",
+          "version_no",
+          "content_hash",
+          "type",
+          "rules",
+          "prompt_template",
+          "check_scope",
+          "model_id",
+          "min_score",
+          "max_score",
+          "created_at"
+        ],
+        "title": "ScorerVersionResponse"
       },
       "SecretCategory": {
         "type": "string",
@@ -11906,6 +15459,36 @@
         "type": "object",
         "title": "SkillsDiff"
       },
+      "TagReportGroup": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "tuning": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/ReportMetricBlock"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "note",
+          "validation",
+          "tuning",
+          "overall"
+        ],
+        "title": "TagReportGroup"
+      },
       "ToolCallErrorCount": {
         "properties": {
           "code": {
@@ -12876,6 +16459,341 @@
         ],
         "title": "TrendPointResponse"
       },
+      "UnitProgressResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "executing": {
+            "type": "integer",
+            "title": "Executing"
+          },
+          "scoring": {
+            "type": "integer",
+            "title": "Scoring"
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "skipped_budget": {
+            "type": "integer",
+            "title": "Skipped Budget"
+          },
+          "processed": {
+            "type": "integer",
+            "title": "Processed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "pending",
+          "executing",
+          "scoring",
+          "completed",
+          "failed",
+          "cancelled",
+          "skipped_budget",
+          "processed"
+        ],
+        "title": "UnitProgressResponse"
+      },
+      "UnitResultResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "candidate_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Key"
+          },
+          "case_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Version Id"
+          },
+          "case_key": {
+            "type": "string",
+            "title": "Case Key"
+          },
+          "partitions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partitions"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UnitStatus"
+          },
+          "execution_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Outcome"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "input_values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Values"
+          },
+          "expected_behavior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Behavior"
+          },
+          "execution_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Run Id"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "attempt_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt No"
+          },
+          "verdict_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "actual_output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Output"
+          },
+          "output_source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Source"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "candidate_id",
+          "candidate_key",
+          "case_version_id",
+          "case_key",
+          "partitions",
+          "tags",
+          "status",
+          "execution_outcome",
+          "failure_category",
+          "input_values",
+          "expected_behavior",
+          "execution_run_id",
+          "trace_id",
+          "attempt_id",
+          "attempt_no",
+          "verdict_status",
+          "score",
+          "passed",
+          "actual_output",
+          "output_source",
+          "evidence",
+          "error",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "UnitResultResponse"
+      },
+      "UnitStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "EXECUTING",
+          "SCORING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED",
+          "SKIPPED_BUDGET"
+        ],
+        "title": "UnitStatus"
+      },
       "UsageResponse": {
         "properties": {
           "steps": {
@@ -13123,6 +17041,35 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerdictStatus": {
+        "type": "string",
+        "enum": [
+          "VALID",
+          "SCORING_ERROR",
+          "TRACE_MISSING"
+        ],
+        "title": "VerdictStatus"
+      },
+      "VersionDetailResponse": {
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/DatasetVersionResponse"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseVersionResponse"
+            },
+            "type": "array",
+            "title": "Cases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "cases"
+        ],
+        "title": "VersionDetailResponse"
       },
       "WorkerInstanceResponse": {
         "properties": {

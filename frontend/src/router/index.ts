@@ -30,6 +30,12 @@ const router = createRouter({
       meta: { title: '监控中心', permission: 'run:read' },
     },
     {
+      path: '/evaluation',
+      name: 'evaluation',
+      component: () => import('@/views/EvaluationView.vue'),
+      meta: { title: '评估中心', permission: 'evaluation:read' },
+    },
+    {
       path: '/plaza',
       name: 'plaza',
       component: () => import('@/views/PlazaView.vue'),

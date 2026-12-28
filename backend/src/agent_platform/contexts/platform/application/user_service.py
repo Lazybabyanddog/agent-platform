@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,12 +40,12 @@ class UserView:
     display_name: str
     department_id: uuid.UUID | None
     status: UserStatus
-    roles: list[RoleBrief]
+    roles: builtins.list[RoleBrief]
     created_at: datetime
 
 
 class UserService:
-    async def list(self, *, department_id: uuid.UUID | None = None) -> list[UserView]:
+    async def list(self, *, department_id: uuid.UUID | None = None) -> builtins.list[UserView]:
         async with session_scope() as session:
             users = await UserRepository().list_all(session, department_id=department_id)
             roles_by_user = await self._roles_for_users(session, [u.id for u in users])
@@ -58,7 +59,7 @@ class UserService:
         password: str,
         display_name: str,
         department_id: uuid.UUID | None = None,
-        role_codes: list[str] | None = None,
+        role_codes: builtins.list[str] | None = None,
     ) -> UserView:
         normalized_email = email.strip().lower()
         async with session_scope() as session:
@@ -170,7 +171,7 @@ class UserService:
             )
 
     async def set_roles(
-        self, *, actor: ActorContext, user_id: uuid.UUID, role_ids: list[uuid.UUID]
+        self, *, actor: ActorContext, user_id: uuid.UUID, role_ids: builtins.list[uuid.UUID]
     ) -> UserView:
         async with session_scope() as session:
             user = await UserRepository().by_id(session, user_id)
@@ -181,7 +182,7 @@ class UserService:
                 await authz.role_codes_for_user(session, user_id=user_id)
             )
 
-            resolved: list[Role] = []
+            resolved: builtins.list[Role] = []
             for role_id in dict.fromkeys(role_ids):
                 role = await session.get(Role, role_id)
                 if role is None:
@@ -220,7 +221,7 @@ class UserService:
             )
 
     @staticmethod
-    async def _resolve_roles(session: AsyncSession, codes: list[str]) -> list[Role]:
+    async def _resolve_roles(session: AsyncSession, codes: builtins.list[str]) -> builtins.list[Role]:
         authz = AuthorizationRepository()
         unique = list(dict.fromkeys(codes))
         roles = await authz.roles_by_codes(session, unique)
@@ -233,7 +234,7 @@ class UserService:
         return roles
 
     @staticmethod
-    async def _roles_for_user(session: AsyncSession, user_id: uuid.UUID) -> list[RoleBrief]:
+    async def _roles_for_user(session: AsyncSession, user_id: uuid.UUID) -> builtins.list[RoleBrief]:
         rows = await session.execute(
             select(Role.id, Role.code, Role.name)
             .join(UserRole, UserRole.role_id == Role.id)
@@ -244,8 +245,8 @@ class UserService:
 
     @staticmethod
     async def _roles_for_users(
-        session: AsyncSession, user_ids: list[uuid.UUID]
-    ) -> dict[uuid.UUID, list[RoleBrief]]:
+        session: AsyncSession, user_ids: builtins.list[uuid.UUID]
+    ) -> dict[uuid.UUID, builtins.list[RoleBrief]]:
         if not user_ids:
             return {}
         rows = await session.execute(
@@ -254,13 +255,13 @@ class UserService:
             .where(UserRole.user_id.in_(user_ids))
             .order_by(Role.code)
         )
-        result: dict[uuid.UUID, list[RoleBrief]] = {}
+        result: dict[uuid.UUID, builtins.list[RoleBrief]] = {}
         for user_id, role_id, code, name in rows.all():
             result.setdefault(user_id, []).append(RoleBrief(id=role_id, code=code, name=name))
         return result
 
     @staticmethod
-    def _view(user: UserAccount, roles: list[RoleBrief]) -> UserView:
+    def _view(user: UserAccount, roles: builtins.list[RoleBrief]) -> UserView:
         return UserView(
             id=user.id,
             email=user.email,

@@ -65,7 +65,7 @@ class SecretUsageView:
     id: uuid.UUID
     code: str
     name: str
-    category: str | None
+    category: SecretCategory | None
     providers: list[secret_usage.ProviderUsage]
     tool_versions: list[secret_usage.ToolVersionUsage]
     total: int
@@ -202,7 +202,7 @@ class SecretService:
                 id=ref.id,
                 code=ref.code,
                 name=ref.name,
-                category=ref.category.value if ref.category else None,
+                category=ref.category,
                 providers=usage.providers,
                 tool_versions=usage.tool_versions,
                 total=usage.total,

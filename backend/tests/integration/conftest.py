@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from agent_platform.contexts.platform.application.defaults import ensure_platform_defaults
@@ -30,6 +31,17 @@ ADMIN_PASSWORD = "Passw0rd!123"
 
 TRUNCATE_SQL = """
 truncate table
+  evaluation.scoring_result,
+  evaluation.attempt,
+  evaluation.unit,
+  evaluation.candidate,
+  evaluation.run,
+  evaluation.case_version,
+  evaluation.dataset_version,
+  evaluation.scorer_version,
+  evaluation.scorer,
+  evaluation.case,
+  evaluation.dataset,
   insight.llm_call,
   insight.tool_call,
   insight.node_span,
@@ -81,8 +93,19 @@ async def purge_data() -> None:
     """清空业务数据与自定义角色，保留权限点、内置角色及其权限绑定。
 
     append-only 表对应用角色收回了删除权限，因此清理使用迁移连接（超级用户）。
+    只允许清理测试库：必须同时设置 ``ENVIRONMENT=test`` 或库名以 ``_test`` 结尾，
+    且应用库与迁移库指向同一个测试库，防止误清开发数据。
     """
-    engine = create_async_engine(get_settings().migration_database_url)
+    settings = get_settings()
+    migration_db = make_url(settings.migration_database_url).database or ""
+    app_db = make_url(settings.database_url).database or ""
+    if not migration_db.endswith("_test") or not app_db.endswith("_test"):
+        raise RuntimeError(
+            "purge_data 拒绝执行：当前数据库不是测试库 "
+            f"(DATABASE_URL 库名={app_db!r}, MIGRATION_DATABASE_URL 库名={migration_db!r})；"
+            "测试库名必须以 _test 结尾"
+        )
+    engine = create_async_engine(settings.migration_database_url)
     try:
         async with engine.begin() as connection:
             await connection.execute(text(TRUNCATE_SQL))

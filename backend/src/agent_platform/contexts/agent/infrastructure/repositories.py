@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -60,7 +61,7 @@ class AgentRepository:
             )
         )
 
-    async def list(self, session: AsyncSession) -> list[Agent]:
+    async def list(self, session: AsyncSession) -> builtins.list[Agent]:
         return list(
             await session.scalars(
                 select(Agent)
@@ -77,8 +78,8 @@ class AgentRepository:
         tag: str | None,
         q: str | None,
         listed: bool | None = None,
-    ) -> list[Any]:
-        conditions: list[Any] = [Agent.deleted_at.is_(None)]
+    ) -> builtins.list[Any]:
+        conditions: builtins.list[Any] = [Agent.deleted_at.is_(None)]
         if status is not None:
             conditions.append(Agent.status == status)
         if agent_type is not None:
@@ -109,7 +110,7 @@ class AgentRepository:
         listed: bool | None = None,
         limit: int = 20,
         offset: int = 0,
-    ) -> list[Agent]:
+    ) -> builtins.list[Agent]:
         statement = (
             select(Agent)
             .where(
@@ -159,7 +160,7 @@ class AgentVersionRepository:
 
     async def list_for_agent(
         self, session: AsyncSession, *, agent_id: uuid.UUID
-    ) -> list[AgentVersion]:
+    ) -> builtins.list[AgentVersion]:
         return list(
             await session.scalars(
                 select(AgentVersion)
@@ -205,7 +206,7 @@ class AgentVersionRepository:
 
 class BindingRepository:
     async def create_many(
-        self, session: AsyncSession, *, bindings: list[dict[str, Any]]
+        self, session: AsyncSession, *, bindings: builtins.list[dict[str, Any]]
     ) -> None:
         for binding in bindings:
             session.add(AgentVersionBinding(**binding))
@@ -213,7 +214,7 @@ class BindingRepository:
 
     async def list_for_version(
         self, session: AsyncSession, *, agent_version_id: uuid.UUID
-    ) -> list[AgentVersionBinding]:
+    ) -> builtins.list[AgentVersionBinding]:
         return list(
             await session.scalars(
                 select(AgentVersionBinding).where(
@@ -239,7 +240,7 @@ class ReleaseRepository:
         *,
         agent_id: uuid.UUID,
         env: Environment | None = None,
-    ) -> list[AgentRelease]:
+    ) -> builtins.list[AgentRelease]:
         stmt = select(AgentRelease).where(
             AgentRelease.agent_id == agent_id
         )
@@ -254,7 +255,7 @@ class ReleaseRepository:
         *,
         agent_id: uuid.UUID,
         env: Environment | None = None,
-    ) -> list[tuple[AgentRelease, AgentVersion]]:
+    ) -> builtins.list[tuple[AgentRelease, AgentVersion]]:
         stmt = (
             select(AgentRelease, AgentVersion)
             .join(AgentVersion, AgentVersion.id == AgentRelease.agent_version_id)
@@ -341,8 +342,8 @@ class PointerRepository:
         self,
         session: AsyncSession,
         *,
-        agent_ids: list[uuid.UUID],
-    ) -> list[tuple[AgentReleasePointer, AgentRelease, AgentVersion]]:
+        agent_ids: builtins.list[uuid.UUID],
+    ) -> builtins.list[tuple[AgentReleasePointer, AgentRelease, AgentVersion]]:
         """批量取指针与版本，列表页固定两次查询而非逐行加载。"""
         if not agent_ids:
             return []
@@ -383,7 +384,7 @@ class PointerRepository:
         await session.execute(statement)
 
 
-def _subject_hits(matches: list[Any]) -> list[Any]:
+def _subject_hits(matches: builtins.list[Any]) -> builtins.list[Any]:
     """每个命中主体一个 EXISTS，避免 OR 内多列引用触发的隐式关联。"""
     return [
         exists(
@@ -410,7 +411,7 @@ class ListingRepository:
         return await session.get(AgentListing, agent_id)
 
     async def get_map(
-        self, session: AsyncSession, *, agent_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, agent_ids: builtins.list[uuid.UUID]
     ) -> dict[uuid.UUID, AgentListing]:
         if not agent_ids:
             return {}
@@ -449,7 +450,7 @@ class ListingRepository:
 
     async def list_access(
         self, session: AsyncSession, *, agent_id: uuid.UUID
-    ) -> list[AgentListingAccess]:
+    ) -> builtins.list[AgentListingAccess]:
         rows = await session.scalars(
             select(AgentListingAccess)
             .where(AgentListingAccess.listing_agent_id == agent_id)
@@ -462,8 +463,8 @@ class ListingRepository:
         session: AsyncSession,
         *,
         agent_id: uuid.UUID,
-        subjects: list[tuple[ListingSubjectType, uuid.UUID]],
-    ) -> list[AgentListingAccess]:
+        subjects: builtins.list[tuple[ListingSubjectType, uuid.UUID]],
+    ) -> builtins.list[AgentListingAccess]:
         await session.execute(
             delete(AgentListingAccess).where(
                 AgentListingAccess.listing_agent_id == agent_id
@@ -485,8 +486,8 @@ class ListingRepository:
         *,
         actor_id: uuid.UUID | None,
         department_id: uuid.UUID | None,
-        role_ids: list[uuid.UUID],
-    ) -> list[Any]:
+        role_ids: builtins.list[uuid.UUID],
+    ) -> builtins.list[Any]:
         prod_pointer = exists(
             select(AgentReleasePointer.agent_id).where(
                 AgentReleasePointer.agent_id == Agent.id,
@@ -498,7 +499,7 @@ class ListingRepository:
                 AgentListingAccess.listing_agent_id == AgentListing.agent_id
             ).correlate_except(AgentListingAccess)
         )
-        matches: list[Any] = []
+        matches: builtins.list[Any] = []
         if actor_id is not None:
             matches.append(
                 (AgentListingAccess.subject_type == ListingSubjectType.USER)
@@ -533,11 +534,11 @@ class ListingRepository:
         actor_id: uuid.UUID,
         limit: int,
         offset: int,
-    ) -> list[tuple[Agent, AgentListing, AgentRelease, AgentVersion, str | None]]:
+    ) -> builtins.list[tuple[Agent, AgentListing, AgentRelease, AgentVersion, str | None]]:
         """一页广场卡片：Agent、上架记录、PROD 当前生效发布与版本、所属人名称。"""
         subject_id: uuid.UUID | None = actor_id if actor_type == "USER" else None
         department_id: uuid.UUID | None = None
-        role_ids: list[uuid.UUID] = []
+        role_ids: builtins.list[uuid.UUID] = []
         if subject_id is not None:
             department_id = await session.scalar(
                 select(UserAccount.department_id).where(UserAccount.id == subject_id)
@@ -586,7 +587,7 @@ class ListingRepository:
     ) -> int:
         subject_id: uuid.UUID | None = actor_id if actor_type == "USER" else None
         department_id: uuid.UUID | None = None
-        role_ids: list[uuid.UUID] = []
+        role_ids: builtins.list[uuid.UUID] = []
         if subject_id is not None:
             department_id = await session.scalar(
                 select(UserAccount.department_id).where(UserAccount.id == subject_id)

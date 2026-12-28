@@ -167,6 +167,7 @@ class SessionService:
                 existing = None
 
             if existing is not None:
+                assert existing.agent_version_id is not None
                 version = await AgentVersionRepository().by_id(
                     session,
                     version_id=existing.agent_version_id,

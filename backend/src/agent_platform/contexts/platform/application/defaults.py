@@ -75,13 +75,15 @@ async def ensure_platform_defaults(session: AsyncSession) -> None:
     }
 
     for role_code, permission_codes in BUILTIN_ROLE_PERMISSIONS.items():
-        role = roles.get(role_code)
-        if role is None:
+        bound_role = roles.get(role_code)
+        if bound_role is None:
             continue
         for permission_code in permission_codes:
             permission = permissions.get(permission_code)
             if permission is None:
                 continue
-            if (role.id, permission.id) not in existing_links:
-                session.add(RolePermission(role_id=role.id, permission_id=permission.id))
+            if (bound_role.id, permission.id) not in existing_links:
+                session.add(
+                    RolePermission(role_id=bound_role.id, permission_id=permission.id)
+                )
     await session.flush()

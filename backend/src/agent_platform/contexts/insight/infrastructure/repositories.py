@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import case, func, literal_column, select, update
+from sqlalchemy import case, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -464,7 +464,7 @@ class RunMetricBucketRepository:
     ) -> int:
         """重算窗口内的桶：先删后插，保证重复执行结果一致。"""
         await session.execute(
-            RunMetricBucket.__table__.delete().where(
+            delete(RunMetricBucket).where(
                 RunMetricBucket.agent_id == agent_id,
                 RunMetricBucket.bucket_start >= start,
                 RunMetricBucket.bucket_start < end,
@@ -473,7 +473,7 @@ class RunMetricBucketRepository:
         if not rows:
             return 0
         await session.execute(
-            insert(RunMetricBucket.__table__),
+            insert(RunMetricBucket),
             [{"agent_id": agent_id, **row} for row in rows],
         )
         return len(rows)

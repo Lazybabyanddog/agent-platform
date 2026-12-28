@@ -298,17 +298,17 @@ def fill_trend_buckets(
     limit = _floor_to_hour(end)
     while cursor <= limit:
         item = merged.get(cursor)
-        total = int(item["total"]) if item else 0
-        succeeded = int(item["succeeded"]) if item else 0
+        total = int(item["total"] or 0) if item else 0
+        succeeded = int(item["succeeded"] or 0) if item else 0
         points.append(
             TrendPoint(
                 bucket_start=cursor,
                 total=total,
                 succeeded=succeeded,
-                failed=int(item["failed"]) if item else 0,
+                failed=int(item["failed"] or 0) if item else 0,
                 success_rate=round(succeeded / total, 4) if total else 0.0,
-                input_tokens=int(item["input_tokens"]) if item else 0,
-                output_tokens=int(item["output_tokens"]) if item else 0,
+                input_tokens=int(item["input_tokens"] or 0) if item else 0,
+                output_tokens=int(item["output_tokens"] or 0) if item else 0,
                 p50_latency_ms=float(item["p50"]) if item and item["p50"] is not None else None,
                 p95_latency_ms=float(item["p95"]) if item and item["p95"] is not None else None,
             )

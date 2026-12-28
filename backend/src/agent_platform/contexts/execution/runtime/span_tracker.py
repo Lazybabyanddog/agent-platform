@@ -36,7 +36,7 @@ FAILED = "FAILED"
 try:  # pragma: no cover - 依赖版本兜底
     from langgraph.errors import GraphInterrupt
 except ImportError:  # pragma: no cover
-    GraphInterrupt = None  # type: ignore[assignment]
+    GraphInterrupt = None  # type: ignore[assignment, misc]
 
 
 @dataclass(slots=True)

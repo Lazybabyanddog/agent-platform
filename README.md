@@ -175,7 +175,12 @@ select count(*) from execution.execution_session where deleted_at is not null;  
 # backend/
 python -m agent_platform.workers.outbox     # 把 outbox_event 投递到 RabbitMQ
 python -m agent_platform.workers.runner     # 消费 run.dispatch / run.resume 并执行
+python -m agent_platform.workers.evaluation_coordinator  # 离线评估协调器（加 --once 单次推进，常用于排障/测试）
 ```
+
+离线评估任务未进入终态且单元一直停在 `PENDING` 时，请确认 `evaluation-coordinator` 进程在线（轮询间隔由
+`EVALUATION_COORDINATOR_POLL_INTERVAL_S` 控制，默认 2 秒）。Windows 也可运行
+`pwsh -File scripts\start-worker.ps1 -Role evaluation-coordinator` 在独立窗口启动。
 
 只起 API 时任务停在 `PENDING`（事件未投递），只起 API + outbox 时停在 `QUEUED`（无人消费）。
 进程拓扑、RabbitMQ 拓扑（`agent_platform.events` / `agent_platform.tasks` / DLQ）、
@@ -274,6 +279,7 @@ python -m agent_platform.workers.outbox  # 启动 Outbox 事件发布进程
 python -m agent_platform.workers.runner  # 启动异步执行 Worker 进程
 python -m agent_platform.workers.session_purge  # 启动会话删除内容回收进程
 python -m agent_platform.workers.metrics_aggregation  # 启动运行指标小时桶聚合进程
+python -m agent_platform.workers.evaluation_coordinator  # 启动离线评估协调器进程（支持 --once）
 python scripts/check_deps.py             # 依赖连通性自检
 python scripts/async_run_smoke.py --agent-code <code>  # 异步执行进程级联调
 

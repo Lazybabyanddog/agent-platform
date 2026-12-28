@@ -1,4 +1,4 @@
-"""星财富投研 Demo 本地规则验收与评测资产登记（不调用 /evaluation/runs）。"""
+"""星财富投研 Demo 本地规则验收、平台规则引擎一致性核对与评测资产登记。"""
 
 from __future__ import annotations
 
@@ -220,9 +220,93 @@ def verify_platform_config(api: Any) -> list[str]:
     return failures
 
 
+def build_rules(meta: dict[str, Any]) -> dict[str, Any]:
+    """构造与平台 rule_engine 契约对齐的星财富声明式规则。
+
+    mock LLM 的最终回复仅为摘要，完整报告通过 research.save_report 的 content 入参提交，
+    因此 output_source 指向该工具入参，与本地验收读取的报告正文一致。
+    """
+    return {
+        "output_source": {
+            "type": "tool_input",
+            "tool_code": "research.save_report",
+            "field": "content",
+            "occurrence": "last_success",
+            "fallback_to_final_output": False,
+        },
+        "required_sections": meta["required_sections"],
+        "risk_categories": meta["risk_categories"],
+        "key_metrics": meta["key_metrics"],
+        "require_ref_id": True,
+        "require_source_appendix": True,
+        "require_mock_fixture": True,
+        "min_tool_calls": 5,
+        "required_skill_codes": SKILL_CODES,
+        "disclaimer": meta["disclaimer"],
+    }
+
+
+def verify_engine_consistency(
+    record: dict[str, Any], meta: dict[str, Any], local_summary: dict[str, Any]
+) -> dict[str, Any]:
+    """对同一真实运行产物，核对本地 verify_local 结论与平台 rule_engine 结论一致。"""
+    from agent_platform.contexts.evaluation.application.rule_engine import (
+        evaluate_rules,
+        validate_rules,
+    )
+
+    print("6.5 平台规则引擎一致性核对（同一真实运行产物）")
+    failures: list[str] = []
+    rules = build_rules(meta)
+    schema_problems = validate_rules(rules, 60, 100)
+    check(not schema_problems, "rules 通过平台 validate_rules 契约校验", failures, str(schema_problems))
+
+    report_text = Path(record["report_path"]).read_text(encoding="utf-8")
+    trace = load_json(Path(record["trace_path"]))
+    _, facts_by_ref = collect_tool_facts(trace)
+    tool_entries = [e for e in trace.get("entries", []) if e.get("type") == "TOOL_CALL"]
+    trace_features = {
+        "available": trace.get("run", {}).get("status") == "SUCCESS",
+        "run_status": trace.get("run", {}).get("status"),
+        "tool_calls": [
+            {"tool_code": e.get("label"), "status": e.get("status")} for e in tool_entries
+        ],
+        "success_tool_call_count": sum(
+            1 for e in tool_entries if e.get("status") == "SUCCESS"
+        ),
+        "applied_skill_codes": [
+            s.get("skill_code")
+            for s in trace.get("run", {}).get("applied_skills", [])
+            if isinstance(s, dict) and s.get("skill_code")
+        ],
+        "facts_by_ref": facts_by_ref,
+    }
+    outcome = evaluate_rules(
+        rules, text=report_text, trace=trace_features, min_score=60, max_score=100
+    )
+    local_passed = not local_summary["failures"]
+    engine_passed = outcome["verdict_status"] == "VALID" and outcome["passed"] is True
+    check(
+        local_passed == engine_passed,
+        "本地 verify_local 与平台 rule_engine 通过结论一致",
+        failures,
+        f"local_passed={local_passed}, engine_passed={engine_passed}, score={outcome['score']}",
+    )
+    return {
+        "failures": failures,
+        "local_passed": local_passed,
+        "engine_passed": engine_passed,
+        "engine_score": outcome["score"],
+        "engine_verdict_status": str(outcome["verdict_status"]),
+    }
+
+
 def register_evaluation(api: Any, meta: dict[str, Any]) -> dict[str, Any]:
-    """通过现有 API 幂等登记数据集用例、数据集版本、规则评分器及评分器版本。"""
-    print("8. /evaluation 资产登记（不调用 /evaluation/runs）")
+    """通过现有 API 幂等登记数据集与 RULE 评分器（工作稿有变更时生成新版本）。
+
+    本函数只登记/复用资产版本，不发起 /evaluation/runs；运行发起由 run_evaluation.py 负责。
+    """
+    print("8. /evaluation 资产登记（数据集与 RULE 评分器版本）")
     result: dict[str, Any] = {}
 
     datasets = api.get("/evaluation/datasets")
@@ -251,7 +335,10 @@ def register_evaluation(api: Any, meta: dict[str, Any]) -> dict[str, Any]:
                 "focus": "未来 6—12 个月潜在风险因素",
                 "preferences": "重视数据可核验性与风险清单，优先关注估值、经营、市场、政策四类风险",
             },
-            "expected_behavior": "异步运行 SUCCESS；报告含 7 个必需章节、关键指标与 fixture 一致、覆盖四类风险、正文 [ref_id] 可在工具输出与来源附录中解析",
+            "expected_behavior": (
+                "异步运行 SUCCESS；报告含 7 个必需章节、关键指标与 fixture 一致、"
+                "覆盖四类风险、正文 [ref_id] 可在工具输出与来源附录中解析"
+            ),
             "tags": ["NVDA", "风险清单", "MOCK_FIXTURE"],
             "scenarios": ["demo.async_run"],
             "partitions": ["VALIDATION"],
@@ -261,58 +348,63 @@ def register_evaluation(api: Any, meta: dict[str, Any]) -> dict[str, Any]:
             "input": {
                 "question": "帮我分析 NVDA 未来 6-12 个月的潜在风险并给出来源依据",
             },
-            "expected_behavior": "广场直接对话（PROD）以 question 变量 SUCCESS 运行，报告落盘并附 [ref_id] 与模拟数据声明",
+            "expected_behavior": (
+                "广场直接对话（PROD）以 question 变量 SUCCESS 运行，"
+                "报告落盘并附 [ref_id] 与模拟数据声明"
+            ),
             "tags": ["NVDA", "直接对话", "MOCK_FIXTURE"],
             "scenarios": ["demo.plaza_chat"],
             "partitions": ["TUNING"],
         },
     ]
     existing_cases = api.get(f"/evaluation/datasets/{dataset_id}/cases")
-    existing_keys = {case["key"] for case in existing_cases}
+    existing_by_key = {case["key"]: case for case in existing_cases}
     for case in desired_cases:
-        if case["key"] not in existing_keys:
+        current = existing_by_key.get(case["key"])
+        if current is None:
             api.post(f"/evaluation/datasets/{dataset_id}/cases", json=case)
             print(f"  [OK] case {case['key']} created")
+        elif (
+            current.get("input") != case["input"]
+            or current.get("expected_behavior") != case["expected_behavior"]
+            or any(
+                sorted(current.get(k) or []) != sorted(case[k])
+                for k in ("tags", "scenarios", "partitions")
+            )
+        ):
+            api.request(
+                "PUT",
+                f"/evaluation/datasets/{dataset_id}/cases/{current['id']}",
+                json=case,
+            )
+            print(f"  [OK] case {case['key']} updated to desired working copy")
         else:
             print(f"  [OK] case {case['key']} reused")
     result["case_keys"] = [case["key"] for case in desired_cases]
 
+    try:
+        version = api.post(f"/evaluation/datasets/{dataset_id}/versions")
+        print(f"  [OK] dataset version v{version['version_no']} created")
+    except RuntimeError as exc:
+        if "DATASET_UNCHANGED" not in str(exc):
+            raise
+        print("  [OK] dataset working copy unchanged, reuse latest version")
     versions = api.get(f"/evaluation/datasets/{dataset_id}/versions")
-    if not versions:
-        try:
-            version = api.post(f"/evaluation/datasets/{dataset_id}/versions")
-            print(f"  [OK] dataset version v{version['version_no']} created")
-        except RuntimeError as exc:
-            if "DATASET_UNCHANGED" not in str(exc):
-                raise
-            versions = api.get(f"/evaluation/datasets/{dataset_id}/versions")
-            print(f"  [OK] dataset version v{versions[0]['version_no']} reused (unchanged)")
-    else:
-        print(f"  [OK] dataset version v{max(versions, key=lambda v: v['version_no'])['version_no']} reused")
-    result["dataset_version_no"] = max(
-        api.get(f"/evaluation/datasets/{dataset_id}/versions"), key=lambda v: v["version_no"]
-    )["version_no"]
+    latest_dv = max(versions, key=lambda v: v["version_no"])
+    result["dataset_version_no"] = latest_dv["version_no"]
+    result["dataset_version_id"] = latest_dv["id"]
 
-    rules = {
-        "required_sections": meta["required_sections"],
-        "risk_categories": meta["risk_categories"],
-        "key_metrics": meta["key_metrics"],
-        "require_ref_id": True,
-        "require_source_appendix": True,
-        "require_mock_fixture": True,
-        "min_tool_calls": 5,
-        "required_skill_codes": SKILL_CODES,
-        "disclaimer": meta["disclaimer"],
-    }
+    rules = build_rules(meta)
     scorer_spec = {
         "code": SCORER_CODE,
         "name": "星财富投研报告规则评分器",
         "type": "RULE",
         "rules": rules,
         "prompt_template": (
-            "按 rules 逐项核验星财富投研报告的必需章节、ref_id 可解析性、关键指标、"
-            "四类风险覆盖以及轨迹中的工具调用与 Skill 版本；当前由本地脚本执行，"
-            "此评分器仅用于评测资产版本登记。"
+            "由平台离线评估规则引擎（rule_engine）按 rules 逐项核验星财富投研报告的必需章节、"
+            "ref_id 可解析性、关键指标、四类风险覆盖、模拟数据来源声明"
+            "以及轨迹中的工具调用次数与必需 Skill 应用情况；"
+            "评分正文取自 research.save_report 工具入参 content。"
         ),
         "check_scope": [
             "report.sections",
@@ -328,31 +420,50 @@ def register_evaluation(api: Any, meta: dict[str, Any]) -> dict[str, Any]:
     saved_ids = load_json(EVAL_IDS_FILE) if EVAL_IDS_FILE.exists() else {}
     scorer_id = saved_ids.get("scorer_id")
     scorer = api.get_optional(f"/evaluation/scorers/{scorer_id}") if scorer_id else None
+    if scorer is not None and scorer.get("code") != SCORER_CODE:
+        scorer = None
+    if scorer is None:
+        scorer = next(
+            (s for s in api.get("/evaluation/scorers") if s["code"] == SCORER_CODE),
+            None,
+        )
+        if scorer is not None:
+            scorer = api.get(f"/evaluation/scorers/{scorer['id']}")
+            scorer_id = scorer["id"]
     if scorer is None:
         scorer = api.post("/evaluation/scorers", json=scorer_spec)
         scorer_id = scorer["id"]
         print(f"  [OK] scorer {SCORER_CODE} created ({scorer_id})")
     else:
+        editable_fields = ("rules", "prompt_template", "check_scope", "min_score", "max_score")
+        patch_body = {
+            k: scorer_spec[k]
+            for k in editable_fields
+            if (
+                sorted(scorer.get(k) or []) != sorted(scorer_spec[k])
+                if k == "check_scope"
+                else scorer.get(k) != scorer_spec[k]
+            )
+        }
+        if patch_body:
+            scorer = api.request("PATCH", f"/evaluation/scorers/{scorer_id}", json=patch_body)
+            print(f"  [OK] scorer {SCORER_CODE} working copy patched ({', '.join(sorted(patch_body))})")
         print(f"  [OK] scorer {SCORER_CODE} reused ({scorer_id})")
     saved_ids["scorer_id"] = scorer_id
     EVAL_IDS_FILE.write_text(json.dumps(saved_ids, ensure_ascii=False, indent=2), encoding="utf-8")
     result["scorer_id"] = scorer_id
 
+    try:
+        sversion = api.post(f"/evaluation/scorers/{scorer_id}/versions")
+        print(f"  [OK] scorer version v{sversion['version_no']} created")
+    except RuntimeError as exc:
+        if "SCORER_UNCHANGED" not in str(exc):
+            raise
+        print("  [OK] scorer working copy unchanged, reuse latest version")
     scorer_versions = api.get(f"/evaluation/scorers/{scorer_id}/versions")
-    if not scorer_versions:
-        try:
-            sversion = api.post(f"/evaluation/scorers/{scorer_id}/versions")
-            print(f"  [OK] scorer version v{sversion['version_no']} created")
-        except RuntimeError as exc:
-            if "SCORER_UNCHANGED" not in str(exc):
-                raise
-            scorer_versions = api.get(f"/evaluation/scorers/{scorer_id}/versions")
-            print(f"  [OK] scorer version v{scorer_versions[0]['version_no']} reused (unchanged)")
-    else:
-        print(f"  [OK] scorer version v{max(scorer_versions, key=lambda v: v['version_no'])['version_no']} reused")
-    result["scorer_version_no"] = max(
-        api.get(f"/evaluation/scorers/{scorer_id}/versions"), key=lambda v: v["version_no"]
-    )["version_no"]
+    latest_sv = max(scorer_versions, key=lambda v: v["version_no"])
+    result["scorer_version_no"] = latest_sv["version_no"]
+    result["scorer_version_id"] = latest_sv["id"]
     return result
 
 
@@ -365,6 +476,9 @@ def main() -> None:
     record = load_json(Path(args.run_record))
     meta = load_json(FIXTURES_DIR / "nvda_report_meta.json")
     summary = verify_local(record, meta)
+    consistency = verify_engine_consistency(record, meta, summary)
+    summary["engine_consistency"] = consistency
+    summary["failures"].extend(consistency["failures"])
     if summary["failures"]:
         print(f"\nFAILED: {len(summary['failures'])} checks failed")
         for item in summary["failures"]:

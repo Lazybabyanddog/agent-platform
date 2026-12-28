@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     worker_heartbeat_interval_s: float = 15.0
     worker_lease_renew_interval_s: float = 10.0
     worker_recovery_poll_interval_s: float = 5.0
+    # 离线评估协调器（DB 租约轮询四步状态机）
+    evaluation_coordinator_poll_interval_s: float = 2.0
+    evaluation_coordinator_lease_seconds: int = 60
     task_queue_name: str = "agent_platform.tasks"
     task_routing_keys: list[str] = ["run.dispatch", "run.resume"]
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import MutableMapping
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
@@ -43,7 +44,9 @@ def _ensure_contract(_logger: Any, _name: str, event_dict: dict[str, Any]) -> di
     return event_dict
 
 
-def _foreign_event(_logger: Any, _name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+def _foreign_event(
+    _logger: Any, _name: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
     """标准库记录：``event`` 用 logger 名，原始文本降为 ``message``。"""
     record = event_dict.get("_record")
     logger_name = getattr(record, "name", None) or _name or "stdlib"

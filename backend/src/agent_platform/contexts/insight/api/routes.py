@@ -55,6 +55,7 @@ async def list_runs(
     start: datetime | None = None,
     end: datetime | None = None,
     q: str | None = Query(default=None, max_length=64, description="运行标识片段"),
+    exclude_evaluation: bool = Query(default=False, description="是否排除评估派发的执行运行"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> RunPageResponse:
@@ -66,6 +67,7 @@ async def list_runs(
         start=start,
         end=end,
         q=q,
+        exclude_evaluation=exclude_evaluation,
         page=page,
         page_size=page_size,
     )

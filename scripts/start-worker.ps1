@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    启动单个 Agent Platform 常驻进程（outbox / runner / session-purge），当前窗口实时输出日志。
+    启动单个 Agent Platform 常驻进程（outbox / runner / session-purge / evaluation-coordinator），当前窗口实时输出日志。
 
 .DESCRIPTION
     1. 校验 backend 目录与 agent-platform 环境的 python；
@@ -11,10 +11,13 @@
 
 .EXAMPLE
     pwsh -File scripts\start-worker.ps1 -Role session-purge
+
+.EXAMPLE
+    pwsh -File scripts\start-worker.ps1 -Role evaluation-coordinator
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('outbox', 'runner', 'session-purge')]
+    [ValidateSet('outbox', 'runner', 'session-purge', 'evaluation-coordinator')]
     [string]$Role = 'runner',
     [switch]$NoPause
 )

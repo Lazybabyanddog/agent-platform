@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -10,6 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.agent.application.release_service import agent_release_service
 from agent_platform.contexts.agent.domain.enums import AgentStatus, Environment
@@ -609,6 +611,98 @@ class InvocationService:
             usage={"steps": 0, "tokens": 0},
         )
 
+    async def submit_evaluation_snapshot(
+        self,
+        *,
+        actor: ActorContext,
+        agent_id: uuid.UUID,
+        env: Environment,
+        snapshot: dict[str, Any],
+        config_hash: str | None,
+        values: dict[str, Any],
+        evaluation_owner_id: uuid.UUID,
+        evaluation_unit_id: uuid.UUID,
+        session: AsyncSession | None = None,
+    ) -> uuid.UUID:
+        """内部受控入口：为离线评估单元提交一个携带冻结快照的 PREVIEW 异步 Run。
+
+        不暴露公网 HTTP 路由。传入外部 ``session`` 时加入调用方事务（由调用方提交），
+        从而保证 execution.run、Outbox 与评估 attempt/unit 同事务原子落库。
+        """
+        render_messages(
+            snapshot["prompt"]["messages"],
+            snapshot["prompt"]["variables"],
+            values,
+        )
+        if session is not None:
+            return await self._create_evaluation_run(
+                session=session,
+                actor=actor,
+                agent_id=agent_id,
+                env=env,
+                snapshot=snapshot,
+                config_hash=config_hash,
+                values=values,
+                evaluation_owner_id=evaluation_owner_id,
+                evaluation_unit_id=evaluation_unit_id,
+            )
+        async with session_scope() as owned_session:
+            return await self._create_evaluation_run(
+                session=owned_session,
+                actor=actor,
+                agent_id=agent_id,
+                env=env,
+                snapshot=snapshot,
+                config_hash=config_hash,
+                values=values,
+                evaluation_owner_id=evaluation_owner_id,
+                evaluation_unit_id=evaluation_unit_id,
+            )
+
+    async def _create_evaluation_run(
+        self,
+        *,
+        session: AsyncSession,
+        actor: ActorContext,
+        agent_id: uuid.UUID,
+        env: Environment,
+        snapshot: dict[str, Any],
+        config_hash: str | None,
+        values: dict[str, Any],
+        evaluation_owner_id: uuid.UUID,
+        evaluation_unit_id: uuid.UUID,
+    ) -> uuid.UUID:
+        trace_id = get_trace_id() or str(uuid.uuid4())
+        run = await RunRepository().create(
+            session,
+            agent_id=agent_id,
+            agent_release_id=None,
+            agent_version_id=None,
+            env=env,
+            kind=RunKind.PREVIEW,
+            config_hash=config_hash,
+            preview_snapshot=copy.deepcopy(snapshot),
+            evaluation_owner_id=evaluation_owner_id,
+            evaluation_unit_id=evaluation_unit_id,
+            applied_skills=_applied_skills(snapshot),
+            caller_type=(
+                CallerType.API_KEY if actor.actor_type == "API_KEY" else CallerType.USER
+            ),
+            caller_id=actor.actor_id,
+            session_id=None,
+            execution_session_id=None,
+            input=values,
+            status=RunStatus.PENDING,
+            trace_id=trace_id,
+        )
+        await record_event(
+            session,
+            event_type="run.dispatch",
+            payload={"run_id": str(run.id), "trace_id": trace_id},
+            trace_id=trace_id,
+        )
+        return run.id
+
     async def execute_pending_run(
         self,
         *,
@@ -620,30 +714,40 @@ class InvocationService:
             run = await RunRepository().by_id(
                 session, run_id=run_id
             )
-            if run is None or run.agent_version_id is None:
+            if run is None:
                 return
-            snapshot = _snapshot_cache.get(run.agent_version_id)
-            if snapshot is None:
-                version = await AgentVersionRepository().by_id(
-                    session, version_id=run.agent_version_id
-                )
-                if version is None:
-                    error: dict[str, Any] = {
-                        "code": RunErrorCode.RESOURCE_UNAVAILABLE.value,
-                        "message": "agent version not found",
-                    }
-                    await self._finish_fenced(
-                        run_id=run_id,
-                        worker_id=run.worker_id,
-                        attempt_no=run.attempt_no,
-                        status=RunStatus.FAILED,
-                        error=error,
-                    )
+            snapshot: dict[str, Any]
+            if run.agent_version_id is None:
+                if run.preview_snapshot is None:
                     return
-                snapshot = version.snapshot
-                if len(_snapshot_cache) >= _SNAPSHOT_CACHE_MAX:
-                    _snapshot_cache.clear()
-                _snapshot_cache[run.agent_version_id] = snapshot
+                # 评估派发的冻结快照 Run：直接按 Run 上固化的快照执行，
+                # 不读 AgentVersion、不写版本缓存、不做运行期引用复检（受理时已校验）。
+                snapshot = copy.deepcopy(run.preview_snapshot)
+            else:
+                cached_snapshot = _snapshot_cache.get(run.agent_version_id)
+                if cached_snapshot is None:
+                    version = await AgentVersionRepository().by_id(
+                        session, version_id=run.agent_version_id
+                    )
+                    if version is None:
+                        error: dict[str, Any] = {
+                            "code": RunErrorCode.RESOURCE_UNAVAILABLE.value,
+                            "message": "agent version not found",
+                        }
+                        await self._finish_fenced(
+                            run_id=run_id,
+                            worker_id=run.worker_id,
+                            attempt_no=run.attempt_no,
+                            status=RunStatus.FAILED,
+                            error=error,
+                        )
+                        return
+                    snapshot = version.snapshot
+                else:
+                    snapshot = cached_snapshot
+                    if len(_snapshot_cache) >= _SNAPSHOT_CACHE_MAX:
+                        _snapshot_cache.clear()
+                    _snapshot_cache[run.agent_version_id] = snapshot
             values = dict(run.input or {})
             trace_id = run.trace_id
             caller_type = run.caller_type

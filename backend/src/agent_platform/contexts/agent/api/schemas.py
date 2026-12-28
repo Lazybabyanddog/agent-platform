@@ -9,7 +9,6 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agent_platform.contexts.agent.domain.avatar import normalize_avatar_key
-
 from agent_platform.contexts.agent.domain.enums import (
     AgentStatus,
     AgentType,
@@ -107,7 +106,13 @@ class AgentAvatarRequest(BaseModel):
         description="内置头像键；null 清除头像。仅替换展示资料，不生成版本或触发发布。",
         json_schema_extra={
             "oneOf": [
-                {"type": "string", "enum": ["spark", "assistant", "guide", "compass", "insight", "support", "code", "tools", "data", "document", "translate", "idea"]},
+                {
+                    "type": "string",
+                    "enum": [
+                        "spark", "assistant", "guide", "compass", "insight", "support",
+                        "code", "tools", "data", "document", "translate", "idea",
+                    ],
+                },
                 {"type": "null"},
             ]
         },

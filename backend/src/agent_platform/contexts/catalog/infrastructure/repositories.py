@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 import uuid
 from typing import Any
 
@@ -31,7 +32,7 @@ class ProviderRepository:
 
     async def list(
         self, session: AsyncSession
-    ) -> list[ModelProvider]:
+    ) -> builtins.list[ModelProvider]:
         stmt = select(ModelProvider)
         return list(await session.scalars(stmt.order_by(ModelProvider.name)))
 
@@ -59,7 +60,7 @@ class ModelRepository:
             select(Model).where(Model.code == code)
         )
 
-    async def list(self, session: AsyncSession) -> list[Model]:
+    async def list(self, session: AsyncSession) -> builtins.list[Model]:
         return list(
             await session.scalars(
                 select(Model).order_by(Model.code)
@@ -88,7 +89,7 @@ class ProbeRepository:
         self,
         session: AsyncSession,
         *,
-        provider_ids: list[uuid.UUID],
+        provider_ids: builtins.list[uuid.UUID],
     ) -> dict[uuid.UUID, ModelProbe]:
         """供应商级探测的最新一条（model_id 为空）。"""
         if not provider_ids:
@@ -122,7 +123,7 @@ class ProbeRepository:
         *,
         provider_id: uuid.UUID,
         limit: int = 20,
-    ) -> list[ModelProbe]:
+    ) -> builtins.list[ModelProbe]:
         return list(
             await session.scalars(
                 select(ModelProbe)
@@ -138,7 +139,7 @@ class ProbeRepository:
         *,
         model_id: uuid.UUID,
         limit: int = 20,
-    ) -> list[ModelProbe]:
+    ) -> builtins.list[ModelProbe]:
         return list(
             await session.scalars(
                 select(ModelProbe)
@@ -164,7 +165,7 @@ class PromptRepository:
             select(Prompt).where(Prompt.code == code)
         )
 
-    async def list(self, session: AsyncSession) -> list[Prompt]:
+    async def list(self, session: AsyncSession) -> builtins.list[Prompt]:
         return list(
             await session.scalars(
                 select(Prompt).order_by(Prompt.code)
@@ -232,7 +233,7 @@ class PromptVersionRepository:
 
     async def list_for_prompt(
         self, session: AsyncSession, *, prompt_id: uuid.UUID
-    ) -> list[PromptVersion]:
+    ) -> builtins.list[PromptVersion]:
         return list(
             await session.scalars(
                 select(PromptVersion)
@@ -289,7 +290,7 @@ class McpServerRepository:
             )
         )
 
-    async def list(self, session: AsyncSession) -> list[McpServer]:
+    async def list(self, session: AsyncSession) -> builtins.list[McpServer]:
         return list(
             await session.scalars(
                 select(McpServer)
@@ -311,7 +312,7 @@ class McpServerRepository:
         server.deleted_at = now
         await session.flush()
 
-    async def set_status(self, session: AsyncSession, *, server: McpServer, status: str) -> McpServer:
+    async def set_status(self, session: AsyncSession, *, server: McpServer, status: Any) -> McpServer:
         server.status = status
         await session.flush()
         return server
@@ -329,7 +330,7 @@ class McpServerProbeRepository:
         return probe
 
     async def latest_by_server(
-        self, session: AsyncSession, *, server_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, server_ids: builtins.list[uuid.UUID]
     ) -> dict[uuid.UUID, McpServerProbe]:
         """批量取每个接入点的最近一条结论，一次查询完成。"""
         if not server_ids:
@@ -364,7 +365,7 @@ class McpServerProbeRepository:
         *,
         server_id: uuid.UUID,
         limit: int = 20,
-    ) -> list[McpServerProbe]:
+    ) -> builtins.list[McpServerProbe]:
         return list(
             await session.scalars(
                 select(McpServerProbe)
@@ -406,7 +407,7 @@ class ToolRepository:
             )
         )
 
-    async def list(self, session: AsyncSession) -> list[Tool]:
+    async def list(self, session: AsyncSession) -> builtins.list[Tool]:
         return list(
             await session.scalars(
                 select(Tool)
@@ -422,7 +423,7 @@ class ToolRepository:
         return tool
 
     async def existing_codes(
-        self, session: AsyncSession, *, codes: list[str]
+        self, session: AsyncSession, *, codes: builtins.list[str]
     ) -> set[str]:
         """导入前的幂等判定：一次查出本租户已占用的编码集合。"""
         if not codes:
@@ -437,7 +438,7 @@ class ToolRepository:
 
     async def list_by_mcp_server(
         self, session: AsyncSession, *, server_id: uuid.UUID
-    ) -> list[Tool]:
+    ) -> builtins.list[Tool]:
         return list(
             await session.scalars(
                 select(Tool)
@@ -450,7 +451,7 @@ class ToolRepository:
         )
 
     async def count_by_mcp_server(
-        self, session: AsyncSession, *, server_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, server_ids: builtins.list[uuid.UUID]
     ) -> dict[uuid.UUID, int]:
         """每个接入点的关联工具数；一次分组查询，避免逐接入点计数。"""
         if not server_ids:
@@ -498,7 +499,7 @@ class ToolVersionRepository:
         )
 
     async def latest_for_tools(
-        self, session: AsyncSession, *, tool_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, tool_ids: builtins.list[uuid.UUID]
     ) -> dict[uuid.UUID, ToolVersion]:
         """批量取每个工具的最高版本；一次查询完成，避免逐工具 N+1。"""
         if not tool_ids:
@@ -514,7 +515,7 @@ class ToolVersionRepository:
 
     async def list_for_tool(
         self, session: AsyncSession, *, tool_id: uuid.UUID
-    ) -> list[ToolVersion]:
+    ) -> builtins.list[ToolVersion]:
         return list(
             await session.scalars(
                 select(ToolVersion)
@@ -548,7 +549,7 @@ class ToolGrantRepository:
 
     async def list(
         self, session: AsyncSession
-    ) -> list[ToolGrant]:
+    ) -> builtins.list[ToolGrant]:
         return list(
             await session.scalars(
                 select(ToolGrant).order_by(ToolGrant.created_at)
@@ -596,7 +597,7 @@ class SkillRepository:
             )
         )
 
-    async def list_skills(self, session: AsyncSession) -> list[Skill]:
+    async def list_skills(self, session: AsyncSession) -> builtins.list[Skill]:
         return list(
             await session.scalars(
                 select(Skill)
@@ -641,7 +642,7 @@ class SkillRepository:
         *,
         skill_id: uuid.UUID,
         version_id: uuid.UUID | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> builtins.list[dict[str, Any]]:
         """引用该 Skill（或指定版本）的 Agent 版本，及其处于发布状态的环境。"""
         from agent_platform.contexts.agent.domain.enums import BindingResourceType
         from agent_platform.contexts.agent.infrastructure.tables import (
@@ -693,13 +694,13 @@ class SkillRepository:
                 )
             )
         ).all()
-        environments: dict[uuid.UUID, list[str]] = {}
+        environments: dict[uuid.UUID, builtins.list[str]] = {}
         for _agent_id, agent_version_id, env in pointer_rows:
             label = env.value if hasattr(env, "value") else str(env)
             bucket = environments.setdefault(agent_version_id, [])
             if label not in bucket:
                 bucket.append(label)
-        items: list[dict[str, Any]] = []
+        items: builtins.list[dict[str, Any]] = []
         for (
             agent_version_id,
             skill_version_id,
@@ -734,7 +735,7 @@ class SkillVersionRepository:
 
     async def list_for_skill(
         self, session: AsyncSession, *, skill_id: uuid.UUID
-    ) -> list[SkillVersion]:
+    ) -> builtins.list[SkillVersion]:
         return list(
             await session.scalars(
                 select(SkillVersion)
@@ -752,7 +753,7 @@ class SkillVersionRepository:
         )
 
     async def latest_for_skills(
-        self, session: AsyncSession, *, skill_ids: list[uuid.UUID]
+        self, session: AsyncSession, *, skill_ids: builtins.list[uuid.UUID]
     ) -> dict[uuid.UUID, SkillVersion]:
         if not skill_ids:
             return {}
@@ -792,7 +793,7 @@ class SkillGrantRepository:
 
     async def list_grants(
         self, session: AsyncSession
-    ) -> list[SkillGrant]:
+    ) -> builtins.list[SkillGrant]:
         return list(
             await session.scalars(
                 select(SkillGrant)

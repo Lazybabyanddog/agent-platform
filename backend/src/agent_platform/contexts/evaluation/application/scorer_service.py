@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.contexts.catalog.infrastructure.tables import Model
 from agent_platform.contexts.evaluation.application.repository import EvaluationRepository
+from agent_platform.contexts.evaluation.application.rule_engine import validate_rules
 from agent_platform.contexts.evaluation.domain.enums import ScorerType
 from agent_platform.contexts.evaluation.infrastructure.tables import Scorer, ScorerVersion
 from agent_platform.contexts.platform.application.audit_service import audit_service
@@ -74,7 +75,16 @@ class ScorerService:
         async with session_scope() as session:
             if await self._repo.scorer_by_code(session, code=code):
                 raise ConflictError("scorer code already exists", code="SCORER_EXISTS")
-            await self._validate(session, scorer_type, rules, prompt_template, check_scope, model_id, min_score, max_score)
+            await self._validate(
+                session,
+                scorer_type,
+                rules,
+                prompt_template,
+                check_scope,
+                model_id,
+                min_score,
+                max_score,
+            )
             scorer = Scorer(
                 code=code,
                 name=name,
@@ -108,7 +118,12 @@ class ScorerService:
         if not check_scope:
             problems.append({"field": "check_scope", "reason": "check scope is required"})
         if not 0 <= min_score <= max_score <= 100:
-            problems.append({"field": "min_score,max_score", "reason": "scores must be between 0 and 100, min <= max"})
+            problems.append(
+                {
+                    "field": "min_score,max_score",
+                    "reason": "scores must be between 0 and 100, min <= max",
+                }
+            )
         if scorer_type == ScorerType.RULE and not rules:
             problems.append({"field": "rules", "reason": "rule configuration required"})
         if scorer_type == ScorerType.LLM_JUDGE and model_id is None:
@@ -117,6 +132,15 @@ class ScorerService:
             problems.append({"field": "model_id", "reason": "model not found"})
         if problems:
             raise ValidationFailedError(details=problems, code="SCORER_INVALID")
+
+    async def read_all(self) -> list[tuple[Any, int | None]]:
+        async with session_scope() as session:
+            scorers = await self._repo.list_scorers(session)
+            result: list[tuple[Any, int | None]] = []
+            for scorer in scorers:
+                latest = await self._repo.latest_scorer_version(session, scorer_id=scorer.id)
+                result.append((scorer, latest.version_no if latest else None))
+            return result
 
     async def read(self, *, scorer_id: uuid.UUID) -> Scorer:
         async with session_scope() as session:
@@ -134,14 +158,31 @@ class ScorerService:
             updates = dict(fields)
             if "type" in updates and not isinstance(updates["type"], ScorerType):
                 updates["type"] = ScorerType(updates["type"])
-            for key in ("type", "rules", "prompt_template", "check_scope", "model_id", "min_score", "max_score"):
+            for key in (
+                "type",
+                "rules",
+                "prompt_template",
+                "check_scope",
+                "model_id",
+                "min_score",
+                "max_score",
+            ):
                 if key in updates and updates[key] is None:
                     raise ValidationFailedError(
                         "scorer field cannot be null",
                         details=[{"field": key, "reason": "cannot be null"}],
                         code="SCORER_INVALID",
                     )
-            effective = {key: updates.get(key, getattr(scorer, key)) for key in ("type", "rules", "prompt_template", "check_scope", "model_id", "min_score", "max_score")}
+            editable_keys = (
+                "type",
+                "rules",
+                "prompt_template",
+                "check_scope",
+                "model_id",
+                "min_score",
+                "max_score",
+            )
+            effective = {key: updates.get(key, getattr(scorer, key)) for key in editable_keys}
             await self._validate(
                 session,
                 effective["type"],
@@ -181,6 +222,10 @@ class ScorerService:
                     scorer.min_score,
                     scorer.max_score,
                 )
+                if scorer.type == ScorerType.RULE:
+                    rule_problems = validate_rules(scorer.rules, scorer.min_score, scorer.max_score)
+                    if rule_problems:
+                        raise ValidationFailedError(details=rule_problems, code="SCORER_INVALID")
                 digest = _digest(scorer)
                 existing = await self._repo.scorer_version_by_digest(
                     session, scorer_id=scorer_id, digest=digest
@@ -216,13 +261,9 @@ class ScorerService:
             await _audit_failure(actor, scorer_id, {"error": error.code})
             raise
 
-    async def version(
-        self, *, scorer_id: uuid.UUID, version_id: uuid.UUID
-    ) -> ScorerVersion:
+    async def version(self, *, scorer_id: uuid.UUID, version_id: uuid.UUID) -> ScorerVersion:
         async with session_scope() as session:
-            version = await self._repo.scorer_version(
-                session, scorer_id=scorer_id, version_id=version_id
-            )
+            version = await self._repo.scorer_version(session, scorer_id=scorer_id, version_id=version_id)
             if version is None:
                 raise NotFoundError("scorer version not found")
             return version

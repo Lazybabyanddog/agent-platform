@@ -26,6 +26,10 @@ from agent_platform.contexts.execution.infrastructure.tables import (
 )
 
 
+def _rowcount(result: Any) -> int:
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 class RunRepository:
     async def create(
         self, session: AsyncSession, **values: Any
@@ -82,10 +86,13 @@ class RunRepository:
         start: datetime | None = None,
         end: datetime | None = None,
         q: str | None = None,
+        exclude_evaluation: bool = False,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Run], int]:
         conditions: list[Any] = []
+        if exclude_evaluation:
+            conditions.append(Run.evaluation_owner_id.is_(None))
         if agent_id is not None:
             conditions.append(Run.agent_id == agent_id)
         if kind is not None:
@@ -177,7 +184,7 @@ class RunRepository:
             .execution_options(synchronize_session=False)
         )
         result = await session.execute(stmt)
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def mark_queued(
         self,
@@ -216,7 +223,7 @@ class RunRepository:
             .values(heartbeat_at=now, lease_expires_at=lease_expires_at)
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def finish_if_owner(
         self,
@@ -246,7 +253,7 @@ class RunRepository:
             )
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def mark_waiting(
         self,
@@ -274,7 +281,7 @@ class RunRepository:
             )
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def claim_resume(
         self,
@@ -303,7 +310,7 @@ class RunRepository:
             )
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def mark_cancelled(
         self,
@@ -331,7 +338,7 @@ class RunRepository:
             )
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def request_cancel(
         self,
@@ -353,7 +360,7 @@ class RunRepository:
             .values(cancel_requested_at=now, cancel_reason=reason)
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def list_expired_running(
         self,
@@ -491,7 +498,7 @@ class ExecutionSessionRepository:
             .execution_options(synchronize_session=False)
         )
         result = await session.execute(statement)
-        return result.rowcount == 1
+        return _rowcount(result) == 1
 
     async def release(
         self,
@@ -798,4 +805,4 @@ class WorkerInstanceRepository:
             .values(status=WorkerStatus.OFFLINE)
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount
+        return _rowcount(result)

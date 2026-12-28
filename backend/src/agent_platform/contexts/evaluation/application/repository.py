@@ -36,13 +36,9 @@ class EvaluationRepository:
         )
 
     async def case(self, session: AsyncSession, *, dataset_id: uuid.UUID, case_id: uuid.UUID) -> Case | None:
-        return await session.scalar(
-            select(Case).where(Case.id == case_id, Case.dataset_id == dataset_id)
-        )
+        return await session.scalar(select(Case).where(Case.id == case_id, Case.dataset_id == dataset_id))
 
-    async def latest_version(
-        self, session: AsyncSession, *, dataset_id: uuid.UUID
-    ) -> DatasetVersion | None:
+    async def latest_version(self, session: AsyncSession, *, dataset_id: uuid.UUID) -> DatasetVersion | None:
         return await session.scalar(
             select(DatasetVersion)
             .where(DatasetVersion.dataset_id == dataset_id)
@@ -50,8 +46,15 @@ class EvaluationRepository:
             .limit(1)
         )
 
-    async def version_by_digest(self, session: AsyncSession, *, dataset_id: uuid.UUID, digest: str) -> DatasetVersion | None:
-        return await session.scalar(select(DatasetVersion).where(DatasetVersion.dataset_id == dataset_id, DatasetVersion.content_hash == digest))
+    async def version_by_digest(
+        self, session: AsyncSession, *, dataset_id: uuid.UUID, digest: str
+    ) -> DatasetVersion | None:
+        return await session.scalar(
+            select(DatasetVersion).where(
+                DatasetVersion.dataset_id == dataset_id,
+                DatasetVersion.content_hash == digest,
+            )
+        )
 
     async def dataset_version(
         self, session: AsyncSession, *, dataset_id: uuid.UUID, version_id: uuid.UUID
@@ -71,9 +74,7 @@ class EvaluationRepository:
             )
         )
 
-    async def case_versions(
-        self, session: AsyncSession, *, version_id: uuid.UUID
-    ) -> list[CaseVersion]:
+    async def case_versions(self, session: AsyncSession, *, version_id: uuid.UUID) -> list[CaseVersion]:
         return list(
             await session.scalars(
                 select(CaseVersion)
@@ -87,6 +88,9 @@ class EvaluationRepository:
 
     async def scorer_by_code(self, session: AsyncSession, *, code: str) -> Scorer | None:
         return await session.scalar(select(Scorer).where(Scorer.code == code))
+
+    async def list_scorers(self, session: AsyncSession) -> list[Scorer]:
+        return list(await session.scalars(select(Scorer).order_by(Scorer.created_at.desc())))
 
     async def lock_scorer(self, session: AsyncSession, *, scorer_id: uuid.UUID) -> None:
         await session.scalar(select(Scorer.id).where(Scorer.id == scorer_id).with_for_update())
@@ -115,7 +119,5 @@ class EvaluationRepository:
         self, session: AsyncSession, *, scorer_id: uuid.UUID, version_id: uuid.UUID
     ) -> ScorerVersion | None:
         return await session.scalar(
-            select(ScorerVersion).where(
-                ScorerVersion.id == version_id, ScorerVersion.scorer_id == scorer_id
-            )
+            select(ScorerVersion).where(ScorerVersion.id == version_id, ScorerVersion.scorer_id == scorer_id)
         )

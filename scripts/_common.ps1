@@ -111,6 +111,7 @@ function Get-WorkerModule {
         'outbox' { return 'agent_platform.workers.outbox' }
         'runner' { return 'agent_platform.workers.runner' }
         'session-purge' { return 'agent_platform.workers.session_purge' }
+        'evaluation-coordinator' { return 'agent_platform.workers.evaluation_coordinator' }
         default { throw "未知的 worker 角色：$Role" }
     }
 }

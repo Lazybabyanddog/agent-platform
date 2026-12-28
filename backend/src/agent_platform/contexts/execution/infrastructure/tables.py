@@ -161,6 +161,9 @@ class Run(Base, IdMixin):
         Uuid(as_uuid=True), ForeignKey(f"{SCHEMA}.execution_session.id", ondelete="SET NULL")
     )
     preview_snapshot: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    # 评估归属（迁移 0027 已建列）：非空表示该执行由离线评估派发，不计入默认正式运行指标
+    evaluation_owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    evaluation_unit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     config_hash: Mapped[str | None] = mapped_column(String(64))
     env: Mapped[Environment] = mapped_column(
         Enum(Environment, native_enum=False, length=16), nullable=False

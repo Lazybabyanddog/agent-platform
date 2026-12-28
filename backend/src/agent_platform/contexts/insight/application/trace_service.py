@@ -79,6 +79,7 @@ class TraceService:
         start: datetime | None = None,
         end: datetime | None = None,
         q: str | None = None,
+        exclude_evaluation: bool = False,
         page: int,
         page_size: int,
     ) -> tuple[list[Run], int, dict[uuid.UUID, tuple[int, int]]]:
@@ -92,6 +93,7 @@ class TraceService:
                 start=start,
                 end=end,
                 q=q,
+                exclude_evaluation=exclude_evaluation,
                 page=page,
                 page_size=page_size,
             )

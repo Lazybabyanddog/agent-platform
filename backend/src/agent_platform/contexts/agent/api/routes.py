@@ -25,9 +25,11 @@ from agent_platform.contexts.agent.api.schemas import (
     AgentVersionCreateRequest,
     AgentVersionDiffResponse,
     AgentVersionResponse,
+    BindingReadiness,
     ListingSubject,
     PlazaAgentItem,
     PlazaAgentListResponse,
+    PreviewSummary,
 )
 from agent_platform.contexts.agent.application.agent_service import (
     ListingAccessSubject,
@@ -57,7 +59,7 @@ def _agent_response(
     return response.model_copy(
         update={
             "environments": {
-                env: AgentEnvironmentState(**value) if value else None
+                env: AgentEnvironmentState.model_validate(value) if value else None
                 for env, value in (
                     environments
                     if environments is not None
@@ -429,8 +431,12 @@ async def get_agent_version_readiness(
         version_no=readiness.version_no,
         config_hash=readiness.config_hash,
         ready=readiness.ready,
-        bindings=readiness.bindings,
-        preview=readiness.preview,
+        bindings=[BindingReadiness.model_validate(b) for b in readiness.bindings],
+        preview=(
+            PreviewSummary.model_validate(readiness.preview)
+            if readiness.preview is not None
+            else None
+        ),
     )
 
 

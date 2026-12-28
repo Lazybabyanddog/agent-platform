@@ -419,6 +419,8 @@ export interface RunListQuery {
   end?: string | null
   /** 运行标识片段：服务端按 uuid 文本包含匹配，去掉连字符也能命中 */
   q?: string | null
+  /** 默认 false；为 true 时排除离线评估派发的执行运行 */
+  exclude_evaluation?: boolean
   page?: number
   page_size?: number
 }
@@ -844,4 +846,168 @@ export function listSkillReferences(
   return api.get<SkillReferences>(`/skills/${skillId}/references`, {
     version_id: versionId,
   })
+}
+
+/* ------------------------------ 评估中心（离线评估切片 1） ------------------------------ */
+
+export type Dataset = Schema<'DatasetResponse'>
+export type DatasetCase = Schema<'CaseResponse'>
+export type DatasetCaseInput = Schema<'CaseRequest'>
+export type DatasetCaseVersion = Schema<'CaseVersionResponse'>
+export type DatasetVersion = Schema<'DatasetVersionResponse'>
+export type DatasetVersionDetail = Schema<'VersionDetailResponse'>
+export type Partition = DatasetCaseInput['partitions'][number]
+
+export type Scorer = Schema<'ScorerResponse'>
+export type ScorerListItem = Schema<'ScorerListItemResponse'>
+export type ScorerType = Schema<'ScorerType'>
+export type ScorerCreateInput = RequestBodyOf<Operation<'/api/v1/evaluation/scorers', 'post'>>
+export type ScorerEditInput = RequestBodyOf<
+  Operation<'/api/v1/evaluation/scorers/{scorer_id}', 'patch'>
+>
+export type ScorerVersion = Schema<'ScorerVersionResponse'>
+
+export type EvalRun = Schema<'EvalRunResponse'>
+export type EvalRunStatus = Schema<'EvalRunStatus'>
+export type EvalRunCreateInput = RequestBodyOf<Operation<'/api/v1/evaluation/runs', 'post'>>
+export type EvalCandidateInput = Schema<'CandidateRequest'>
+export type EvalCandidateSummary = Schema<'CandidateSummaryResponse'>
+export type UnitResult = Schema<'UnitResultResponse'>
+export type UnitStatus = Schema<'UnitStatus'>
+export type UnitProgress = Schema<'UnitProgressResponse'>
+export type EvalReport = Schema<'EvalReportResponse'>
+export type ReportMetricBlock = Schema<'ReportMetricBlock'>
+export type ReportFailureItem = Schema<'ReportFailureItem'>
+export type ReportCompareInput = RequestBodyOf<
+  Operation<'/api/v1/evaluation/reports/compare', 'post'>
+>
+export type ReportCompareResult = Schema<'ReportCompareResponse'>
+
+export function listDatasets(): Promise<Dataset[]> {
+  return api.get<Dataset[]>('/evaluation/datasets')
+}
+
+export function createDataset(body: Schema<'DatasetRequest'>): Promise<Dataset> {
+  return api.post<Dataset>('/evaluation/datasets', body)
+}
+
+export function listCases(datasetId: string): Promise<DatasetCase[]> {
+  return api.get<DatasetCase[]>(`/evaluation/datasets/${datasetId}/cases`)
+}
+
+export function createCase(
+  datasetId: string,
+  body: DatasetCaseInput,
+): Promise<DatasetCase> {
+  return api.post<DatasetCase>(`/evaluation/datasets/${datasetId}/cases`, body)
+}
+
+export function updateCase(
+  datasetId: string,
+  caseId: string,
+  body: DatasetCaseInput,
+): Promise<DatasetCase> {
+  return api.put<DatasetCase>(`/evaluation/datasets/${datasetId}/cases/${caseId}`, body)
+}
+
+export function listDatasetVersions(datasetId: string): Promise<DatasetVersion[]> {
+  return api.get<DatasetVersion[]>(`/evaluation/datasets/${datasetId}/versions`)
+}
+
+export function createDatasetVersion(datasetId: string): Promise<DatasetVersion> {
+  return api.post<DatasetVersion>(`/evaluation/datasets/${datasetId}/versions`)
+}
+
+export function getDatasetVersion(
+  datasetId: string,
+  versionId: string,
+): Promise<DatasetVersionDetail> {
+  return api.get<DatasetVersionDetail>(
+    `/evaluation/datasets/${datasetId}/versions/${versionId}`,
+  )
+}
+
+export function listScorers(): Promise<ScorerListItem[]> {
+  return api.get<ScorerListItem[]>('/evaluation/scorers')
+}
+
+export function createScorer(body: ScorerCreateInput): Promise<Scorer> {
+  return api.post<Scorer>('/evaluation/scorers', body)
+}
+
+export function getScorer(scorerId: string): Promise<Scorer> {
+  return api.get<Scorer>(`/evaluation/scorers/${scorerId}`)
+}
+
+export function updateScorer(
+  scorerId: string,
+  body: ScorerEditInput,
+): Promise<Scorer> {
+  return api.patch<Scorer>(`/evaluation/scorers/${scorerId}`, body)
+}
+
+export function listScorerVersions(scorerId: string): Promise<ScorerVersion[]> {
+  return api.get<ScorerVersion[]>(`/evaluation/scorers/${scorerId}/versions`)
+}
+
+export function createScorerVersion(scorerId: string): Promise<ScorerVersion> {
+  return api.post<ScorerVersion>(`/evaluation/scorers/${scorerId}/versions`)
+}
+
+export function getScorerVersion(
+  scorerId: string,
+  versionId: string,
+): Promise<ScorerVersion> {
+  return api.get<ScorerVersion>(
+    `/evaluation/scorers/${scorerId}/versions/${versionId}`,
+  )
+}
+
+export function createEvaluationRun(body: EvalRunCreateInput): Promise<EvalRun> {
+  return api.post<EvalRun>('/evaluation/runs', body)
+}
+
+export function listEvaluationRuns(
+  query: { status?: EvalRunStatus; limit?: number; offset?: number } = {},
+): Promise<EvalRun[]> {
+  return api.get<EvalRun[]>('/evaluation/runs', { ...query })
+}
+
+export function getEvaluationRun(runId: string): Promise<EvalRun> {
+  return api.get<EvalRun>(`/evaluation/runs/${runId}`)
+}
+
+export function listEvaluationUnits(
+  runId: string,
+  query: {
+    candidate_id?: string
+    case_key?: string
+    status?: UnitStatus
+    failure_category?: string
+  } = {},
+): Promise<UnitResult[]> {
+  return api.get<UnitResult[]>(`/evaluation/runs/${runId}/units`, { ...query })
+}
+
+export function cancelEvaluationRun(runId: string): Promise<EvalRun> {
+  return api.post<EvalRun>(`/evaluation/runs/${runId}/cancel`)
+}
+
+export function rerunEvaluationRun(runId: string): Promise<EvalRun> {
+  return api.post<EvalRun>(`/evaluation/runs/${runId}/rerun`)
+}
+
+export function getEvaluationReport(
+  runId: string,
+  snapshot = false,
+): Promise<EvalReport> {
+  return api.get<EvalReport>(`/evaluation/runs/${runId}/report`, {
+    snapshot: snapshot ? true : undefined,
+  })
+}
+
+export function compareEvaluationReports(
+  body: ReportCompareInput,
+): Promise<ReportCompareResult> {
+  return api.post<ReportCompareResult>('/evaluation/reports/compare', body)
 }

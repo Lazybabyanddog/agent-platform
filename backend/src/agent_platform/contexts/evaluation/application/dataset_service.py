@@ -32,9 +32,7 @@ def _normalised(values: list[str]) -> list[str]:
     return sorted(set(values))
 
 
-async def _audit_failure(
-    actor: ActorContext, resource_id: uuid.UUID | None, detail: dict[str, Any]
-) -> None:
+async def _audit_failure(actor: ActorContext, resource_id: uuid.UUID | None, detail: dict[str, Any]) -> None:
     try:
         await audit_service.record_detached(
             action=DATASET_VERSIONED,
@@ -66,7 +64,13 @@ class DatasetService:
                 }
             ]
         if not case.partitions or len(case.partitions) > 1:
-            return [{"field": "partitions", "case_id": str(case.id), "reason": "exactly one partition required"}]
+            return [
+                {
+                    "field": "partitions",
+                    "case_id": str(case.id),
+                    "reason": "exactly one partition required",
+                }
+            ]
         return None
 
     async def create_dataset(
@@ -171,7 +175,13 @@ class DatasetService:
                     raise NotFoundError("case not found")
                 if requested_key is not None and requested_key != case.key:
                     raise ValidationFailedError(
-                        details=[{"field": "key", "case_id": str(case_id), "reason": "case key cannot be changed"}],
+                        details=[
+                            {
+                                "field": "key",
+                                "case_id": str(case_id),
+                                "reason": "case key cannot be changed",
+                            }
+                        ],
                         code="CASE_KEY_IMMUTABLE",
                     )
                 case.input = fields["input"]
@@ -198,19 +208,13 @@ class DatasetService:
                 cases = await self._repo.cases(session, dataset_id=dataset_id)
                 pending = [case for case in cases if case.status == CaseStatus.PENDING]
                 confirmed = [case for case in cases if case.status == CaseStatus.CONFIRMED]
-                problems = [
-                    problem
-                    for case in confirmed
-                    for problem in (self._version_problem(case) or [])
-                ]
+                problems = [problem for case in confirmed for problem in (self._version_problem(case) or [])]
                 if not confirmed:
                     problems.append(
                         {"field": "cases", "reason": "no confirmed cases", "pending": len(pending)}
                     )
                 if problems:
-                    raise ValidationFailedError(
-                        details=problems, code="DATASET_VERSION_INVALID"
-                    )
+                    raise ValidationFailedError(details=problems, code="DATASET_VERSION_INVALID")
                 digest = dataset_digest(
                     {
                         "key": case.key,
@@ -301,7 +305,9 @@ class DatasetService:
             await self._dataset(session, dataset_id=dataset_id)
             return await self._repo.list_versions(session, dataset_id=dataset_id)
 
-    async def version(self, *, dataset_id: uuid.UUID, version_id: uuid.UUID) -> tuple[DatasetVersion, list[CaseVersion]]:
+    async def version(
+        self, *, dataset_id: uuid.UUID, version_id: uuid.UUID
+    ) -> tuple[DatasetVersion, list[CaseVersion]]:
         async with session_scope() as session:
             version = await self._repo.dataset_version(session, dataset_id=dataset_id, version_id=version_id)
             if version is None:

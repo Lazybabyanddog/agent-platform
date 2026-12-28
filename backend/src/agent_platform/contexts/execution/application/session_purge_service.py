@@ -89,7 +89,7 @@ class SessionPurgeService:
                 text(f"delete from agent.{table} where thread_id = :thread_id"),
                 {"thread_id": thread_id},
             )
-            checkpoints += outcome.rowcount or 0
+            checkpoints += int(getattr(outcome, "rowcount", 0) or 0)
 
         run_ids = list(
             (
@@ -109,21 +109,19 @@ class SessionPurgeService:
                     ),
                     {"run_ids": run_ids},
                 )
-                traces += outcome.rowcount or 0
+                traces += int(getattr(outcome, "rowcount", 0) or 0)
 
-        runs = (
-            await session.execute(
-                text("delete from execution.run where execution_session_id = :sid"),
-                {"sid": session_id},
-            )
-        ).rowcount or 0
+        run_result = await session.execute(
+            text("delete from execution.run where execution_session_id = :sid"),
+            {"sid": session_id},
+        )
+        runs = int(getattr(run_result, "rowcount", 0) or 0)
 
-        sessions = (
-            await session.execute(
-                text("delete from execution.execution_session where id = :sid"),
-                {"sid": session_id},
-            )
-        ).rowcount or 0
+        session_result = await session.execute(
+            text("delete from execution.execution_session where id = :sid"),
+            {"sid": session_id},
+        )
+        sessions = int(getattr(session_result, "rowcount", 0) or 0)
 
         return PurgeResult(
             session_id=session_id,

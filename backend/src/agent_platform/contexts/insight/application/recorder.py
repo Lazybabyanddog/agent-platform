@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from typing import Any
 
 from agent_platform.contexts.execution.domain.ports import (

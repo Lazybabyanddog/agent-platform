@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -97,7 +98,7 @@ class PlazaAgentItem:
     name: str
     description: str | None
     avatar_key: str | None
-    tags: list[str]
+    tags: builtins.list[str]
     owner_id: uuid.UUID | None
     owner_name: str | None
     prod_version_no: int
@@ -118,7 +119,7 @@ class AgentReadiness:
     version_no: int
     config_hash: str
     ready: bool
-    bindings: list[dict[str, Any]]
+    bindings: builtins.list[dict[str, Any]]
     preview: dict[str, Any] | None
 
 
@@ -132,7 +133,7 @@ class AssembleResult:
 
     snapshot: dict[str, Any]
     config_hash: str
-    problems: list[dict[str, Any]] = field(default_factory=list)
+    problems: builtins.list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def available(self) -> bool:
@@ -147,15 +148,15 @@ class AgentService:
         code: str,
         name: str,
         description: str | None = None,
-        tags: list[str] | None = None,
+        tags: builtins.list[str] | None = None,
         agent_type: AgentType = AgentType.CHAT,
         model_id: uuid.UUID | None = None,
         prompt_version_id: uuid.UUID | None = None,
-        tool_version_ids: list[uuid.UUID] | None = None,
-        skills: list[dict[str, Any]] | None = None,
+        tool_version_ids: builtins.list[uuid.UUID] | None = None,
+        skills: builtins.list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
-        runtime_context: list[str] | None = None,
+        runtime_context: builtins.list[str] | None = None,
     ) -> Agent:
         """创建逻辑身份；提供初始配置时在同一事务内生成版本 1。
 
@@ -388,7 +389,7 @@ class AgentService:
                 },
             )
 
-    async def list(self, *, actor: ActorContext) -> list[Agent]:
+    async def list(self, *, actor: ActorContext) -> builtins.list[Agent]:
         async with session_scope() as session:
             return await AgentRepository().list(session)
 
@@ -403,7 +404,7 @@ class AgentService:
         listed: bool | None = None,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[AgentListItem], int]:
+    ) -> tuple[builtins.list[AgentListItem], int]:
         """一页 Agent 加三环境生效状态与上架状态，固定三次查询。"""
         async with session_scope() as session:
             repo = AgentRepository()
@@ -462,7 +463,7 @@ class AgentService:
         actor: ActorContext,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[PlazaAgentItem], int]:
+    ) -> tuple[builtins.list[PlazaAgentItem], int]:
         """广场卡片：未删除 ∧ 已上架 ∧ PROD 指针存在 ∧ 非停用/归档 ∧ 可见范围命中。"""
         async with session_scope() as session:
             repo = ListingRepository()
@@ -568,8 +569,8 @@ class AgentService:
         *,
         actor: ActorContext,
         agent_id: uuid.UUID,
-        subjects: list[ListingAccessSubject],
-    ) -> list[ListingAccessSubject]:
+        subjects: builtins.list[ListingAccessSubject],
+    ) -> builtins.list[ListingAccessSubject]:
         """整体替换可见范围；空列表表示恢复默认（对所有具备 agent:read 的成员可见）。"""
         async with session_scope() as session:
             agent = await self._load(session, agent_id=agent_id)
@@ -602,7 +603,7 @@ class AgentService:
 
     async def get_listing_access(
         self, *, actor: ActorContext, agent_id: uuid.UUID
-    ) -> list[ListingAccessSubject]:
+    ) -> builtins.list[ListingAccessSubject]:
         async with session_scope() as session:
             await self._load(session, agent_id=agent_id)
             rows = await ListingRepository().list_access(session, agent_id=agent_id)
@@ -612,7 +613,7 @@ class AgentService:
         self,
         session,
         *,
-        agent_ids: list[uuid.UUID],
+        agent_ids: builtins.list[uuid.UUID],
     ) -> dict[uuid.UUID, dict[str, dict[str, Any] | None]]:
         result: dict[uuid.UUID, dict[str, dict[str, Any] | None]] = {
             agent_id: {env.value: None for env in Environment} for agent_id in agent_ids
@@ -675,7 +676,7 @@ class AgentService:
                 problem["resource_id"]: problem["reason"] for problem in tool_problems
             }
 
-            bindings: list[dict[str, Any]] = [
+            bindings: builtins.list[dict[str, Any]] = [
                 {
                     "role": "MODEL",
                     "resource_type": "MODEL",
@@ -744,7 +745,7 @@ class AgentService:
                 preview=preview,
             )
 
-    async def list_versions(self, *, actor: ActorContext, agent_id: uuid.UUID) -> list[AgentVersion]:
+    async def list_versions(self, *, actor: ActorContext, agent_id: uuid.UUID) -> builtins.list[AgentVersion]:
         async with session_scope() as session:
             if await AgentRepository().by_id(
                 session, agent_id=agent_id
@@ -801,11 +802,11 @@ class AgentService:
         agent_id: uuid.UUID,
         model_id: uuid.UUID,
         prompt_version_id: uuid.UUID,
-        tool_version_ids: list[uuid.UUID] | None = None,
-        skills: list[dict[str, Any]] | None = None,
+        tool_version_ids: builtins.list[uuid.UUID] | None = None,
+        skills: builtins.list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
-        runtime_context: list[str] | None = None,
+        runtime_context: builtins.list[str] | None = None,
         note: str | None = None,
         base_version_id: uuid.UUID | None = None,
     ) -> AgentVersion:
@@ -876,11 +877,11 @@ class AgentService:
         agent_code: str,
         model_id: uuid.UUID,
         prompt_version_id: uuid.UUID,
-        tool_version_ids: list[uuid.UUID] | None = None,
-        skills: list[dict[str, Any]] | None = None,
+        tool_version_ids: builtins.list[uuid.UUID] | None = None,
+        skills: builtins.list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         policy: dict[str, Any] | None = None,
-        runtime_context: list[str] | None = None,
+        runtime_context: builtins.list[str] | None = None,
     ) -> AssembleResult:
         """解析引用并组装快照，不落库。
 
@@ -972,7 +973,7 @@ class AgentService:
         *,
         model_id: uuid.UUID,
         params: dict[str, Any] | None,
-    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    ) -> tuple[dict[str, Any], builtins.list[dict[str, Any]]]:
         model = await ModelRepository().by_id(session, model_id=model_id)
         if model is None:
             return {}, [{"field": "model_id", "resource_id": str(model_id), "reason": "not found"}]
@@ -1023,7 +1024,7 @@ class AgentService:
 
     async def _resolve_prompt(
         self, session, *, prompt_version_id: uuid.UUID
-    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    ) -> tuple[dict[str, Any], builtins.list[dict[str, Any]]]:
         version = await PromptVersionRepository().by_id(
             session, version_id=prompt_version_id
         )
@@ -1065,8 +1066,8 @@ class AgentService:
         )
 
     async def _resolve_skills(
-        self, session, *, skills: list[dict[str, Any]]
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        self, session, *, skills: builtins.list[dict[str, Any]]
+    ) -> tuple[builtins.list[dict[str, Any]], builtins.list[dict[str, Any]]]:
         """解析挂载的 Skill 版本：存在、启用、本租户已授权；正文与工具引用固化进快照。"""
         if not skills:
             return [], []
@@ -1074,8 +1075,8 @@ class AgentService:
             raise ValidationFailedError.for_field(
                 "skills", f"at most {MAX_AGENT_SKILLS} skills can be mounted on an agent"
             )
-        entries: list[dict[str, Any]] = []
-        problems: list[dict[str, Any]] = []
+        entries: builtins.list[dict[str, Any]] = []
+        problems: builtins.list[dict[str, Any]] = []
         seen_skill_ids: set[uuid.UUID] = set()
         for binding in skills:
             raw_id = binding.get("skill_version_id")
@@ -1181,12 +1182,12 @@ class AgentService:
         self,
         session,
         *,
-        explicit_tool_version_ids: list[uuid.UUID],
-        skills: list[dict[str, Any]],
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        explicit_tool_version_ids: builtins.list[uuid.UUID],
+        skills: builtins.list[dict[str, Any]],
+    ) -> tuple[builtins.list[dict[str, Any]], builtins.list[dict[str, Any]]]:
         """合并显式工具与 Skill 带入工具，记录来源并拒绝同工具多版本冲突。"""
-        source_map: dict[str, list[str]] = {}
-        order: list[str] = []
+        source_map: dict[str, builtins.list[str]] = {}
+        order: builtins.list[str] = []
 
         def add_source(version_id: str, source: str) -> None:
             if version_id not in source_map:
@@ -1216,11 +1217,11 @@ class AgentService:
         self,
         session,
         *,
-        tool_version_ids: list[uuid.UUID],
-        source_map: dict[str, list[str]] | None = None,
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        resolved: list[dict[str, Any]] = []
-        problems: list[dict[str, Any]] = []
+        tool_version_ids: builtins.list[uuid.UUID],
+        source_map: dict[str, builtins.list[str]] | None = None,
+    ) -> tuple[builtins.list[dict[str, Any]], builtins.list[dict[str, Any]]]:
+        resolved: builtins.list[dict[str, Any]] = []
+        problems: builtins.list[dict[str, Any]] = []
         for tool_version_id in tool_version_ids:
             sources = list((source_map or {}).get(str(tool_version_id), []))
             skill_code = next(
@@ -1299,7 +1300,7 @@ def _tool_problem(
 
 
 def _assert_no_tool_conflicts(
-    *, resolved: list[dict[str, Any]], skills: list[dict[str, Any]]
+    *, resolved: builtins.list[dict[str, Any]], skills: builtins.list[dict[str, Any]]
 ) -> None:
     """同一工具出现不同版本（无论来自显式选择还是不同 Skill）即拒绝装配。
 
@@ -1320,7 +1321,7 @@ def _assert_no_tool_conflicts(
                 str(ref["tool_version_id"]),
                 str(ref.get("tool_code") or ""),
             )
-    conflicts: list[dict[str, Any]] = []
+    conflicts: builtins.list[dict[str, Any]] = []
     for tool_id, bucket in versions_by_tool.items():
         if len(bucket) <= 1:
             continue

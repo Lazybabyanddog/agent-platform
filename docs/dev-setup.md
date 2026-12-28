@@ -183,7 +183,15 @@ pytest tests/integration    # 需要 docker 依赖在线
 pytest tests/e2e            # 端到端验收：完整主链 / 回滚 / 越权阻断 / 审计追溯
 ```
 
-集成与端到端测试通过 `org_env` 清理业务数据（保留权限点与内置角色），不会污染本地开发数据；端到端的模型与工具上游是确定性替身，不需要外部 LLM 凭据。
+测试进程会把 `DATABASE_URL` / `MIGRATION_DATABASE_URL` 的库名自动改写为 `<库名>_test`（如 `agent_platform_test`），并在 `purge_data()` 中硬校验库名必须以 `_test` 结尾，非测试库会直接报错拒绝清理。首次使用需先建测试库并迁移：
+
+```bash
+CREATE DATABASE agent_platform_test OWNER agent;
+cd backend
+MIGRATION_DATABASE_URL=postgresql+asyncpg://agent:agent@localhost:5432/agent_platform_test alembic upgrade head
+```
+
+集成与端到端测试通过 `org_env` 清理测试库业务数据（保留权限点与内置角色），不会污染本地开发数据；端到端的模型与工具上游是确定性替身，不需要外部 LLM 凭据。
 
 ## 常见问题
 

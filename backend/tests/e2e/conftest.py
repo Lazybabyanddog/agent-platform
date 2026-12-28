@@ -10,8 +10,8 @@ from tests.integration.conftest import (
     OrgEnv,
     admin_headers,
     api_client,
-    purge_data,
     org_env,
+    purge_data,
 )
 
 __all__ = [

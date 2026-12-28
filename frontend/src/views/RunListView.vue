@@ -43,6 +43,7 @@ const cancellingId = ref<string | null>(null)
 const agentId = ref<string | null>(null)
 const status = ref<RunStatus | null>(null)
 const kind = ref<RunKind | null>(null)
+const includeEvaluation = ref(false)
 /** 运行标识片段：服务端按 uuid 文本包含匹配，不需要粘贴完整 UUID。 */
 const keyword = ref('')
 /** 开始时间范围：按本地时间选择，提交时转 ISO，避免服务端按时区误读。 */
@@ -103,6 +104,7 @@ async function load(options: { silent?: boolean } = {}): Promise<void> {
       status: status.value,
       kind: kind.value,
       q: keyword.value.trim() || null,
+      exclude_evaluation: !includeEvaluation.value,
       start: timeRange.value ? timeRange.value[0].toISOString() : null,
       end: timeRange.value ? timeRange.value[1].toISOString() : null,
       page: page.value,
@@ -191,6 +193,7 @@ function reset(): void {
   agentId.value = null
   status.value = null
   kind.value = null
+  includeEvaluation.value = false
   timeRange.value = null
 }
 
@@ -212,7 +215,7 @@ function onSizeChange(size: number): void {
   void load()
 }
 
-watch([agentId, status, kind, timeRange], () => {
+watch([agentId, status, kind, includeEvaluation, timeRange], () => {
   page.value = 1
   void load()
 })
@@ -279,6 +282,7 @@ onUnmounted(() => {
           <el-option label="正式调用" value="INVOKE" />
           <el-option label="预览运行" value="PREVIEW" />
         </el-select>
+        <el-checkbox v-model="includeEvaluation" label="包含评估执行" />
         <el-date-picker
           v-model="timeRange"
           type="datetimerange"

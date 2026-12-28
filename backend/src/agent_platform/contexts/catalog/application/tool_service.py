@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -68,7 +69,7 @@ class ToolVersionSaveResult:
     """保存版本的结果：版本本身 + 不阻塞保存的契约提示。"""
 
     version: ToolVersion
-    warnings: list[dict[str, Any]]
+    warnings: builtins.list[dict[str, Any]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +245,7 @@ class ToolService:
             )
             return _to_view(tool, version, granted=False), version
 
-    async def list(self, *, actor: ActorContext) -> list[ToolView]:
+    async def list(self, *, actor: ActorContext) -> builtins.list[ToolView]:
         async with session_scope() as session:
             tools = await ToolRepository().list(session)
             versions = await ToolVersionRepository().latest_for_tools(
@@ -311,7 +312,7 @@ class ToolService:
                 granted=True, granted_at=grant.created_at, granted_by=grant.granted_by
             )
 
-    async def list_versions(self, *, actor: ActorContext, tool_id: uuid.UUID) -> list[ToolVersion]:
+    async def list_versions(self, *, actor: ActorContext, tool_id: uuid.UUID) -> builtins.list[ToolVersion]:
         async with session_scope() as session:
             if await ToolRepository().by_id(
                 session, tool_id=tool_id

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import builtins
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -200,7 +201,7 @@ class McpServerService:
             )
             return _to_view(server)
 
-    async def list(self, *, actor: ActorContext) -> list[McpServerView]:
+    async def list(self, *, actor: ActorContext) -> builtins.list[McpServerView]:
         async with session_scope() as session:
             servers = await McpServerRepository().list(session)
             server_ids = [server.id for server in servers]
@@ -313,9 +314,9 @@ class McpServerService:
         *,
         actor: ActorContext,
         server_id: uuid.UUID,
-        tools: list[dict[str, str]],
+        tools: builtins.list[dict[str, str]],
         risk_level: RiskLevel,
-    ) -> list[McpImportItemResult]:
+    ) -> builtins.list[McpImportItemResult]:
         """按接入点批量创建工具与首版本。
 
         远端清单由服务端现取，不采信客户端回传的 Schema（design D4）：
@@ -352,7 +353,7 @@ class McpServerService:
 
             # 先按请求顺序定下每条的去向，再逐条落库，结果与提交顺序一致。
             outcome: dict[int, McpImportItemResult] = {}
-            planned: list[tuple[int, dict[str, str]]] = []
+            planned: builtins.list[tuple[int, dict[str, str]]] = []
             seen_codes: set[str] = set()
 
             for index, item in enumerate(tools):
@@ -442,7 +443,7 @@ class McpServerService:
 
     # ------------------------------------------------------------ 关联工具
 
-    async def tools(self, *, actor: ActorContext, server_id: uuid.UUID) -> list[McpServerToolView]:
+    async def tools(self, *, actor: ActorContext, server_id: uuid.UUID) -> builtins.list[McpServerToolView]:
         """接入点详情：列出由它导入的工具，并标出地址漂移（只提示，不改版本）。"""
         async with session_scope() as session:
             server = await self._require(session, actor=actor, server_id=server_id)
@@ -455,7 +456,7 @@ class McpServerService:
             grants = await ToolGrantRepository().list(session)
             granted_ids = {grant.tool_id for grant in grants}
 
-            views: list[McpServerToolView] = []
+            views: builtins.list[McpServerToolView] = []
             for tool in tools:
                 version = versions.get(tool.id)
                 spec = version.spec if version is not None else {}

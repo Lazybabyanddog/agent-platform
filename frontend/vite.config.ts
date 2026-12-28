@@ -11,8 +11,10 @@ export default defineConfig({
     },
   },
   server: {
+    host: '::',
     port: 5172,
     strictPort: true,
+    allowedHosts: ['.natappfree.cc'],
     proxy: {
       '/api': {
         target: process.env.VITE_API_TARGET ?? 'http://localhost:8010',

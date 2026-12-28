@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import asdict
+from typing import Any
 
 from fastapi import APIRouter, Query, status
 
@@ -132,7 +133,10 @@ async def create_provider(payload: ProviderCreateRequest, actor: CurrentActor) -
         region=payload.region,
     )
     codes = await model_service.provider_secret_codes(actor=actor, providers=[provider])
-    return _provider_response(provider, secret_code=codes.get(provider.secret_ref_id))
+    secret_code = (
+        codes.get(provider.secret_ref_id) if provider.secret_ref_id is not None else None
+    )
+    return _provider_response(provider, secret_code=secret_code)
 
 
 @router.get("/model-providers", response_model=list[ProviderResponse], tags=["models"])
@@ -145,7 +149,7 @@ async def list_providers(actor: CurrentActor) -> list[ProviderResponse]:
         _provider_response(
             provider,
             probes.get(provider.id),
-            secret_code=codes.get(provider.secret_ref_id),
+            secret_code=codes.get(provider.secret_ref_id) if provider.secret_ref_id is not None else None,
         )
         for provider in providers
     ]
@@ -176,7 +180,7 @@ async def update_provider(
         provider,
         probes.get(provider.id),
         impact_notice=impact,
-        secret_code=codes.get(provider.secret_ref_id),
+        secret_code=codes.get(provider.secret_ref_id) if provider.secret_ref_id is not None else None,
     )
 
 
@@ -416,7 +420,7 @@ async def render_prompt_version(
 # ------------------------------------------------------------------ MCP 接入点
 
 
-def _server_response(view: object) -> McpServerResponse:
+def _server_response(view: Any) -> McpServerResponse:
     return McpServerResponse(**asdict(view))
 
 

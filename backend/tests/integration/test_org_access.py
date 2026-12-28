@@ -130,13 +130,16 @@ async def test_reset_password_and_roles_union_and_removal(
     api_client, admin_headers: dict[str, str]
 ) -> None:
     roles = (await api_client.get("/api/v1/roles", headers=admin_headers)).json()["items"]
-    admin_role = next(r for r in roles if r["code"] == "admin")
     member_role = next(r for r in roles if r["code"] == "member")
 
     custom = await api_client.post(
         "/api/v1/roles",
         headers=admin_headers,
-        json={"code": f"auditor-{uuid.uuid4().hex[:6]}", "name": "Auditor", "permission_codes": ["audit:read"]},
+        json={
+            "code": f"auditor-{uuid.uuid4().hex[:6]}",
+            "name": "Auditor",
+            "permission_codes": ["audit:read"],
+        },
     )
     assert custom.status_code == 201, custom.text
     custom_role = custom.json()

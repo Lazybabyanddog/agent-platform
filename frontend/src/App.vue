@@ -4,6 +4,7 @@ import { computed, onMounted } from 'vue'
 import {
   Collection,
   Cpu,
+  DataAnalysis,
   Grid,
   Key,
   Lock,
@@ -41,6 +42,7 @@ const session = useSessionStore()
 const activeMenu = computed(() => {
   if (route.path.startsWith('/dashboard')) return '/dashboard'
   if (route.path.startsWith('/monitoring')) return '/monitoring'
+  if (route.path.startsWith('/evaluation')) return '/evaluation'
   if (route.path.startsWith('/plaza')) return '/plaza'
   if (route.path.startsWith('/agents')) return '/agents'
   if (route.path.startsWith('/prompts')) return '/prompts'
@@ -86,6 +88,10 @@ const navGroups: NavGroup[] = [
   {
     title: '可观测性',
     items: [{ path: '/monitoring', label: '监控中心', icon: TrendCharts, permission: 'run:read' }],
+  },
+  {
+    title: '评估',
+    items: [{ path: '/evaluation', label: '评估中心', icon: DataAnalysis, permission: 'evaluation:read' }],
   },
   {
     title: '系统管理',
